@@ -1,0 +1,11 @@
+# ~/.gitignore (core.excludesFile) ignoruje .claude/ i CLAUDE.md. Tu są współdzielone, a .gitignore repo ma pierwszeństwo.
+!CLAUDE.md
+!.claude/
+
+# Lokalne, nigdy do gita
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+.claude/agent-memory-local/
+.dev/
+.idea/
