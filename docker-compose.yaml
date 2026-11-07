@@ -1,0 +1,86 @@
+# Test environments. Nothing reaches the production Raspberry Pi before it passes here,
+# including a manual check of the HA panel in ha-dev.
+#
+# ha-env, ha-a72 and glibc-env are disposable: they do not start HA or talk to any HA.
+# ha-dev is a real but separate HA with its own empty config, at http://localhost:18123.
+#
+# Always pass -f: COMPOSE_FILE in this shell points at another project.
+#
+#   docker compose -f docker-compose.yaml run --rm ha-env python3 bench.py --profile quick
+#   docker compose -f docker-compose.yaml run --rm glibc-env python3 bench.py --profile ml
+#   docker compose -f docker-compose.yaml run --rm ha-a72 sh -c '$PM009_PY bench.py --profile quick'
+#   docker compose -f docker-compose.yaml up -d ha-dev
+#
+# WORKDIR_HOST selects the mounted test directory.
+#
+# How close each one is to the Raspberry Pi 4 (checked 2026-11-07):
+#   ha-env   same image as the Pi, but the CPU is Apple's. Use it for install results
+#            and peak memory. Its timings are not Pi timings.
+#   ha-a72   same image, with the CPU instruction set limited to Cortex-A72 by qemu-user.
+#            Use it to catch instructions the Pi lacks. Most timings landed within about
+#            30% of the Pi by coincidence, so treat them as a rough estimate at best.
+#            Peak memory includes the emulator.
+# Only the Pi itself gives real timings, SD card I/O and the effect on a loaded HA.
+name: termostat
+
+x-limits: &limits
+  platform: linux/arm64
+  cpus: 4
+  # The Pi has 3.8 GB, but this Docker VM also runs the cdex stack. 3800m starved it, so raise
+  # MEM_LIMIT only after checking MemAvailable inside the VM.
+  mem_limit: ${MEM_LIMIT:-1800m}
+  working_dir: /work
+  volumes:
+    - ${WORKDIR_HOST:-./.dev/pm/smart-regulator-temperatury/PM-009_prototyp}:/work
+  environment:
+    OMP_NUM_THREADS: ${THREADS:-1}
+    OPENBLAS_NUM_THREADS: ${THREADS:-1}
+    PM009_LABEL: ${LABEL:-}
+
+services:
+  # Same Python, musl and pinned packages as HA Core 2026.10.4 on the Raspberry Pi.
+  ha-env:
+    <<: *limits
+    image: ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.10.4
+    entrypoint: []
+    command: ["python3", "--version"]
+
+  # Debian with glibc, standing in for an add-on or another machine.
+  glibc-env:
+    <<: *limits
+    image: ${GLIBC_IMAGE:-ha-backup-decrypt:latest}
+    entrypoint: []
+    command: ["python3", "--version"]
+
+  # ha-env running under Cortex-A72 emulation, without KVM, so it works inside Docker Desktop.
+  ha-a72:
+    <<: *limits
+    build:
+      dockerfile_inline: |
+        FROM ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.10.4
+        RUN apk add --no-cache qemu-aarch64
+    image: termostat/ha-a72:2026.10.4
+    entrypoint: []
+    command: ["sh", "-c", "$$PM009_PY --version"]
+    environment:
+      OMP_NUM_THREADS: ${THREADS:-1}
+      OPENBLAS_NUM_THREADS: ${THREADS:-1}
+      PM009_LABEL: ${LABEL:-}
+      PM009_PY: qemu-aarch64 -cpu cortex-a72 /usr/local/bin/python3
+
+  # A real HA for manual tests in the panel. It has no link to production: the config starts
+  # empty and lives in .dev/ha-dev, outside git. Same image as the Pi, but Supervisor,
+  # add-ons and the Cortex-A72 instruction limit are absent here.
+  ha-dev:
+    platform: linux/arm64
+    image: ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.10.4
+    container_name: termostat-ha-dev
+    cpus: 4
+    mem_limit: ${HA_DEV_MEM_LIMIT:-1200m}
+    ports:
+      - "127.0.0.1:18123:8123"
+    volumes:
+      - ${HA_DEV_CONFIG:-./.dev/ha-dev/config}:/config
+    environment:
+      TZ: Europe/Warsaw
+    restart: "no"
