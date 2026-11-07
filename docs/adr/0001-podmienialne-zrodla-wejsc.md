@@ -1,6 +1,6 @@
 # ADR 0001: Podmienialne źródła wejść regulatora
 
-**Status:** Proponowany. Obowiązuje po zatwierdzeniu przez operatora jako decyzja `PD-n`.
+**Status:** Przyjęty jako decyzja `PD-21`.
 **Data:** 2026-11-07.
 
 ## Kontekst
