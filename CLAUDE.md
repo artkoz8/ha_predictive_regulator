@@ -8,7 +8,7 @@ Niestandardowy komponent Home Assistant w Pythonie, dystrybuowany przez HACS: re
 - Sprzeczność specyfikacji z `PD-n` albo ze stanem instalacji zgłaszasz operatorowi. Nie rozstrzygasz jej sam.
 
 ## Granice
-- Architektura nie jest przesądzona. Miejsce obliczeń, model, biblioteki ML, magazyn danych, narzędzia testowe i bramki jakości wybiera operator w PM-019. Wybór obowiązuje dopiero jako `PD-n`.
+- Stos i architekturę opisuje `context/foundation/tech-stack.md`. Nierozstrzygnięte wybory są tam lukami i rozstrzyga je właściciel.
 - Kod, testy i narzędzia nie wysyłają poleceń do prawdziwych zaworów ani do produkcyjnego HA bez zgody właściciela na konkretną operację.
 - Do zaworu mówi tylko warstwa wykonawcza, a podstawa działa zawsze. AI głosuje w ramach zaufania nadanego przez nadzorcę, a w trybie cienia jego głosy są tylko zapisywane. Blokada stoi ponad wszystkim (PD-17). Pierwszy ruch zaworu i nadanie AI uprawnień to decyzje właściciela (PM-021, PM-012).
 - Nic nie trafia na produkcyjne Pi bez testu w Dockerze (`docker-compose.yaml`) i testu manualnego w panelu testowego HA. Testy nie działają bezpośrednio na Macu.

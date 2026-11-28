@@ -257,14 +257,10 @@ Dom z parterem i piętrem. Parter: dwie strefy z zaworem i czujnikiem temperatur
 
 ## Forward: tech-stack
 
-Stos jest przesądzony i nie podlega wyborowi:
-- Integracja Home Assistant w Pythonie, instalowana przez HACS, bez dodatków i kontenerów.
-- Lokalnie tylko biblioteki, które Home Assistant sam instaluje z PyPI na podstawie manifestu; bez własnych paczek pod konkretną architekturę. W środowisku HA (Python z musl, bez kompilatora) instalują się numpy, scipy, pandas, highspy i river; nie instalują się m.in. scikit-learn, lightgbm, xgboost, statsmodels, osqp, cvxpy, casadi, onnxruntime, torch.
-- Uczenie działa w wątku HA w krótkich porcjach. Kod liczony w procesie HA współdzieli z nim blokadę interpretera: zmierzona przerwa pętli zdarzeń sięgnęła 287 ms w jednym przebiegu.
-- Cięższe obliczenia mogą być skonfigurowane jako zdalne (serwer przez VPN), domyślnie wszystko lokalnie, zawsze ze ścieżką awaryjną.
-- Zmierzony koszt na Raspberry Pi 4: pełny cykl z modelem fizycznym 19 ms dla 2 stref i 53 ms dla 8 stref, 68 MB pamięci. Solver MILP nie skaluje się (2 strefy średnio 1,4 s, 8 stref do limitu 30 s). Raspberry Pi 4 to dolna granica wydajności.
-- Testy działają w kontenerach z obrazem HA, nie bezpośrednio na komputerze dewelopera; przed instalacją produkcyjną test w kontenerze i test manualny w panelu testowego HA.
-- Kod i commity po angielsku.
+Stos opisuje `context/foundation/tech-stack.md` (wybór właściciela z 2026-11-21). Pierwsze podejście z tej sekcji jest nieaktualne. Nieaktualne są w szczególności: stos jako przesądzony, uczenie „w wątku HA w krótkich porcjach” (obowiązuje executor HA) i instalacja HA Core jako cel wsparcia (obowiązują HAOS i Container). Aktualne zostają pomiary na Raspberry Pi 4, które jest dolną granicą wydajności:
+- pełny cykl z modelem fizycznym trwa 19 ms dla 2 stref i 53 ms dla 8 stref, przy 68 MB pamięci;
+- solver MILP nie skaluje się: dla 2 stref średnio 1,4 s, dla 8 stref dochodzi do limitu 30 s;
+- przerwa pętli zdarzeń HA sięgnęła 287 ms w jednym przebiegu.
 
 ## Forward: technical-roadmap
 
@@ -274,7 +270,7 @@ Materiał do roadmapy, nie gotowy podział. Kolejność i cięcie do uruchomieni
 
 | Kawałek | Zakres | Zależy od |
 |---|---|---|
-| Szkielet integracji | manifest, config flow, koordynator z pustym cyklem, walidacja HACS i hassfest, kontrakt plikowy pakietu przeglądu, kontrola bibliotek na aarch64, x86 i HA Core | rozstrzygnięcia architektury potrzebne do struktury |
+| Szkielet integracji | manifest, config flow, własny timer cyklu bez koordynatora, walidacja HACS i hassfest, kontrakt plikowy pakietu przeglądu, kontrola bibliotek na aarch64 i x86 dla HAOS i Container | rozstrzygnięcia architektury potrzebne do struktury |
 | Konfiguracja instalacji | pomieszczenia, strefy, kondygnacje, łączenie, encje, nastawa, offsety, znaczenie stanu zaworu, rejestr parametrów z rolami, zakresami, wersją i pochodzeniem | szkielet |
 | Krzywe grzewcze | N krzywych, przypisanie, interpolacja, zachowanie poza zakresem i bez temperatury zewnętrznej, krzywa wyuczona jako korekta w zakresie | szkielet |
 | Podmienialne źródła wejść | wejście logiczne z listą źródeł, jakość, świeżość z czasu raportu, wirtualna podłoga, nasłonecznienie i temperatura zewnętrzna, zdarzenie zmiany źródła | konfiguracja |
