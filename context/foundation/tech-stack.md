@@ -80,15 +80,18 @@ Stąd wynikają cztery wybory:
 
 ### Narzędzia
 - **Testy:** `pytest-homeassistant` w wersji równej wersji HA w obrazie testowym, aktualizowany razem z obrazem. Konfiguracja według README: `asyncio_mode = "auto"`, `-p no:respx`. Nie instalować razem z `pytest-homeassistant-custom-component`, który jest zepsuty. Testy działają w kontenerze z obrazem HA, nie na komputerze dewelopera.
-- **Lint i format:** ruff, a jako uruchamiacz hooków prek.
+- **Lint i format:** ruff. Kontrola przed commitem to zwykły hook gita `.githooks/pre-commit` (ruff i mypy w kontenerze), włączany przez `git config core.hooksPath .githooks`. Decyzja właściciela 2026-12-14: bez dodatkowych narzędzi na komputerze dewelopera, więc bez prek.
 - **Typowanie:** mypy strict od pierwszego kodu, z typowanym `ConfigEntry` (`type ...ConfigEntry = ConfigEntry[...]`) przy `runtime_data`.
 - **Pakiety deweloperskie:** uv.
 - **Szkielet:** od zera, bez szablonów społeczności, które wnoszą koordynator, encje i stary pakiet testowy.
 
 ## Luki (decyzje właściciela)
 
-- **Wersja HA w testach i na produkcji.** `pytest-homeassistant` istnieje od HA 2026.11, a produkcja i obrazy testowe są na 2026.10.4. Testy w zgodnej wersji wymagają obrazu testowego ≥ 2026.11. Podniesienie produkcji to osobna operacja za zgodą właściciela.
-- **Repozytorium na GitHubie.** Bez niego nie ma CI (hassfest, akcja HACS, budowanie panelu) ani wpisu do katalogu HACS. Dostawca CI i przepływ wydania zostają nieustalone do tej decyzji.
+- **CI na GitHubie.** Repozytorium `github.com/artkoz8/ha_predictive_regulator` jest założone. Dostawca CI (hassfest, akcja HACS, budowanie panelu), wpis do katalogu HACS i przepływ wydania są nadal nieustalone.
+
+## Decyzje dotyczące wersji HA
+
+- **Wersja HA w testach i na produkcji (rozstrzygnięta 2026-12-14).** Testy działają na obrazie Pi `raspberrypi4-64-homeassistant:2026.12.2` z `pytest-homeassistant==2026.12.2`. Testowe HA (`ha-dev`) też jest na 2026.12.2. Integracja deklaruje minimum HA 2026.12.0 w kodzie i w `hacs.json`. Produkcja (2026.10.4) jest poniżej minimum, więc przed instalacją integracji trzeba ją zaktualizować. To operacja właściciela za osobną zgodą. Usługi pomiarowe (`ha-env`, `ha-a72`) zostają na 2026.10.4 jako lustro produkcji.
 - **Rodzaj modelu predykcji i jego biblioteki** w granicach bibliotek instalowalnych w HA (pytanie otwarte w PRD). Dla river obowiązuje tylko interfejs `learn_one`/`predict_one` bez dodatku `pandas`, a jego twarde zależności (scipy, narwhals) mogą nie być w obrazie HA.
 - **Kontrakt zewnętrznego serwisu obliczeń:** dane wychodzące z domu, poświadczenia, ścieżka awaryjna (pytanie otwarte w PRD).
 - **Próg spowolnienia HA**, od którego model przechodzi do osobnego procesu (pytanie otwarte w PRD o liczbowy próg czasu odpowiedzi HA).

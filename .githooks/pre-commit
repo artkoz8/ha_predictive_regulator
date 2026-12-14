@@ -1,0 +1,22 @@
+#!/bin/sh
+# Plain git pre-commit hook: lint, format check and strict types of the integration and its tests.
+# Ruff and mypy run inside the ha-test container, never on the host.
+# Enable once per clone:   git config core.hooksPath .githooks
+# Build the image first:   docker compose -f docker-compose.yaml build ha-test
+# The checks read the working tree, not only the staged snapshot.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+if ! git diff --cached --name-only --diff-filter=ACMRD \
+    | grep -Eq '^(custom_components/|tests/|pyproject\.toml$)'; then
+    exit 0
+fi
+
+run() {
+    docker compose -f docker-compose.yaml run --rm -T ha-test "$@"
+}
+
+run ruff check custom_components tests
+run ruff format --check custom_components tests
+run mypy custom_components tests

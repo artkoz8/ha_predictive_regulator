@@ -1,0 +1,14 @@
+{
+  "domain": "predictive_regulator",
+  "name": "Predictive Regulator",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/artkoz8/ha_predictive_regulator",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/artkoz8/ha_predictive_regulator/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

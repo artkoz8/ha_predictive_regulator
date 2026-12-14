@@ -34,7 +34,7 @@ Integracja `predictive_regulator`:
 - uruchamia co 5 minut pusty cykl, który zapisuje liczbę przebiegów i czas ostatniego;
 - na HA starszym niż 2026.12.0 nie startuje i zostawia błąd w dzienniku oraz zgłoszenie w Naprawach z wymaganą i bieżącą wersją.
 
-Jedna komenda w kontenerze uruchamia ruff, mypy strict i pytest, a hooki prek uruchamiają ruff i mypy przed commitem.
+Jedna komenda w kontenerze uruchamia ruff, mypy strict i pytest, a zwykły hook gita uruchamia ruff i mypy przed commitem.
 
 ### Technical criteria (added by this plan)
 
@@ -47,7 +47,7 @@ Jedna komenda w kontenerze uruchamia ruff, mypy strict i pytest, a hooki prek ur
 
 ### Key Discoveries:
 
-- Zasady obowiązujące w tej zmianie są zebrane w `.claude/rules/integracja-ha.md`: `runtime_data`, timer zamiast koordynatora, brak encji, `pytest-homeassistant`, mypy strict, uv, ruff i prek.
+- Zasady obowiązujące w tej zmianie są zebrane w `.claude/rules/integracja-ha.md`: `runtime_data`, timer zamiast koordynatora, brak encji, `pytest-homeassistant`, mypy strict, uv, ruff i hook gita.
 - Kotwica `x-limits` w `docker-compose.yaml:30-38` montuje katalog prototypu w `/work` i ma limit pamięci 1800m, więc nowa usługa testowa musi mieć własne `volumes` i własny limit.
 - Testowe HA ma w konfiguracji sondę z wcześniejszych pomiarów (integracja z YAML, instaluje numpy, scipy, river i lightgbm). Na 2026.12.2 jej błędy w dzienniku nie dotyczą tej zmiany i nie są wzorcem do kopiowania.
 - Roadmapa (`roadmap.md:39`, `:91`, `:95`, `:338`, `:386`) i `tech-stack.md` (sekcja „Luki”) opisują wersję HA jako lukę „≥ 2026.11”. Ta zmiana ją rozstrzyga.
@@ -67,7 +67,7 @@ Jedna komenda w kontenerze uruchamia ruff, mypy strict i pytest, a hooki prek ur
 | N6 | Wersje są spójne: `pytest-homeassistant` w tej samej wersji co HA w obrazie testowym (2026.12.2), ten sam tag w hassfest i `ha-dev`; minimum integracji (2026.12.0) jest takie samo w kodzie i `hacs.json`, a obraz testowy je spełnia. | wprowadzana | `.claude/rules/integracja-ha.md:6`; decyzje właściciela 2026-12-14 | nowe: usługa testowa w `docker-compose.yaml`; zmieniana: `ha-dev` (`docker-compose.yaml:76`); nowe: `pyproject.toml` (pin); nowe: `hacs.json`; nowe: `const.py`; nowe: test spójności; zastana: `ha-env`, `ha-a72` (`docker-compose.yaml:44`, `:60`, `:62`) zostają na 2026.10.4 | wersja pakietu testowego różna od wersji HA w obrazie (test pada); `hacs.json` z innym minimum niż stała (test pada); obraz poniżej minimum (test pada) | 1 | — | — | Grep `2026\.1[0-2]` w repo bez `.dev/`: 2026.10.4 tylko w `docker-compose.yaml:41,44,60,62,76` i w dokumentach. |
 | N7 | Układ dystrybucji: kod w `custom_components/predictive_regulator/`; `hacs.json` w korzeniu (`name`, `homeassistant`); `manifest.json` z kluczami `domain`, `name`, `codeowners`, `config_flow`, `dependencies`, `documentation`, `integration_type`, `iot_class`, `issue_tracker`, `requirements`, `single_config_entry`, `version`, bez wymagań; `brand/icon.png`; `translations/en.json`. Walidacja hassfest. | wprowadzana | `.claude/rules/integracja-ha.md:12`, `:17`; `tech-stack.md:44` | nowe: `manifest.json`, `hacs.json`, `brand/icon.png`, `translations/en.json`; nowe: usługa hassfest; nowe: test manifestu | brak wymagań (pusta lista); `version` poprawna dla AwesomeVersion; klucze posortowane tak, jak wymaga hassfest; adresy `documentation` i `issue_tracker` wskazują repo na GitHubie | 1 | — | — | Wymagania hassfest odczytane w obrazie hassfest 2026.12.2; ikona inna niż 256×256 daje dla integracji własnej tylko ostrzeżenie, nie błąd (`brand_images.py:42-47`). |
 | N9 | Zero typów dynamicznych w kodzie integracji i testach: żadne wyrażenie nie ma typu `Any`, także pochodzące z API HA; jawne `Any` w adnotacjach zakazane. Jedyny wyjątek: linia z zamkniętej listy w zmianie 2 fazy 1, oznaczona `# type: ignore[misc]  # Any z API HA: …`. | wprowadzana | decyzje właściciela z przeglądu planu 2026-12-14 („zakaz Any wszędzie”, „wyjątki w miejscu użycia”) | nowe: `pyproject.toml` (`[tool.mypy]`: `disallow_any_explicit`, `disallow_any_expr`, `disallow_any_unimported`, `disallow_any_decorated`; `[tool.ruff]`: `ANN`, `PGH`); nowe: test pakietu czytający `pyproject.toml` | adnotacja `Any` w kodzie (mypy i ruff `ANN401` padają); wartość `Mapping[str, Any]` z wyniku przepływu użyta bez zawężenia (mypy pada); `# type: ignore` bez kodu (ruff `PGH003` pada); `pyproject.toml` bez jednej z czterech flag mypy albo bez `ANN` (test pakietu pada); `# type: ignore` bez komentarza „Any z API HA:” w `custom_components` albo `tests` (test pakietu pada) | 1 | — | — | API HA zwraca `Any`: `helpers/config_validation.py:1305`, `data_entry_flow.py:174`, `helpers/event.py:1521` w obrazie 2026.12.2. |
-| N8 | Testy, lint i typy działają wyłącznie w kontenerze z obrazem HA, nigdy na komputerze dewelopera. prek uruchamia ruff i mypy w kontenerze. | wprowadzana | `.claude/rules/integracja-ha.md:35`; `tech-stack.md:82`; `CLAUDE.md` | nowe: usługa testowa w `docker-compose.yaml`; nowe: `.pre-commit-config.yaml`; nowe: `pyproject.toml` | uruchomienie od czystego obrazu (budowa, instalacja, testy); mypy strict na typowanym `ConfigEntry`; limit pamięci usługi wystarcza na mypy i pytest | 1 | — | — | Limit 1800m z kotwicy `x-limits` nie był mierzony; usługa testowa ma własny limit sprawdzony w fazie. |
+| N8 | Testy, lint i typy działają wyłącznie w kontenerze z obrazem HA, nigdy na komputerze dewelopera. Hook gita uruchamia ruff i mypy w kontenerze. | wprowadzana | `.claude/rules/integracja-ha.md:35`; `tech-stack.md:82`; `CLAUDE.md` | nowe: usługa testowa w `docker-compose.yaml`; nowe: `.githooks/pre-commit`; nowe: `pyproject.toml` | uruchomienie od czystego obrazu (budowa, instalacja, testy); mypy strict na typowanym `ConfigEntry`; limit pamięci usługi wystarcza na mypy i pytest | 1 | — | — | Limit 1800m z kotwicy `x-limits` nie był mierzony; usługa testowa ma własny limit sprawdzony w fazie. |
 
 ### Operacje, które zmieniają dane reguł
 | ID | Operacja | Zakres | Gdzie | Dotyczy | Przelicza | Rozstrzygnięcie | Warunek wyzwolenia wobec rodzeństwa | Dowód przesłanki |
@@ -115,12 +115,12 @@ Jedna komenda w kontenerze uruchamia ruff, mypy strict i pytest, a hooki prek ur
 - Aktualizacja produkcyjnego HA do 2026.12: operacja właściciela przy uruchomieniu u niego (krok wdrożeniowy 4).
 - Zmiana obrazów usług pomiarowych `ha-env`, `ha-a72`, `glibc-env`: zostają lustrem produkcji 2026.10.4.
 - Usunięcie sondy pomiarowej z konfiguracji testowego HA.
-- Lint i typy skryptów analizy w `tools/thermal_analysis/`: osobne zadanie z tym samym rygorem (ruff, mypy strict bez typów dynamicznych), decyzja właściciela z przeglądu planu 2026-12-14. Warunek ważności: skrypty nie są częścią integracji ani testów; gdy trafią do gita przed końcem tej zmiany, filtr plików hooków prek je pominie, a zadanie trzeba wykonać przed ich commitem.
+- Lint i typy skryptów analizy w `tools/thermal_analysis/`: osobne zadanie z tym samym rygorem (ruff, mypy strict bez typów dynamicznych), decyzja właściciela z przeglądu planu 2026-12-14. Warunek ważności: skrypty nie są częścią integracji ani testów; gdy trafią do gita przed końcem tej zmiany, filtr plików hooka gita je pominie, a zadanie trzeba wykonać przed ich commitem.
 - Test ręczny ścieżki „za stary HA” w testowym HA: konfiguracji po migracji do 2026.12 nie da się bezpiecznie cofnąć, więc tę ścieżkę pokrywają testy automatyczne.
 
 ## Implementation Approach
 
-Jedna faza. Najpierw środowisko: usługa testowa i hassfest w `docker-compose.yaml`, `pyproject.toml`, prek. Potem kod integracji z testami, walidacja hassfest, aktualizacja dokumentów fundamentu i test ręczny w testowym HA.
+Jedna faza. Najpierw środowisko: usługa testowa i hassfest w `docker-compose.yaml`, `pyproject.toml`, hook gita. Potem kod integracji z testami, walidacja hassfest, aktualizacja dokumentów fundamentu i test ręczny w testowym HA.
 
 Usługa testowa jest budowanym obrazem na bazie `raspberrypi4-64-homeassistant:2026.12.2`, tak jak `ha-a72`. Pakiety testowe instaluje się przy budowie z grupy uv w `pyproject.toml`, z `--index-strategy unsafe-best-match`, żeby każde uruchomienie testów nie instalowało ich od nowa. Wersja obrazu i pin `pytest-homeassistant` zmieniają się razem. Pilnuje tego test spójności N6: rozjazd wersji kazałby uv doinstalować inne HA niż to w obrazie.
 
@@ -146,7 +146,7 @@ Przegląd fazy: po całości — jedyna faza planu.
 **Intent**: Dodać usługę testową i usługę hassfest na 2026.12.2 oraz przenieść testowe HA na 2026.12.2 z integracją montowaną z repo. Usługi pomiarowe zostają bez zmian.
 
 **Contract**:
-- Nowa usługa `ha-test` buduje obraz `termostat/ha-test:2026.12.2` z `raspberrypi4-64-homeassistant:2026.12.2`, instaluje przy budowie grupę testową z `pyproject.toml` (`uv pip install --system`, `--index-strategy unsafe-best-match`), montuje korzeń repo jako `.:/repo`, ma `working_dir: /repo` (komendy i względne ścieżki z hooków prek działają w repo) i własny `mem_limit`, bez kotwicy `x-limits`.
+- Nowa usługa `ha-test` buduje obraz `termostat/ha-test:2026.12.2` z `raspberrypi4-64-homeassistant:2026.12.2`, instaluje przy budowie grupę testową z `pyproject.toml` (`uv pip install --system`, `--index-strategy unsafe-best-match`), montuje korzeń repo jako `.:/repo`, ma `working_dir: /repo` (komendy i względne ścieżki z hooka gita działają w repo) i własny `mem_limit`, bez kotwicy `x-limits`.
 - Domyślna komenda uruchamia kolejno `ruff check custom_components tests`, `ruff format --check custom_components tests`, `mypy custom_components tests` i `pytest`. Ruff i mypy sprawdzają tylko integrację i testy; skrypty analizy w `tools/` są poza tą zmianą (decyzja właściciela z przeglądu planu 2026-12-14).
 - Nowa usługa `hassfest` (`ghcr.io/home-assistant/hassfest:2026.12.2`, `platform: linux/amd64`) montuje korzeń repo w `/github/workspace`.
 - `ha-dev`: obraz `2026.12.2` i dodatkowy wolumen `./custom_components/predictive_regulator:/config/custom_components/predictive_regulator:ro`.
@@ -154,9 +154,9 @@ Przegląd fazy: po całości — jedyna faza planu.
 
 #### 2. Konfiguracja narzędzi
 
-**File**: `pyproject.toml`, `.pre-commit-config.yaml`
+**File**: `pyproject.toml`, `.githooks/pre-commit`
 
-**Intent**: Jedno miejsce konfiguracji narzędzi deweloperskich zgodne z regułami repo i hooki prek przed commitem.
+**Intent**: Jedno miejsce konfiguracji narzędzi deweloperskich zgodne z regułami repo i kontrola przed commitem zwykłym hookiem gita.
 
 **Contract**:
 - `pyproject.toml`:
@@ -168,7 +168,7 @@ Przegląd fazy: po całości — jedyna faza planu.
   - Wartość z API HA, której typ zawiera `Any`, nasz kod najpierw zawęża adnotacją albo `cast` do nazwanego typu. Gdzie mypy zgłasza błąd mimo zawężenia, bo `Any` siedzi w samym typie HA, linia dostaje wyjątek w miejscu użycia: `# type: ignore[misc]  # Any z API HA: <funkcja HA i jej typ>` (decyzja właściciela z przeglądu planu 2026-12-14: pełny zakaz także w testach, wyjątki w miejscu użycia). Inny `# type: ignore` jest zakazany.
   - Zamknięta lista miejsc, w których wyjątek jest dopuszczony (sprawdzona próbnym mypy z czterema flagami): zwrot kroku przepływu `async_create_entry(...) -> ConfigFlowResult` z `data: Mapping[str, Any]` (`config_entries.py:3665-3675`, `data_entry_flow.py:174`); `CONFIG_SCHEMA = cv.config_entry_only_config_schema(...)` (`helpers/config_validation.py:1305`); w testach: `await hass.config_entries.flow.async_init(...)` (`config_entries.py:1590-1596`), odczyt pól wyniku przepływu, `async_setup_component(hass, DOMAIN, {})`, `MockConfigEntry(..., data={})`. Nowe miejsce spoza listy wymaga dopisania go do planu albo notatki zmiany z sygnaturą HA.
   - Akcja cyklu to `async def` bez dekoratora `@callback`: dekorator ma w typie `Any` (`core.py:217`), a `async_track_time_interval` przyjmuje korutynę (`helpers/event.py:1521`).
-- `.pre-commit-config.yaml` w formacie pre-commit dla prek: hooki lokalne (`language: system`) uruchamiają ruff i mypy przez `docker compose -f docker-compose.yaml run --rm ha-test …`, z filtrem plików `files: ^(custom_components|tests)/`.
+- `.githooks/pre-commit`: skrypt powłoki uruchamiający ruff check, ruff format --check i mypy przez `docker compose -f docker-compose.yaml run --rm -T ha-test …`, tylko gdy commit dotyka `custom_components/`, `tests/` albo `pyproject.toml`. Włączany raz w klonie: `git config core.hooksPath .githooks`. Decyzja właściciela 2026-12-14: bez prek i innych narzędzi do hooków na komputerze dewelopera.
 - Bez `requirements-dev.txt` i bez pip.
 
 #### 3. Integracja
@@ -243,7 +243,7 @@ Przegląd fazy: po całości — jedyna faza planu.
 - Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`, a mypy odczytuje typy HA (jednorazowa próbka z celowym błędem typu wobec API HA, np. `entry.runtime_data` przypisane do `int`, jest zgłaszana; próbka z adnotacją `Any` jest zgłaszana przez mypy i ruff `ANN401`, a próbka z niezawężoną wartością `data` z wyniku przepływu HA przez mypy; próbki nie trafiają do repo)
 - Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
 - Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- Hooki prek przechodzą na wszystkich plikach: `prek run --all-files`
+- Hook gita przechodzi: `.githooks/pre-commit` kończy się kodem 0 przy zmianach w `custom_components/` i `tests/` w indeksie
 - Usługa testowa mieści się w swoim limicie pamięci (pełny przebieg bez zabicia procesu przez limit, kod wyjścia 0)
 - Reguły N1, N2, N3, N4, N5, N6, N7, N9 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
 
@@ -298,7 +298,7 @@ Rozbieżność do notatki zmiany: według bloga deweloperów HA voluptuous nie j
 |---|---|---|---|---|---|
 | 1 | Kopia katalogu konfiguracji testowego HA (zmienna `HA_DEV_CONFIG`, domyślnie katalog konfiguracji `ha-dev`) do katalogu z datą w nazwie, z sumą kontrolną SHA-256 listy plików | środowisko testów ręcznych (testowe HA) | przed pierwszym startem `ha-dev` na 2026.12.2 | suma kontrolna kopii równa sumie oryginału; plik `.HA_VERSION` w kopii ma 2026.10.4 | 1 |
 | 2 | `docker compose -f docker-compose.yaml build ha-test` | każda maszyna deweloperska | przed pierwszym uruchomieniem testów i po każdej zmianie tagu obrazu albo grupy testowej | obraz `termostat/ha-test:2026.12.2` na liście `docker images`; `run --rm ha-test pytest` kończy się kodem 0 | 1 |
-| 3 | Instalacja prek na maszynie deweloperskiej i `prek install` w korzeniu repo (za zgodą właściciela na instalację narzędzia) | każda maszyna deweloperska | przed pierwszym commitem tej zmiany | `prek --version` działa; plik `.git/hooks/pre-commit` istnieje | 1 |
+| 3 | `git config core.hooksPath .githooks` w korzeniu repo | każdy klon repo | przed pierwszym commitem tej zmiany | `git config --get core.hooksPath` zwraca `.githooks` | 1 |
 | 4 | Aktualizacja produkcyjnego HA do wersji co najmniej 2026.12.0 (operacja właściciela, osobna zgoda) | produkcja | przed instalacją integracji na produkcji | Ustawienia → Informacje pokazuje wersję ≥ 2026.12.0; integracja startuje bez zgłoszenia `unsupported_ha_version` | 1 |
 
 ## References
@@ -316,19 +316,19 @@ Rozbieżność do notatki zmiany: według bloga deweloperów HA voluptuous nie j
 
 #### Automated
 
-- [ ] 1.1 Obraz testowy buduje się: `docker compose -f docker-compose.yaml build ha-test`
-- [ ] 1.2 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
-- [ ] 1.3 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`, a mypy odczytuje typy HA (jednorazowa próbka z celowym błędem typu wobec API HA, np. `entry.runtime_data` przypisane do `int`, jest zgłaszana; próbka z adnotacją `Any` jest zgłaszana przez mypy i ruff `ANN401`, a próbka z niezawężoną wartością `data` z wyniku przepływu HA przez mypy; próbki nie trafiają do repo)
-- [ ] 1.4 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
-- [ ] 1.5 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 1.6 Hooki prek przechodzą na wszystkich plikach: `prek run --all-files`
-- [ ] 1.7 Usługa testowa mieści się w swoim limicie pamięci (pełny przebieg bez zabicia procesu przez limit, kod wyjścia 0)
-- [ ] 1.8 Reguły N1, N2, N3, N4, N5, N6, N7, N9 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- [x] 1.1 Obraz testowy buduje się: `docker compose -f docker-compose.yaml build ha-test`
+- [x] 1.2 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
+- [x] 1.3 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`, a mypy odczytuje typy HA (jednorazowa próbka z celowym błędem typu wobec API HA, np. `entry.runtime_data` przypisane do `int`, jest zgłaszana; próbka z adnotacją `Any` jest zgłaszana przez mypy i ruff `ANN401`, a próbka z niezawężoną wartością `data` z wyniku przepływu HA przez mypy; próbki nie trafiają do repo)
+- [x] 1.4 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
+- [x] 1.5 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 1.6 Hook gita przechodzi: `.githooks/pre-commit` kończy się kodem 0 przy zmianach w `custom_components/` i `tests/` w indeksie
+- [x] 1.7 Usługa testowa mieści się w swoim limicie pamięci (pełny przebieg bez zabicia procesu przez limit, kod wyjścia 0)
+- [x] 1.8 Reguły N1, N2, N3, N4, N5, N6, N7, N9 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 1.9 Testowe HA na 2026.12.2 startuje po kopii konfiguracji, a dziennik nie ma błędów `predictive_regulator`
-- [ ] 1.10 Integrację „Predictive Regulator” da się dodać z panelu i wpis jest załadowany
-- [ ] 1.11 Druga próba dodania kończy się komunikatem o jednym dozwolonym wpisie
-- [ ] 1.12 Po dodaniu nie ma żadnej encji domeny `predictive_regulator`, a Naprawy nie mają zgłoszenia tej integracji
-- [ ] 1.13 Przeładowanie i usunięcie wpisu z panelu kończą się bez błędów w dzienniku
+- [x] 1.9 Testowe HA na 2026.12.2 startuje po kopii konfiguracji, a dziennik nie ma błędów `predictive_regulator`
+- [x] 1.10 Integrację „Predictive Regulator” da się dodać z panelu i wpis jest załadowany
+- [x] 1.11 Druga próba dodania kończy się komunikatem o jednym dozwolonym wpisie
+- [x] 1.12 Po dodaniu nie ma żadnej encji domeny `predictive_regulator`, a Naprawy nie mają zgłoszenia tej integracji
+- [x] 1.13 Przeładowanie i usunięcie wpisu z panelu kończą się bez błędów w dzienniku

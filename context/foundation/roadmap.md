@@ -36,7 +36,7 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 
 | ID | Change ID | Outcome (user can …) | Prerequisites | PRD refs | Status |
 |---|---|---|---|---|---|
-| F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA ≥ 2026.11 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | blocked |
+| F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | blocked |
 | S-01 | installation-config | administrator opisuje instalację konfiguracją: pomieszczenia, strefy, kondygnacje, zawory ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | proposed |
 | S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | proposed |
 | S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło i zapisuje zmianę źródła | S-01 | FR-007, FR-008 | proposed |
@@ -76,7 +76,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Backend / API:** absent — brak katalogu integracji `custom_components/`.
 - **Data:** absent — brak magazynu; wybór (SQLite na wektory, `Store` na konfigurację) w `tech-stack.md`.
 - **Auth:** absent — zgodnie z PRD pierwsza wersja nie rozróżnia uprawnień.
-- **Deploy / infra:** partial — `docker-compose.yaml` ma testowe HA (`ha-dev`) i kontenery z obrazem Pi, wszystkie w wersji 2026.10.4; brak repozytorium na GitHubie i CI.
+- **Deploy / infra:** partial — w `docker-compose.yaml` testowe HA (`ha-dev`) i usługa testowa są na 2026.12.2, a usługi pomiarowe z obrazem Pi na 2026.10.4; repozytorium na GitHubie jest założone, CI nadal brak.
 - **Observability:** absent — brak pomiarów czasu działania.
 - Obok produktu: skrypty analizy obecnego sterowania (`tools/thermal_analysis/`) i decyzja o podmienialnych źródłach wejść (`docs/adr/0001-podmienialne-zrodla-wejsc.md`).
 
@@ -88,11 +88,11 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Change ID:** integration-skeleton
 - **PRD refs:** NFR: instalacja przez HACS bez dodatków, kontenerów i kompilacji; NFR: regulator nie pogarsza zauważalnie czasu odpowiedzi HA
 - **Unlocks:** S-01 i każdy kolejny kawałek; ścieżka weryfikacji (testy w kontenerze) wymagana przez wszystkie kawałki
-- **Prerequisites:** obraz testowy HA co najmniej 2026.11 w `docker-compose.yaml`
+- **Prerequisites:** obraz testowy HA 2026.12.2 w `docker-compose.yaml`; minimum integracji 2026.12.0
 - **Parallel with:** —
 - **Blockers:** —
 - **Unknowns:**
-  - Czy podnieść obrazy testowe do 2026.11, skoro produkcja jest na 2026.10.4, i jaką minimalną wersję HA deklaruje integracja? — Owner: właściciel. Block: yes.
+  - Rozstrzygnięte 2026-12-14: testy na obrazie 2026.12.2, minimum integracji 2026.12.0, produkcja do aktualizacji przed instalacją (pytanie otwarte nr 22). — Owner: właściciel. Block: no.
 - **Risk:** Stoi pierwszy, bo bez działającego szkieletu i testów w kontenerze nie da się zweryfikować żadnego kawałka. Zakres tylko tyle, ile potrzebuje `S-01`: bez konfiguracji, magazynu i panelu.
 - **Status:** blocked
 
@@ -274,7 +274,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-15, S-16, S-17
 - **Blockers:**
   - Każda operacja na produkcyjnym HA (instalacja, konfiguracja, wyłączenie starych automatyzacji, pierwszy ruch zaworu) wymaga zgody właściciela na konkretną operację.
-  - Jeśli integracja wymaga HA ≥ 2026.11: aktualizacja produkcyjnego HA, operacja właściciela.
+  - HA ≥ 2026.12.0: aktualizacja produkcyjnego HA, operacja właściciela.
 - **Unknowns:**
   - Wartości parametrów „do ustalenia” (górna granica bezpieczeństwa, minimalne czasy pracy, limit zmian zaworu, odstęp cyklu) muszą być ustalone przed pierwszym ruchem prawdziwego zaworu. — Owner: właściciel. Block: yes.
   - Czy lista kawałków wymaganych przed uruchomieniem (wyżej w Prerequisites) jest kompletna i nie za szeroka? — Owner: właściciel. Block: no.
@@ -383,7 +383,7 @@ Z PRD (otwarte pytania, przepisane):
 Nowe, z tej roadmapy:
 
 21. **Termin w PRD:** nagłówek PRD ma termin 2026-12-05 i dwa tygodnie na pierwszą wersję, a projekt idzie kanbanem bez terminu. PRD wymaga poprawki. — Owner: właściciel. Block: —.
-22. **Wersja HA w testach i na produkcji:** oficjalny pakiet testowy HA wymaga obrazu co najmniej 2026.11, a obrazy testowe i produkcja są na 2026.10.4. Decyzja ustala minimalną wersję HA integracji i to, czy przed `S-14` trzeba zaktualizować produkcję. — Owner: właściciel. Block: F-01 (a przez to cała roadmapa).
+22. **Wersja HA w testach i na produkcji:** oficjalny pakiet testowy HA wymaga obrazu co najmniej 2026.11, a obrazy testowe i produkcja są na 2026.10.4. Decyzja ustala minimalną wersję HA integracji i to, czy przed `S-14` trzeba zaktualizować produkcję. Rozstrzygnięte 2026-12-14: testy na obrazie 2026.12.2, minimum integracji 2026.12.0, produkcja zostaje zaktualizowana przed `S-14`. — Owner: właściciel. Block: —.
 23. **Repozytorium na GitHubie i CI:** bez nich nie ma walidacji HACS i hassfest w CI ani wpisu do katalogu HACS. Pierwsza wersja instaluje się ręcznie na instalacji właściciela. — Owner: właściciel. Block: wydanie publiczne.
 
 ## Parked

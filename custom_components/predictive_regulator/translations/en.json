@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Predictive Regulator",
+        "description": "Add the Predictive Regulator. It has no settings yet."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Predictive Regulator is already configured. Only one entry is allowed."
+    }
+  },
+  "issues": {
+    "unsupported_ha_version": {
+      "title": "Predictive Regulator needs a newer Home Assistant",
+      "description": "Predictive Regulator requires Home Assistant {required_version} or newer, but this is Home Assistant {current_version}. The integration does not start. Update Home Assistant and restart it."
+    }
+  }
+}

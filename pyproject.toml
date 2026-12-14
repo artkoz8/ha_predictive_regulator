@@ -1,0 +1,69 @@
+[project]
+name = "predictive-regulator"
+version = "0.1.0"
+description = "Home Assistant integration: MPC-based temperature regulator for underfloor heating valves"
+requires-python = ">=3.14.2"
+dependencies = []
+
+# Installed into the ha-test image (docker-compose.yaml). The pytest-homeassistant pin
+# equals the Home Assistant version of that image; tests/test_package.py checks it.
+[dependency-groups]
+test = [
+    "pytest-homeassistant==2026.12.2",
+    "ruff==0.17.7",
+    "mypy==2.4.1",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+# No dynamic types anywhere in the integration and its tests.
+disallow_any_explicit = true
+disallow_any_expr = true
+disallow_any_unimported = true
+disallow_any_decorated = true
+files = ["custom_components", "tests"]
+# Home Assistant is installed in editable mode through an import hook mypy cannot see.
+mypy_path = "/usr/src/homeassistant"
+explicit_package_bases = true
+
+# Types of HA are read, errors in HA's own code are not reported. follow_imports does not
+# silence HA's .pyi stubs, which use explicit Any, so ignore_errors covers them.
+[[tool.mypy.overrides]]
+module = "homeassistant.*"
+follow_imports = "silent"
+ignore_errors = true
+
+# The test package of HA ships without py.typed; read its code the same way as HA's.
+[[tool.mypy.overrides]]
+module = "pytest_homeassistant.*"
+follow_untyped_imports = true
+follow_imports = "silent"
+ignore_errors = true
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "W",
+    "I",
+    "UP",
+    "B",
+    "SIM",
+    "RUF",
+    "ASYNC",
+    "PTH",
+    "TC",
+    "ANN",
+    "PGH",
+]

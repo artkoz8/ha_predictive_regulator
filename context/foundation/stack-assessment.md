@@ -41,7 +41,7 @@ gates_failed: 3
 
 **Testy: `pytest-homeassistant`.** Oficjalny pakiet z repozytorium HA core, w wersji równej wersji HA w obrazie testowym, uruchamiany w kontenerze z obrazem HA. Konfiguracja według README pakietu: `asyncio_mode = "auto"`, `-p no:respx`. Bez starego `pytest-homeassistant-custom-component`.
 
-**Narzędzia: ruff (lint i format), prek (uruchamianie hooków), mypy strict, uv (pakiety deweloperskie).**
+**Narzędzia: ruff (lint i format), prek (uruchamianie hooków), mypy strict, uv (pakiety deweloperskie).** *Dopisek 2026-12-14: prek odpadł decyzją właściciela (bez dodatkowych narzędzi na komputerze dewelopera). Hooki uruchamia zwykły hook gita `.githooks/pre-commit`; ocena prek niżej jest historyczna.*
 
 **CI: brak.** Nie ma `.github/workflows/` ani innego CI. Repozytorium nie ma zdalnego, a dostawca CI jest luką w `tech-stack.md`.
 
@@ -124,7 +124,7 @@ Przykład z dokumentacji panelu ładuje Lit z `unpkg.com` i rejestruje panel w Y
 5. **Panel: język, narzędzie budowania i menedżer paczek Node są nieustalone.** Wpływ na ocenę: typowania panelu nie da się ocenić, a bez narzędzia budowania nie ma konwencji układu plików panelu ani kroku w CI. Kompensacja dopiero po decyzji. Teraz można tylko zapisać, że Lit jest dołączany do pakietu, a komponenty frontendu HA nie są używane.
 
 6. **Luki z `tech-stack.md` i ich wpływ na pracę agenta** (bez rozstrzygania):
-   - *Wersja HA w testach i na produkcji.* `pytest-homeassistant` istnieje od HA 2026.11, a obrazy w `docker-compose.yaml` i produkcja są na 2026.10.4. Dopóki to trwa, agent nie ma wersji pakietu testowego zgodnej z obrazem, więc testy integracji nie ruszą, a ścieżki Marketplace nie da się sprawdzić. To blokuje pierwszą pętlę „kod – test” dla agenta.
+   - *Wersja HA w testach i na produkcji.* `pytest-homeassistant` istnieje od HA 2026.11, a obrazy w `docker-compose.yaml` i produkcja są na 2026.10.4. Dopóki to trwa, agent nie ma wersji pakietu testowego zgodnej z obrazem, więc testy integracji nie ruszą, a ścieżki Marketplace nie da się sprawdzić. To blokuje pierwszą pętlę „kod – test” dla agenta. *Dopisek 2026-12-14: blokada zdjęta. Usługa testowa działa na obrazie 2026.12.2 z `pytest-homeassistant==2026.12.2`, a minimum integracji to 2026.12.0.*
    - *Repozytorium na GitHubie i CI.* Bez CI hassfest, akcja HACS i budowanie panelu działają najwyżej lokalnie w kontenerze. Agent nie dostaje automatycznej informacji zwrotnej po zmianie.
    - *Rodzaj modelu predykcji i jego biblioteki.* Nie dotyczy pierwszej wersji (bez AI). Wpływ na ocenę: biblioteki modelu nie są ocenione.
    - *Kontrakt zewnętrznego serwisu obliczeń* i *próg spowolnienia HA.* Nie wpływają na ocenę narzędzi pierwszej wersji.
@@ -189,5 +189,5 @@ Do `CLAUDE.md` (albo `AGENTS.md`). Wpisy z punktów 4, 5 i 7 dopisuje się po de
 
 - **Mocne strony:** Python z mypy strict, silne konwencje integracji HA i Marketplace, dokumentacja wszystkich składników dostępna w Context7, główne narzędzia ekosystemu (numpy, `sqlite3`, ruff, mypy, uv), biblioteki zamiast obliczeń pisanych od zera.
 - **Główne braki:** dwa składniki z HA 2026.11 (Marketplace i `pytest-homeassistant`), których agent nie zna z danych treningowych; przestarzałe wzorce HA w pamięci agenta i świadome odstępstwa od wzorca z dokumentacji (timer zamiast koordynatora, brak encji); brak konwencji wnętrza regulatora; nieustalony język i budowanie panelu.
-- **Blokada praktyczna:** dopóki obrazy testowe są na HA 2026.10.4, nie ma wersji `pytest-homeassistant` zgodnej z obrazem, więc pętla „kod – test” agenta nie ruszy. Rozstrzygnięcie należy do właściciela (luka o wersji HA w `tech-stack.md`).
+- **Blokada praktyczna:** dopóki obrazy testowe są na HA 2026.10.4, nie ma wersji `pytest-homeassistant` zgodnej z obrazem, więc pętla „kod – test” agenta nie ruszy. Rozstrzygnięcie należy do właściciela (luka o wersji HA w `tech-stack.md`). *Dopisek 2026-12-14: blokada zdjęta. Usługa testowa działa na obrazie 2026.12.2 z `pytest-homeassistant==2026.12.2`.*
 - **Następny krok:** `/10x-health-check` ma sens dopiero po pierwszym kodzie. Ta ocena powinna zostać powtórzona, gdy powstaną `pyproject.toml`, `manifest.json` i `hacs.json`, żeby zamienić deklaracje na dowody z plików.

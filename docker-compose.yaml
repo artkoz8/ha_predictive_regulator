@@ -1,17 +1,27 @@
 # Test environments. Nothing reaches the production Raspberry Pi before it passes here,
 # including a manual check of the HA panel in ha-dev.
 #
+# ha-test runs lint, types and tests of the integration on the HA 2026.12.2 image. Its
+# image installs the test dependency group from pyproject.toml, so rebuild it after
+# changing that group or the image tag. The repo is mounted at /repo.
+# hassfest validates the integration with HA's own checker of the same version.
 # ha-env, ha-a72 and glibc-env are disposable: they do not start HA or talk to any HA.
-# ha-dev is a real but separate HA with its own empty config, at http://localhost:18123.
+# They stay on 2026.10.4, the version of production.
+# ha-dev is a real but separate HA with its own config, at http://localhost:18123, with
+# the integration mounted read-only from this repo.
 #
 # Always pass -f: COMPOSE_FILE in this shell points at another project.
 #
+#   docker compose -f docker-compose.yaml build ha-test
+#   docker compose -f docker-compose.yaml run --rm ha-test            # ruff, mypy, pytest
+#   docker compose -f docker-compose.yaml run --rm ha-test pytest
+#   docker compose -f docker-compose.yaml run --rm hassfest
 #   docker compose -f docker-compose.yaml run --rm ha-env python3 bench.py --profile quick
 #   docker compose -f docker-compose.yaml run --rm glibc-env python3 bench.py --profile ml
 #   docker compose -f docker-compose.yaml run --rm ha-a72 sh -c '$PM009_PY bench.py --profile quick'
 #   docker compose -f docker-compose.yaml up -d ha-dev
 #
-# WORKDIR_HOST selects the mounted test directory.
+# WORKDIR_HOST selects the directory mounted into the measurement services.
 #
 # How close each one is to the Raspberry Pi 4 (checked 2026-11-07):
 #   ha-env   same image as the Pi, but the CPU is Apple's. Use it for install results
@@ -38,6 +48,45 @@ x-limits: &limits
     PM009_LABEL: ${LABEL:-}
 
 services:
+  # Lint, types and tests of the integration. Same image and HA version as the tests pin.
+  ha-test:
+    platform: linux/arm64
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2
+        COPY pyproject.toml /tmp/ha-test/pyproject.toml
+        RUN uv pip install --system --index-strategy unsafe-best-match \
+            --group /tmp/ha-test/pyproject.toml:test
+    image: termostat/ha-test:2026.12.2
+    entrypoint: []
+    working_dir: /repo
+    cpus: 4
+    mem_limit: ${HA_TEST_MEM_LIMIT:-1500m}
+    volumes:
+      - .:/repo
+    # Caches stay in the container, so runs leave no files in the repo.
+    environment:
+      MYPY_CACHE_DIR: /tmp/mypy_cache
+      RUFF_CACHE_DIR: /tmp/ruff_cache
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTEST_ADDOPTS: -p no:cacheprovider
+    command:
+      - sh
+      - -c
+      - >-
+        ruff check custom_components tests &&
+        ruff format --check custom_components tests &&
+        mypy custom_components tests &&
+        pytest
+
+  # HA's own validator of integrations, same version as the test image.
+  hassfest:
+    platform: linux/amd64
+    image: ghcr.io/home-assistant/hassfest:2026.12.2
+    volumes:
+      - .:/github/workspace
+
   # Same Python, musl and pinned packages as HA Core 2026.10.4 on the Raspberry Pi.
   ha-env:
     <<: *limits
@@ -69,11 +118,11 @@ services:
       PM009_PY: qemu-aarch64 -cpu cortex-a72 /usr/local/bin/python3
 
   # A real HA for manual tests in the panel. It has no link to production: the config starts
-  # empty and lives in .dev/ha-dev, outside git. Same image as the Pi, but Supervisor,
+  # empty and lives in .dev/ha-dev, outside git. Same image family as the Pi, but Supervisor,
   # add-ons and the Cortex-A72 instruction limit are absent here.
   ha-dev:
     platform: linux/arm64
-    image: ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.10.4
+    image: ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2
     container_name: termostat-ha-dev
     cpus: 4
     mem_limit: ${HA_DEV_MEM_LIMIT:-1200m}
@@ -81,6 +130,7 @@ services:
       - "127.0.0.1:18123:8123"
     volumes:
       - ${HA_DEV_CONFIG:-./.dev/ha-dev/config}:/config
+      - ./custom_components/predictive_regulator:/config/custom_components/predictive_regulator:ro
     environment:
       TZ: Europe/Warsaw
     restart: "no"

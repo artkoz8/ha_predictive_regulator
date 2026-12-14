@@ -1,0 +1,286 @@
+"""Distribution layout, version consistency and the type checking setup."""
+
+import importlib.metadata
+import json
+import re
+import tomllib
+from pathlib import Path
+from typing import cast
+
+import pytest
+from annotatedyaml import parse_yaml
+from awesomeversion import AwesomeVersion, AwesomeVersionStrategy
+from homeassistant import const as ha_const
+
+from custom_components.predictive_regulator import is_supported_ha_version
+from custom_components.predictive_regulator.const import (
+    DOMAIN,
+    ISSUE_UNSUPPORTED_HA_VERSION,
+    MIN_HA_VERSION,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+INTEGRATION_DIR = REPO_ROOT / "custom_components" / DOMAIN
+REPO_URL = "https://github.com/artkoz8/ha_predictive_regulator"
+HA_IMAGE = "ghcr.io/home-assistant/raspberrypi4-64-homeassistant"
+HASSFEST_IMAGE = "ghcr.io/home-assistant/hassfest"
+HA_TEST_IMAGE = "termostat/ha-test"
+# Modules whose own errors mypy may skip: HA and its test package, not this repo.
+THIRD_PARTY_MYPY_MODULES = frozenset({"homeassistant.*", "pytest_homeassistant.*"})
+MYPY_ANY_FLAGS = (
+    "strict",
+    "disallow_any_explicit",
+    "disallow_any_expr",
+    "disallow_any_unimported",
+    "disallow_any_decorated",
+)
+
+
+def _load_json(path: Path) -> dict[str, object]:
+    data = cast("dict[str, object]", json.loads(path.read_text(encoding="utf-8")))
+    assert isinstance(data, dict)
+    return data
+
+
+def _load_pyproject() -> dict[str, object]:
+    path = REPO_ROOT / "pyproject.toml"
+    return cast("dict[str, object]", tomllib.loads(path.read_text(encoding="utf-8")))
+
+
+def _table(parent: dict[str, object], key: str) -> dict[str, object]:
+    assert key in parent
+    value = parent[key]
+    assert isinstance(value, dict)
+    return cast("dict[str, object]", value)
+
+
+# --- Versions (rule N6) ---------------------------------------------------------
+
+
+def test_test_package_matches_ha_of_image() -> None:
+    """pytest-homeassistant is built for exactly the HA installed in the image."""
+    assert importlib.metadata.version("pytest-homeassistant") == ha_const.__version__
+
+
+def test_pyproject_pins_test_package_to_ha_of_image() -> None:
+    """Every test-group pin is exact and equals the version installed in the image."""
+    groups = _table(_load_pyproject(), "dependency-groups")
+    assert "test" in groups
+    assert groups["test"] == [
+        f"pytest-homeassistant=={ha_const.__version__}",
+        f"ruff=={importlib.metadata.version('ruff')}",
+        f"mypy=={importlib.metadata.version('mypy')}",
+    ]
+
+
+def _compose_services() -> dict[str, object]:
+    text = (REPO_ROOT / "docker-compose.yaml").read_text(encoding="utf-8")
+    compose = cast("dict[str, object]", parse_yaml(text))
+    assert isinstance(compose, dict)
+    return _table(compose, "services")
+
+
+@pytest.mark.parametrize(
+    ("service", "repository"),
+    [
+        ("ha-test", HA_TEST_IMAGE),
+        ("hassfest", HASSFEST_IMAGE),
+        ("ha-dev", HA_IMAGE),
+    ],
+)
+def test_compose_image_tag_matches_ha_of_image(service: str, repository: str) -> None:
+    """Every compose service of the integration uses the HA version of the tests."""
+    image = _table(_compose_services(), service)["image"]
+    assert image == f"{repository}:{ha_const.__version__}"
+
+
+def test_compose_test_image_is_built_on_ha_of_image() -> None:
+    """The ha-test image is built from the HA image of the same version."""
+    build = _table(_table(_compose_services(), "ha-test"), "build")
+    dockerfile = build["dockerfile_inline"]
+    assert isinstance(dockerfile, str)
+    assert dockerfile.splitlines()[0] == f"FROM {HA_IMAGE}:{ha_const.__version__}"
+
+
+def test_hacs_minimum_equals_code_minimum() -> None:
+    """hacs.json and the check in code require the same minimum HA version."""
+    hacs = _load_json(REPO_ROOT / "hacs.json")
+    assert list(hacs) == ["name", "homeassistant"]
+    assert hacs["name"] == "Predictive Regulator"
+    assert hacs["homeassistant"] == MIN_HA_VERSION
+    assert MIN_HA_VERSION == "2026.12.0"
+
+
+def test_ha_of_image_meets_minimum() -> None:
+    """The HA the tests run on is new enough for the integration."""
+    assert is_supported_ha_version(ha_const.__version__, MIN_HA_VERSION) is True
+
+
+# --- Distribution layout (rule N7) ----------------------------------------------
+
+
+def test_manifest() -> None:
+    """Keys in the order hassfest requires, no requirements, a valid version."""
+    manifest = _load_json(INTEGRATION_DIR / "manifest.json")
+    assert list(manifest) == [
+        "domain",
+        "name",
+        "codeowners",
+        "config_flow",
+        "dependencies",
+        "documentation",
+        "integration_type",
+        "iot_class",
+        "issue_tracker",
+        "requirements",
+        "single_config_entry",
+        "version",
+    ]
+    assert manifest["domain"] == DOMAIN
+    assert manifest["name"] == "Predictive Regulator"
+    assert manifest["codeowners"] == []
+    assert manifest["config_flow"] is True
+    assert manifest["dependencies"] == []
+    assert manifest["documentation"] == REPO_URL
+    assert manifest["integration_type"] == "service"
+    assert manifest["iot_class"] == "calculated"
+    assert manifest["issue_tracker"] == f"{REPO_URL}/issues"
+    assert manifest["requirements"] == []
+    assert manifest["single_config_entry"] is True
+    raw_version = manifest["version"]
+    assert raw_version == "0.1.0"
+    assert isinstance(raw_version, str)
+    version = AwesomeVersion(raw_version)
+    assert version.valid is True
+    assert version.strategy is AwesomeVersionStrategy.SEMVER
+
+
+def test_translations_have_required_keys() -> None:
+    """Texts for the flow, the single-entry abort and the version issue exist."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    config = _table(translations, "config")
+    step = _table(_table(config, "step"), "user")
+    assert "title" in step
+    assert "description" in step
+    abort = _table(config, "abort")
+    assert "single_instance_allowed" in abort
+    issue = _table(_table(translations, "issues"), ISSUE_UNSUPPORTED_HA_VERSION)
+    assert "title" in issue
+    assert "description" in issue
+    description = issue["description"]
+    assert isinstance(description, str)
+    assert "{required_version}" in description
+    assert "{current_version}" in description
+
+
+def test_brand_icon_is_256_png() -> None:
+    """The brand icon is a 256x256 PNG."""
+    header = (INTEGRATION_DIR / "brand" / "icon.png").read_bytes()[:24]
+    assert header[:8] == b"\x89PNG\r\n\x1a\n"
+    assert header[12:16] == b"IHDR"
+    width = int.from_bytes(header[16:20], "big")
+    height = int.from_bytes(header[20:24], "big")
+    assert (width, height) == (256, 256)
+
+
+# --- Source rules (rules N5, N9) ------------------------------------------------
+
+
+def _python_files() -> list[Path]:
+    files = sorted(
+        [
+            *(REPO_ROOT / "custom_components").rglob("*.py"),
+            *(REPO_ROOT / "tests").rglob("*.py"),
+        ]
+    )
+    assert INTEGRATION_DIR / "__init__.py" in files
+    assert Path(__file__).resolve() in files
+    return files
+
+
+def test_integration_does_not_use_hass_data() -> None:
+    """State lives in entry.runtime_data, never in hass.data."""
+    sources = sorted(INTEGRATION_DIR.rglob("*.py"))
+    assert INTEGRATION_DIR / "__init__.py" in sources
+    needle = "hass" + ".data"
+    assert [p.name for p in sources if needle in p.read_text(encoding="utf-8")] == []
+
+
+@pytest.mark.parametrize("flag", MYPY_ANY_FLAGS)
+def test_mypy_forbids_dynamic_types(flag: str) -> None:
+    """mypy runs in strict mode with every Any check switched on."""
+    mypy = _table(_table(_load_pyproject(), "tool"), "mypy")
+    assert flag in mypy
+    assert mypy[flag] is True
+
+
+def _mypy_overrides() -> list[dict[str, object]]:
+    mypy = _table(_table(_load_pyproject(), "tool"), "mypy")
+    assert "overrides" in mypy
+    raw = mypy["overrides"]
+    assert isinstance(raw, list)
+    overrides: list[dict[str, object]] = []
+    for entry in cast("list[object]", raw):
+        assert isinstance(entry, dict)
+        overrides.append(cast("dict[str, object]", entry))
+    return overrides
+
+
+def _override_modules(override: dict[str, object]) -> frozenset[str]:
+    assert "module" in override
+    module = override["module"]
+    raw = [module] if isinstance(module, str) else module
+    assert isinstance(raw, list)
+    modules = cast("list[object]", raw)
+    names = [name for name in modules if isinstance(name, str)]
+    assert len(names) == len(modules)
+    return frozenset(names)
+
+
+def _override_relaxations(override: dict[str, object]) -> list[str]:
+    """Settings of an override that weaken the type checks of its modules."""
+    relaxed = [flag for flag in MYPY_ANY_FLAGS if override.get(flag) is False]
+    relaxed += [k for k in ("ignore_errors", "disable_error_code") if k in override]
+    return relaxed
+
+
+def test_mypy_overrides_keep_any_checks_for_own_code() -> None:
+    """Overrides outside HA and its test package switch no check off."""
+    offenders = {
+        ", ".join(sorted(modules)): relaxed
+        for override in _mypy_overrides()
+        if not (modules := _override_modules(override)) <= THIRD_PARTY_MYPY_MODULES
+        and (relaxed := _override_relaxations(override))
+    }
+    assert offenders == {}
+
+
+def test_mypy_overrides_relax_only_third_party() -> None:
+    """Checks are relaxed for exactly HA and its test package, nothing else."""
+    relaxed_modules: set[str] = set()
+    for override in _mypy_overrides():
+        if _override_relaxations(override):
+            relaxed_modules |= _override_modules(override)
+    assert relaxed_modules == THIRD_PARTY_MYPY_MODULES
+
+
+@pytest.mark.parametrize("rule", ["ANN", "PGH"])
+def test_ruff_forbids_any_and_bare_ignores(rule: str) -> None:
+    """ruff checks annotations (ANN401: no Any) and codes on type ignores (PGH)."""
+    lint = _table(_table(_table(_load_pyproject(), "tool"), "ruff"), "lint")
+    assert "select" in lint
+    select = lint["select"]
+    assert isinstance(select, list)
+    assert rule in select
+
+
+def test_type_ignores_are_documented_any_exceptions() -> None:
+    """Every type ignore is an Any exception from the HA API, with its reason."""
+    marker = "# type" + ": ignore"
+    allowed = re.compile(re.escape(marker) + r"\[misc\]  # Any z API HA: \S.*$")
+    offenders: list[str] = []
+    for path in _python_files():
+        for number, line in enumerate(path.read_text("utf-8").splitlines(), 1):
+            if marker in line and not allowed.search(line):
+                offenders.append(f"{path.relative_to(REPO_ROOT)}:{number}")
+    assert offenders == []

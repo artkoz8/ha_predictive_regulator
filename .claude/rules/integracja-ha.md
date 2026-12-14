@@ -42,7 +42,7 @@ Stos i luki opisuje `context/foundation/tech-stack.md`. Te reguły chronią prze
 
 ## Narzędzia
 - Pakiety deweloperskie i testowe przez uv, w `[dependency-groups]` w `pyproject.toml`. Nie używaj pip ani `requirements-dev.txt`.
-- Lint i format: ruff z `target-version = "py314"`. Hooki uruchamia prek (`prek run`), nie `pre-commit`; plik konfiguracji ma format pre-commit.
+- Lint i format: ruff z `target-version = "py314"`. Kontrolę przed commitem robi zwykły hook gita `.githooks/pre-commit` (ruff i mypy w kontenerze `ha-test`), włączany raz w klonie przez `git config core.hooksPath .githooks`. Bez prek, `pre-commit` ani innych narzędzi do hooków na komputerze dewelopera.
 
 ## Panel
 - Panel to element niestandardowy w Lit, z własną kopią Lit dołączoną do pakietu JS. Nie ładuj Lit z CDN i nie pobieraj go z frontendu HA. Nie używaj wbudowanych komponentów frontendu HA (`ha-*`): HA nie wspiera ich użycia w kodzie własnym i zmienia ich API.
