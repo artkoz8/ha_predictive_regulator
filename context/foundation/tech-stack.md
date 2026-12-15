@@ -55,7 +55,7 @@ Stąd wynikają cztery wybory:
   - temperatura zewnętrzna i prognoza: encje pogody HA.
 - **Wymagania w manifeście:** numpy jako minimalna wersja zgodna z pinem HA (`numpy>=2.3.2`), nie dokładny pin. Hassfest odrzuca w integracji własnej dokładny pin paczki, od której zależy HA. Minimalna wersja nadąża za aktualizacjami HA, a HA nie pobiera paczki, gdy zainstalowana wersja spełnia wymaganie. Nie deklarować paczek będących zależnościami samego HA ani wymagań sprzecznych z pinami HA (np. `river[pandas]` wymaga pandas ≥ 3.1 przy pinie HA 2.3.3).
 - **Akcje dla automatyzacji:** rejestrowane w `async_setup` z `CONFIG_SCHEMA`. Akcje zmieniające konfigurację są administracyjne. Błędy zgłasza się przez `ServiceValidationError` i `HomeAssistantError`.
-- **Konfiguracja instalacji:** config flow, opcje i podwpisy konfiguracji (pomieszczenia i strefy).
+- **Konfiguracja instalacji:** config flow, opcje i podwpisy konfiguracji (obiegi, strefy, pomieszczenia, urządzenia regulatora, sprzężenia).
 
 ### Model i głos AI (kolejne wersje)
 - Liczony w procesie HA, w executorze.
@@ -68,7 +68,8 @@ Stąd wynikają cztery wybory:
 
 ### Dane
 - **SQLite** (`sqlite3` z biblioteki standardowej) na wektory, archiwum odstępstw i metryki czasu działania. Zapis w executorze, plik w `/config/<domena>/`. Spójność kopii zapasowej zapewniają hooki przed i po kopii (`backup.py`).
-- **`Store`** na konfigurację i rejestr parametrów. Nie nadaje się na wektory: każdy zapis przepisuje cały plik, serializacja domyślnie idzie w pętli zdarzeń, brak `fsync`.
+- **Konfiguracja instalacji** w podwpisach wpisu (obiegi, strefy, pomieszczenia, urządzenia regulatora, sprzężenia), a ustawienia regulatora (nastawa, offset) w opcjach wpisu. Zapisuje je HA w pliku wpisów konfiguracji, razem z kopią zapasową (`docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`).
+- **`Store`** na rejestr parametrów. Nie nadaje się na wektory: każdy zapis przepisuje cały plik, serializacja domyślnie idzie w pętli zdarzeń, brak `fsync`.
 - Danych nie trzymać w `custom_components/<domena>/`, bo aktualizacja nadpisuje ten katalog.
 
 ### Panel i API

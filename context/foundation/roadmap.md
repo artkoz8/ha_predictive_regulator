@@ -37,7 +37,7 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 | ID | Change ID | Outcome (user can …) | Prerequisites | PRD refs | Status |
 |---|---|---|---|---|---|
 | F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | done |
-| S-01 | installation-config | administrator opisuje instalację konfiguracją: pomieszczenia, strefy, kondygnacje, zawory ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | ready |
+| S-01 | installation-config | administrator opisuje instalację konfiguracją: obiegi, strefy, pomieszczenia, sprzężenie stref, przełączniki zaworów ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | ready |
 | S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | proposed |
 | S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło i zapisuje zmianę źródła | S-01 | FR-007, FR-008 | proposed |
 | S-04 | base-and-lockout | podstawa otwiera zawór strefy, gdy robi się chłodno, a blokada zamyka go po przekroczeniu górnej granicy bezpieczeństwa | S-02, S-03 | US-01, US-02, FR-011, FR-012, FR-013 | proposed |
@@ -46,13 +46,13 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 | S-07 | mass-protection | regulator daje okresowy puls po czasie bez przepływu, z rotacją stref | S-04 | FR-015 | proposed |
 | S-08 | runtime-metrics | regulator mierzy i trwale zapisuje czasy swojego działania i opóźnienie pętli zdarzeń HA | S-04 | FR-036 | proposed |
 | S-09 | virtual-inputs-felt-temperature | regulator liczy wartości wirtualne (podłoga, nasłonecznienie, temperatura zewnętrzna) i szacuje temperaturę odczuwalną | S-03 | FR-009, FR-010 | proposed |
-| S-10 | heating-curves | administrator definiuje dowolną liczbę krzywych grzewczych i przypisuje je do kondygnacji lub pomieszczeń | S-09 | FR-006 | proposed |
+| S-10 | heating-curves | administrator definiuje krzywą grzewczą każdego obiegu | S-09 | FR-006 | proposed |
 | S-11 | vector-collection | regulator zbiera trwałe wektory bez luk, także gdy brakuje opcjonalnego wejścia | S-04, S-10 | FR-018 | proposed |
 | S-12 | deviation-archive | regulator zapisuje archiwum odstępstw z oknem wektorów przed zdarzeniem i po nim | S-11 | FR-019 | proposed |
-| S-13 | learning-mode | regulator w trybie uczenia dokłada do podstawy małe, wolne zmiany nastawy i długości cykli w granicach tolerancji | S-11 | FR-017 | blocked |
+| S-13 | learning-mode | regulator w trybie uczenia dokłada do podstawy małe, wolne zmiany temperatury sterowanej i długości cykli w granicach tolerancji | S-11 | FR-017 | blocked |
 | S-14 | owner-launch | właściciel uruchamia regulator na swojej instalacji w miejsce dotychczasowych automatyzacji | S-05, S-06, S-07, S-08, S-12, S-13 | FR-001, US-04, US-05 | blocked |
 | S-15 | local-report | administrator ogląda lokalny raport z miarami pracy i alarmem czasu poza tolerancją | S-08, S-12 | FR-031, FR-036 | proposed |
-| S-16 | panel-and-actions | użytkownik steruje regulatorem przez panel w HA i akcje dla automatyzacji: nastawa, uwaga, wyłącznik, stan | S-05 | FR-033, FR-034 | blocked |
+| S-16 | panel-and-actions | użytkownik steruje regulatorem przez panel w HA i akcje dla automatyzacji: uwaga, wyłącznik, stan | S-05 | FR-033, FR-034 | blocked |
 | S-17 | occupant-remarks | domownik zgłasza uwagę „za zimno” lub „za ciepło”, a regulator zapisuje stan i kalibruje szacunek odczuwalnej | S-12, S-16 | FR-029 | proposed |
 | S-18 | learned-mass-protection | regulator uczy się odstępu i długości ochrony masy z uwag domowników, a administrator widzi zmiany i może je wyzerować | S-07, S-17 | FR-030 | proposed |
 
@@ -100,19 +100,23 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ### S-01: Konfiguracja instalacji
 
-- **Outcome:** administrator opisuje instalację wyłącznie konfiguracją: pomieszczenia, strefy, kondygnacje, łączenie pomieszczeń, sąsiedztwo stref, zawory ze znaczeniem stanu „otwarty”, czujniki, główną nastawę i offset strefy z ograniczonego zakresu.
+- **Outcome:** administrator opisuje instalację wyłącznie konfiguracją według modelu instalacji z PRD: obiegi grzewcze, strefy (wspólne kubatury) z pomieszczeniami, sprzężenie cieplne między strefami, urządzenia regulatora wskazujące encje HA (przełączniki zaworów ze znaczeniem stanu „otwarty”, czujniki temperatury i wilgotności), główną nastawę (cel zmieniany tylko przez administratora) i offset jako granicę korekty odczucia. Pozycja z martwym odwołaniem wypada z modelu i jest zgłaszana w Naprawach HA.
 - **Change ID:** installation-config
 - **PRD refs:** FR-001, FR-002, FR-003, FR-004
 - **Prerequisites:** F-01
 - **Parallel with:** —
 - **Blockers:** —
-- **Unknowns:** —
+- **Unknowns:**
+  - Rozstrzygnięte 2026-12-15: model instalacji (obieg, strefa jako wspólna kubatura, pomieszczenie, pętla z zaworem, przełączniki i czujniki strefy, sprzężenie cieplne, nastawa jako cel administratora, offset jako granica korekty odczucia); kondygnacja wypada z modelu. — Owner: właściciel. Block: no.
+  - Rozstrzygnięte 2026-12-15: offset jest wspólny dla domu i należy do ustawień regulatora (zakres: dolna granica od −1,5 do 0, górna od 0 do +1,5 °C); offset dla strefy przejmuje `S-02`. — Owner: właściciel. Block: no.
+  - Rozstrzygnięte 2026-12-15: pomieszczenie jest własnym bytem regulatora, nie obszarem HA. — Owner: właściciel. Block: no.
+  - Rozstrzygnięte 2026-12-15: nastawę (zakres 18,0–26,0 °C) administrator zmienia w ustawieniach regulatora albo akcją, która przyjmuje tylko wywołanie użytkownika-administratora i odrzuca wywołanie z automatyzacji. Wybór średniej albo mediany czujników strefy i miejsce łączenia pomiarów przejmuje `S-04`; `S-01` tylko przypisuje czujniki pomieszczeniom. — Owner: właściciel. Block: no.
 - **Risk:** Każda decyzja regulatora czyta strefę z konfiguracji, więc konfiguracja idzie przed sterowaniem. Ryzyko: założenia o konkretnym domu wcieknące do kodu.
 - **Status:** ready
 
 ### S-02: Rejestr parametrów pracy
 
-- **Outcome:** administrator ustawia każdy parametr pracy globalnie i dla strefy; parametr ma wartość domyślną, rolę (twarda granica, uczony, hybryda) i zakres, rejestr zapisuje wersję, pochodzenie i maksymalny krok zmiany, a dojście wartości uczonej do granicy zakresu jest zgłaszane administratorowi.
+- **Outcome:** administrator ustawia każdy parametr pracy globalnie i dla strefy; parametr ma wartość domyślną, rolę (twarda granica, uczony, hybryda) i zakres, rejestr zapisuje wersję, pochodzenie i maksymalny krok zmiany, a dojście wartości uczonej do granicy zakresu jest zgłaszane administratorowi. Offset (granica korekty odczucia) dostaje wartość dla strefy, a offset wspólny przechodzi z ustawień regulatora (`S-01`) do rejestru.
 - **Change ID:** parameter-registry
 - **PRD refs:** FR-005, FR-028
 - **Prerequisites:** S-01
@@ -147,6 +151,8 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Czy podstawa może startować z temperaturą odczuwalną równą zmierzonej temperaturze powietrza, zanim `S-09` doda szacunek z wilgotności i podłogi? — Owner: właściciel. Block: no.
   - Wartości górnej granicy bezpieczeństwa, minimalnych czasów pracy, limitu zmian i odstępu cyklu. W testowym HA wystarczą wartości domyślne z rejestru, przed pierwszym prawdziwym zaworem trzeba je ustalić. — Owner: właściciel. Block: no.
+  - Średnia czy mediana czujników temperatury strefy i miejsce łączenia pomiarów (strefa czy wejście logiczne z `S-03`). Konfiguracja z `S-01` tylko przypisuje czujniki pomieszczeniom, a czujniki strefy to suma czujników jej pomieszczeń. — Owner: plan. Block: no.
+  - Przeładowanie wpisu po każdej zmianie konfiguracji i nastawy (`S-01`) zeruje stan regulatora w pamięci i przesuwa następny przebieg cyklu o pełny odstęp. Do ponownej oceny, gdy regulator będzie miał stan w pamięci. — Owner: plan. Block: no.
 - **Risk:** Gwiazda przewodnia: pierwszy pełny przebieg reguły zaworu. Zdarzenie blokady trafia tu do dziennika, a do archiwum odstępstw dopiero w `S-12`.
 - **Status:** proposed
 
@@ -158,7 +164,11 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Prerequisites:** S-04
 - **Parallel with:** S-06, S-07, S-08, S-09, S-10
 - **Blockers:** —
-- **Unknowns:** —
+- **Unknowns:**
+  - Co robi zawór strefy, której przełączniki wypadły z modelu, bo wskazywały usunięte urządzenie albo encję. Model z `S-01` odróżnia ją od strefy niesterowanej z założenia listą wykluczonych urządzeń. — Owner: plan. Block: no.
+  - Natychmiastowa reakcja na usunięcie encji, zmianę jej `entity_id` albo jej wyłączenie lub włączenie w rejestrze HA. Model z `S-01` widzi to dopiero przy następnym przeładowaniu wpisu. — Owner: plan. Block: no.
+  - Przełącznik zaworu z encją przyjętą bez stanu (encja ukryta albo z integracji, która się nie załadowała): `S-01` przyjmuje taką encję, a stan zaworu przed decyzją czyta ten kawałek. — Owner: plan. Block: no.
+  - Przeładowanie wpisu po każdej zmianie konfiguracji i nastawy zeruje stan w pamięci i przesuwa następny przebieg cyklu o pełny odstęp (jak w `S-04`). — Owner: plan. Block: no.
 - **Risk:** Wyłącznik i bezpieczny restart to warunek wycofania się przy uruchomieniu u właściciela. Ryzyko: zawór w nieznanym stanie po restarcie.
 - **Status:** proposed
 
@@ -172,6 +182,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:**
   - Co strefa robi przy złym lub nieświeżym czujniku i jak uniknąć wspólnego punktu awarii podstawy i AI? — Owner: właściciel. Block: yes.
+  - Czujnik z encją przyjętą bez stanu (encja ukryta albo z integracji, która się nie załadowała): `S-01` przyjmuje taką encję, a brak jej stanu obsługuje ten kawałek. — Owner: plan. Block: no.
 - **Risk:** Bez tej decyzji nie da się zaplanować zachowania awaryjnego, a bez niego nie wolno uruchomić regulatora u właściciela.
 - **Status:** blocked
 
@@ -215,7 +226,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ### S-10: Krzywe grzewcze
 
-- **Outcome:** administrator definiuje dowolną liczbę krzywych grzewczych i przypisuje je do kondygnacji lub pomieszczeń, a regulator interpoluje z nich temperaturę czynnika z temperatury zewnętrznej, z określonym zachowaniem poza zakresem punktów i bez temperatury zewnętrznej.
+- **Outcome:** administrator definiuje krzywą grzewczą każdego obiegu grzewczego, a regulator interpoluje z nich temperaturę czynnika z temperatury zewnętrznej, z określonym zachowaniem poza zakresem punktów i bez temperatury zewnętrznej.
 - **Change ID:** heating-curves
 - **PRD refs:** FR-006
 - **Prerequisites:** S-09
@@ -227,7 +238,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ### S-11: Zbieranie wektorów
 
-- **Outcome:** regulator zbiera w każdym cyklu trwałe wektory (mikroklimat, kontekst zewnętrzny, pamięć cieplna i czas, kondygnacje, pochodne i całki, głosy, weta, zaufanie, znacznik ruchu uczącego, wersja parametrów, rodzaj źródła wejść, stan zaworów), liczone tym samym kodem do uczenia i na żywo, bez luk po restarcie i przy braku opcjonalnego wejścia.
+- **Outcome:** regulator zbiera w każdym cyklu trwałe wektory (mikroklimat, kontekst zewnętrzny, pamięć cieplna i czas, pochodne i całki, głosy, weta, zaufanie, znacznik ruchu uczącego, wersja parametrów, rodzaj źródła wejść, stan zaworów), liczone tym samym kodem do uczenia i na żywo, bez luk po restarcie i przy braku opcjonalnego wejścia.
 - **Change ID:** vector-collection
 - **PRD refs:** FR-018
 - **Prerequisites:** S-04, S-10
@@ -254,7 +265,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ### S-13: Tryb uczenia
 
-- **Outcome:** regulator w trybie uczenia dokłada do podstawy małe, wolne w skali godzin zmiany nastawy i długości cykli w granicach tolerancji, przerywane przy wyjściu temperatury poza zakres, a wektor oznacza ruch uczący.
+- **Outcome:** regulator w trybie uczenia dokłada do podstawy małe, wolne w skali godzin zmiany temperatury sterowanej (nigdy nastawy) i długości cykli w granicach tolerancji, przerywane przy wyjściu temperatury poza zakres, a wektor oznacza ruch uczący.
 - **Change ID:** learning-mode
 - **PRD refs:** FR-017
 - **Prerequisites:** S-11
@@ -295,7 +306,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ### S-16: Panel regulatora i akcje dla automatyzacji
 
-- **Outcome:** użytkownik steruje regulatorem przez jego panel w HA i API w podstawowym zakresie: zmienia nastawy, wyłącza regulator i ogląda jego stan, a automatyzacja HA wydaje polecenia przez akcje (ustaw nastawę, zgłoś uwagę, wyłącz lub włącz), bez wystawiania wartości wewnętrznych jako encje.
+- **Outcome:** użytkownik steruje regulatorem przez jego panel w HA i API w podstawowym zakresie: steruje temperaturą odczuwalną przez uwagi, wyłącza regulator i ogląda jego stan, a automatyzacja HA wydaje polecenia przez akcje (zgłoś uwagę, wyłącz lub włącz), bez wystawiania wartości wewnętrznych jako encje.
 - **Change ID:** panel-and-actions
 - **PRD refs:** FR-033, FR-034
 - **Prerequisites:** S-05

@@ -38,7 +38,7 @@ Domownik, który nie konfiguruje niczego, ale zgłasza odczucie („za zimno”,
 ## Success Criteria
 
 ### Primary
-- Po 14 dniach pracy na instalacji właściciela: w każdej strefie z zaworem temperatura mieści się w ±0,5 °C od nastawy strefy przez co najmniej 90% czasu.
+- Po 14 dniach pracy na instalacji właściciela: w każdej strefie z zaworem temperatura mieści się w ±0,5 °C od nastawy przez co najmniej 90% czasu.
 - W tym samym okresie zmierzona temperatura ani razu nie przekracza górnej granicy bezpieczeństwa, a wektory są zapisane bez luk dłuższych niż jeden cykl.
 
 ### Secondary
@@ -95,13 +95,28 @@ Domownik, który nie konfiguruje niczego, ale zgłasza odczucie („za zimno”,
 
 Pierwsza wersja: podstawa steruje domem i zbiera dane. Konfiguracja, krzywe, wejścia wirtualne, podstawa z blokadą i ochroną masy, warstwa wykonawcza, tryb uczenia i zbieranie wektorów, uruchomione na instalacji właściciela zamiast dotychczasowych automatyzacji. Model predykcji, tryb cienia, nadzorca zaufania i uprawnienia AI to kolejne wersje.
 
+### Model instalacji
+
+Konfiguracja opisuje instalację tym modelem; kod nie zna innych bytów ani założeń o konkretnym domu.
+
+- **Obieg grzewczy** ma własną krzywą grzewczą sterowaną pogodowo.
+- **Strefa** to jedna wspólna kubatura: grupa pomieszczeń otwartych na siebie, bez fizycznych przegród. Strefa należy do dokładnie jednego obiegu i jest jednostką decyzji regulatora. Zamknięte pomieszczenie jest strefą z jednego pomieszczenia. Strefa bez przełącznika zaworu jest niesterowana; może mieć czujniki temperatury.
+- **Pomieszczenie** należy do dokładnie jednej strefy i do dokładnie jednego obiegu, tego samego co jego strefa. Pomieszczenia jednej strefy z różnych obiegów to błąd instalacji, który konfiguracja odrzuca. Pomieszczenie jest własnym bytem regulatora, nie obszarem Home Assistant; obieg pomieszczenia wynika z jego strefy.
+- **Pętla z zaworem** to fizyczna pętla z elektrozaworem, który steruje tylko nią; należy do jednego pomieszczenia i jednego obiegu. Pętli bez sterowania regulator nie zna. Pętli się nie konfiguruje: zostaje pojęciem fizycznym, a w konfiguracji reprezentuje ją przełącznik zaworu przypisany jej pomieszczeniu.
+- **Urządzenie regulatora** to przełącznik zaworu, czujnik temperatury albo czujnik wilgotności. Każde wskazuje dokładnie jedną rzeczywistą encję Home Assistant, a jedna encja jest najwyżej jednym urządzeniem. Pomieszczenia odwołują się do urządzeń regulatora, nie do encji, więc zmiana encji w Home Assistant wymaga poprawienia tylko jednego urządzenia.
+- **Przełącznik zaworu** to kanał w HA; może zasilać kilka elektrozaworów i kilka pomieszczeń, ale tylko jednej strefy. Wszystkie przełączniki strefy regulator traktuje jak jeden.
+- **Czujnik** (temperatury albo wilgotności) należy najwyżej do jednego pomieszczenia. Przełączniki i czujniki strefy to suma urządzeń jej pomieszczeń. **Czujniki temperatury** strefy regulator łączy statystycznie (średnia albo mediana) w jedną temperaturę strefy.
+- **Sprzężenie cieplne** to wzajemny wpływ stref oddzielonych przegrodą, np. przez nieszczelne drzwi albo otwartą klatkę schodową. Regulator traktuje je jak zyski i straty ciepła, tak jak pogodę, nasłonecznienie i kominek. Konfiguracja zapisuje sprzężenia jako listę par dwóch różnych stref, bez kierunku i bez powtórzeń; jedna strefa może być sprzężona z wieloma. Zapis pary zostawia miejsce na osobną siłę wpływu w każdą stronę.
+- **Nastawa główna** to cel, do którego dąży cały system; zmienia ją tylko administrator. **Temperatura sterowana** to droga do celu: przesuwają ją tryb uczenia i korekta odczucia z uwag domowników, nigdy nastawę.
+- **Offset** to twarda granica korekty odczucia: o ile uwaga domownika może przesunąć temperaturę sterowaną względem nastawy (np. przy 23,5 °C odczuwane 22,5 albo 24,5 °C).
+
 ### Konfiguracja instalacji
-- FR-001: Administrator can opisać instalację wyłącznie konfiguracją: pomieszczenia, strefy, kondygnacje, łączenie pomieszczeń i sąsiedztwo stref, bez zmian w kodzie i bez reinstalacji. Priority: must-have
-- FR-002: Administrator can przypisać pomieszczeniu zawory, czujniki, kondygnację i krzywą grzewczą; pomieszczenie może nie mieć zaworu ani czujnika. Priority: must-have
+- FR-001: Administrator can opisać instalację wyłącznie konfiguracją według modelu instalacji: obiegi grzewcze, strefy, pomieszczenia i sprzężenie cieplne między strefami, bez zmian w kodzie i bez reinstalacji. Priority: must-have
+- FR-002: Administrator can przypisać pomieszczenie do strefy, strefę do obiegu, a pomieszczeniom strefy przełączniki zaworów oraz czujniki temperatury i wilgotności; przełącznik może zasilać kilka pomieszczeń tej samej strefy, a czujnik należy najwyżej do jednego pomieszczenia; strefa może nie mieć przełącznika ani czujnika. Priority: must-have
 - FR-003: Administrator can ustawić dla każdego kanału zaworu, który stan oznacza zawór otwarty. Priority: must-have
-- FR-004: Administrator can ustawić główną nastawę domu i offset strefy z ograniczonego zakresu (domyślnie od −1,0 do +1,0 °C); wartość spoza zakresu jest odrzucana. Priority: must-have
+- FR-004: Administrator can ustawić główną nastawę domu (domyślnie 23,5 °C, zakres od 18,0 do 26,0 °C, krok 0,1 °C) i offset, czyli granicę korekty odczucia (domyślnie od −1,0 do +1,0 °C; dolna granica od −1,5 do 0, górna od 0 do +1,5 °C, krok 0,1 °C); wartość spoza zakresu jest odrzucana. Offset jest wspólny dla całego domu; offset dla strefy przyjdzie z rejestrem parametrów (FR-005). Nastawę zmienia tylko administrator: w ustawieniach regulatora albo akcją „ustaw nastawę”, która przyjmuje wyłącznie wywołanie użytkownika-administratora. Priority: must-have
 - FR-005: Administrator can ustawić każdy parametr pracy globalnie i dla strefy; parametr ma wartość domyślną i rolę (twarda granica, uczony, hybryda), parametry uczone i hybrydowe mają zakres, a rejestr zapisuje wersję, pochodzenie i maksymalny krok zmiany. Priority: must-have
-- FR-006: Administrator can zdefiniować dowolną liczbę krzywych grzewczych i przypisać je do kondygnacji lub pomieszczeń; regulator interpoluje temperaturę czynnika z temperatury zewnętrznej, z określonym zachowaniem poza zakresem punktów i bez temperatury zewnętrznej. Priority: must-have
+- FR-006: Administrator can zdefiniować krzywą grzewczą każdego obiegu grzewczego; regulator interpoluje temperaturę czynnika z temperatury zewnętrznej, z określonym zachowaniem poza zakresem punktów i bez temperatury zewnętrznej. Priority: must-have
 - FR-007: Administrator can dla każdego wejścia logicznego (podłoga, nasłonecznienie, temperatura zewnętrzna, temperatura czynnika w każdym obiegu) ustawić uporządkowaną listę źródeł i zmienić ją bez zmian w kodzie. Priority: must-have
 
 ### Parametry pracy (wartości domyślne)
@@ -113,8 +128,8 @@ Pierwsza wersja: podstawa steruje domem i zbiera dane. Konfiguracja, krzywe, wej
 | Czas stygnięcia | zakres 30–90 min | hybryda |
 | Horyzont przewidywania | zakres 60–90 min | uczony |
 | Tolerancja temperatury odczuwalnej | ±0,5 °C | twarda granica |
-| Główna nastawa | 23,5 °C | nastawa |
-| Zakres offsetu strefy | od −1,0 do +1,0 °C | twarda granica |
+| Główna nastawa | 23,5 °C (zakres 18,0–26,0 °C) | nastawa |
+| Offset (granica korekty odczucia) | od −1,0 do +1,0 °C (dolna granica od −1,5 do 0, górna od 0 do +1,5 °C) | twarda granica |
 | Minimalna długość pulsu (ochrona przed taktowaniem źródła ciepła) | 20 min | twarda granica — **do potwierdzenia:** wcześniej dotyczyła pulsu domownika, którego już nie ma |
 | Okna cech i prognozy | 10 min, 4 h, 2 h | definicja cech |
 | Pozostałe | do ustalenia | jak w pytaniu otwartym 8 |
@@ -131,10 +146,10 @@ Pierwsza wersja: podstawa steruje domem i zbiera dane. Konfiguracja, krzywe, wej
 - FR-014: Regulator can przejść w zachowanie awaryjne przy nieświeżym czujniku lub braku danych, a po restarcie Home Assistant odczytać stan zaworu przed pierwszą decyzją. Priority: must-have
 - FR-015: Regulator can wykonywać ochronę masy: okresowy puls po czasie bez przepływu, z rotacją stref, od pierwszego dnia. Priority: must-have
 - FR-016: Administrator can wyłączyć i włączyć regulator jedną akcją w jego interfejsie (panel lub metoda dla automatyzacji HA). Priority: must-have
-- FR-017: Regulator can w trybie uczenia dokładać do podstawy małe, wolne w skali godzin zmiany nastawy i długości cykli w granicach tolerancji, przerywane przy wyjściu temperatury poza zakres, z niewielkim pobudzaniem także po nadaniu AI uprawnień. Priority: must-have
+- FR-017: Regulator can w trybie uczenia dokładać do podstawy małe, wolne w skali godzin zmiany temperatury sterowanej (nigdy nastawy) i długości cykli w granicach tolerancji, przerywane przy wyjściu temperatury poza zakres, z niewielkim pobudzaniem także po nadaniu AI uprawnień. Priority: must-have
 
 ### Dane
-- FR-018: Regulator can zbierać trwałe wektory (mikroklimat, kontekst zewnętrzny, pamięć cieplna i czas, zasilanie, kondygnacje, pochodne i całki, głosy, weta, zaufanie, znacznik ruchu uczącego, wersja parametrów, rodzaj źródła wejść, stan zaworów), liczone tym samym kodem do uczenia i na żywo; brak opcjonalnego wejścia nie zatrzymuje zbierania. Priority: must-have
+- FR-018: Regulator can zbierać trwałe wektory (mikroklimat, kontekst zewnętrzny, pamięć cieplna i czas, zasilanie, pochodne i całki, głosy, weta, zaufanie, znacznik ruchu uczącego, wersja parametrów, rodzaj źródła wejść, stan zaworów), liczone tym samym kodem do uczenia i na żywo; brak opcjonalnego wejścia nie zatrzymuje zbierania. Priority: must-have
 - FR-019: Regulator can trwale zapisywać archiwum odstępstw (uwaga domownika, wyjście poza tolerancję, duży błąd prognozy, szybka zmiana temperatury, działanie blokady, puls ochrony masy; lista wstępna, do potwierdzenia przy zbieraniu wektorów) z wektorami z okna czasu przed zdarzeniem i po nim. Priority: must-have
 
 ### Model i AI
@@ -142,7 +157,7 @@ Pierwsza wersja: podstawa steruje domem i zbiera dane. Konfiguracja, krzywe, wej
 - FR-021: Regulator can w trybie cienia wyliczać głosy „otwórz” i weta AI, które są tylko zapisywane. Priority: nice-to-have
 - FR-022: Nadzorca can liczyć zaufanie od 0 do 1 osobno dla każdego źródła głosu AI (start od 0, spadek natychmiast, powrót wolno z histerezą), dopuszczać głosy AI i ustawiać próg weta nie niżej niż dolna granica tolerancji. Priority: nice-to-have
 - FR-023: Administrator can nadawać AI uprawnienia strefa po strefie i porównywać regulator z samą podstawą w testach A/B z zamrożonymi parametrami. Priority: nice-to-have
-- FR-024: Regulator can wyuczyć wcześniejszą reakcję na zyski i straty ciepła (słońce, gwałtowny wzrost temperatury, nagłe wychłodzenie, napływ ciepła z niższej kondygnacji), działającą przez głos i weto AI, bez ręcznych reguł i progów. Priority: nice-to-have
+- FR-024: Regulator can wyuczyć wcześniejszą reakcję na zyski i straty ciepła (słońce, gwałtowny wzrost temperatury, nagłe wychłodzenie, napływ ciepła ze stref sprzężonych), działającą przez głos i weto AI, bez ręcznych reguł i progów. Priority: nice-to-have
 - FR-025: Regulator can brać głos AI z listy źródeł w kolejności: LLM zewnętrzny, model lokalny, sama podstawa; przejście między źródłami zapisuje jako zdarzenie. Priority: nice-to-have
 - FR-026: Administrator can ustawić uczenie i predykcję jako zdalne, osobno, ze ścieżką awaryjną na model lokalny i samą podstawę. Priority: nice-to-have
 - FR-027: Regulator can douczać model, zachowywać jego wersje, przyjmować nową po kontroli jakości z niskim zaufaniem albo przez tryb cienia i wracać do poprzedniej. Priority: nice-to-have
@@ -155,9 +170,9 @@ Pierwsza wersja: podstawa steruje domem i zbiera dane. Konfiguracja, krzywe, wej
 ### Panel regulatora
 - Wejściami regulatora są wyłącznie rzeczywiste encje Home Assistant, które coś fizycznie mierzą lub sterują (termometry, higrometry, przełączniki zaworów), oraz encje prognozy pogody. Wszystko inne regulator liczy sam w sobie.
 - Regulator nie wystawia do Home Assistant niczego, co HA może dać samo, ani swoich wartości wewnętrznych (prognozy, wirtualne czujniki, szacunki i podobne). Należą do regulatora i są widoczne tylko w nim oraz w jego panelu, jeśli regulator tak zdecyduje.
-- FR-033: Użytkownik can sterować regulatorem przez jego własny interfejs (panel w HA oraz API), już w pierwszej wersji w podstawowym zakresie: zmieniać nastawy, zgłaszać uwagi („za zimno”, „za ciepło”, „zimna podłoga” i inne), wyłączać regulator i oglądać jego stan. Priority: must-have
-- FR-034: Automatyzacja HA can wydawać regulatorowi polecenia przez metody (akcje) wystawione przez jego interfejs: ustaw nastawę, zgłoś uwagę, wyłącz lub włącz regulator; impulsy mogą przychodzić różnymi kanałami (np. przycisk na ścianie), ale zawsze przez ten interfejs, a regulator nie wystawia przy tym swoich wartości wewnętrznych. Priority: must-have
-- FR-035: Administrator can ograniczyć, kto w interfejsie regulatora zmienia nastawy, a kto konfigurację, parametry i uprawnienia AI; implementacja pierwszej wersji ma pozwalać dodać to bez przebudowy. Priority: nice-to-have
+- FR-033: Użytkownik can sterować regulatorem przez jego własny interfejs (panel w HA oraz API), już w pierwszej wersji w podstawowym zakresie: sterować temperaturą odczuwalną przez uwagi („za zimno”, „za ciepło”, „zimna podłoga” i inne), wyłączać regulator i oglądać jego stan. Nastawy głównej użytkownik nie zmienia. Priority: must-have
+- FR-034: Automatyzacja HA can wydawać regulatorowi polecenia przez metody (akcje) wystawione przez jego interfejs: zgłoś uwagę, wyłącz lub włącz regulator; impulsy mogą przychodzić różnymi kanałami (np. przycisk na ścianie), ale zawsze przez ten interfejs, a regulator nie wystawia przy tym swoich wartości wewnętrznych. Nastawy głównej automatyzacja nie zmienia: akcja „ustaw nastawę” odrzuca wywołanie z automatyzacji. Priority: must-have
+- FR-035: Administrator can ograniczyć, kto w interfejsie regulatora zgłasza uwagi i wyłącza regulator, a kto zmienia konfigurację, parametry i uprawnienia AI; implementacja pierwszej wersji ma pozwalać dodać to bez przebudowy. Priority: nice-to-have
 
 # TODO: podstawowy zakres panelu w pierwszej wersji — see Open Questions
 
@@ -184,13 +199,14 @@ Zawór strefy jest otwarty wtedy, gdy nie zabrania tego blokada, a za otwarciem 
 
 - Blokada to wyłącznie twarde granice na wartościach zmierzonych (w tym górna granica bezpieczeństwa) i awaria; stoi ponad każdym głosem. Górna granica tolerancji dotyczy temperatury odczuwalnej, więc nie należy do blokady: zatrzymuje podstawę, ochronę masy i głos AI „otwórz”.
 - Uwagi domowników nie są głosem i nie omijają blokady. Są sygnałem uczącym: kalibrują wzór odczuwalnej (powietrze, wilgotność, podłoga), dostrajają odstęp i długość ochrony masy w skonfigurowanych zakresach, są miarą wyniku (liczba i stopień uwag w porównywalnych warunkach, także w testach A/B) i trafiają do archiwum odstępstw z oknem wektorów z kilku godzin przed uwagą i po niej. Uwag będzie mało, a domownicy czują różnie, więc parametry zmieniają się powoli; brak uwagi nie oznacza komfortu.
-- Wejścia: temperatura odczuwalna strefy i jej pochodna, główna nastawa i offset, prognoza temperatury w horyzoncie, zaufanie do każdego źródła głosu AI, czas bez przepływu, wartości zmierzone dla twardych granic; uwagi domowników wpływają na parametry, nie na bieżącą decyzję.
+- Korekta odczucia z uwag domowników przesuwa temperaturę sterowaną strefy najwyżej o offset; nastawy głównej nie zmienia.
+- Wejścia: temperatura odczuwalna strefy i jej pochodna, główna nastawa, temperatura sterowana, prognoza temperatury w horyzoncie, zaufanie do każdego źródła głosu AI, czas bez przepływu, wartości zmierzone dla twardych granic; uwagi domowników wpływają na parametry, nie na bieżącą decyzję.
 - Weto AI działa tylko przy wystarczającym zaufaniu i tylko do progu poniżej nastawy, nie niżej niż dolna granica tolerancji, i wygasa, jeśli AI nie odnowi go w kolejnym cyklu. Pod progiem decyduje podstawa.
 - Zaufanie startuje od 0, więc na początku regulator działa jak sama podstawa. Wartości uczone zostają w skonfigurowanych zakresach; rozszerzenie zakresu to decyzja administratora.
 
 ## Access Control
 
-Pierwsza wersja nie rozróżnia uprawnień w interfejsie regulatora. Podział uprawnień (kto zmienia nastawy, a kto konfigurację, parametry i uprawnienia AI) to wymaganie na przyszłość; implementacja ma pozwalać wprowadzić go później bez przebudowy.
+Pierwsza wersja nie rozróżnia uprawnień w interfejsie regulatora, z jednym wyjątkiem: nastawę główną zmienia tylko administrator. Zmienia ją w ustawieniach regulatora albo akcją „ustaw nastawę”. O wyniku akcji decyduje użytkownik w wywołaniu: administrator przechodzi, także gdy woła akcję przyciskiem na pulpicie albo skryptem, który sam uruchomił. Akcja odrzuca wywołanie bez użytkownika (automatyzacja, także uruchomiona ręcznie, i skrypt uruchomiony z automatyzacji) oraz wywołanie użytkownika, który nie jest administratorem. Dalszy podział uprawnień (kto zgłasza uwagi i wyłącza regulator, a kto zmienia konfigurację, parametry i uprawnienia AI) to wymaganie na przyszłość; implementacja ma pozwalać wprowadzić go później bez przebudowy.
 
 Ustalone: zmiany parametrów z przeglądu pracy i nadanie AI uprawnień zatwierdza człowiek. Integracja nie przechowuje poświadczeń do modeli językowych w trybie przeglądu. Poświadczenia opcjonalnego serwera zdalnego są w konfiguracji użytkownika, nigdy w repozytorium.
 
@@ -199,7 +215,7 @@ Ustalone: zmiany parametrów z przeglądu pracy i nadanie AI uprawnień zatwierd
 - Brak ręcznych reguł i progów rozpoznających konkretne zjawiska (kominek, słońce, nagłe wychłodzenie, np. wietrzenie); reakcje są wyuczone. Wyjątek: ogólna ostrożność pochodnej w podstawie, która reaguje na szybki wzrost lub spadek temperatury bez rozpoznawania zjawiska.
 - Integracja nie uruchamia sama modelu językowego do przeglądu pracy i nie wprowadza zmian automatycznie.
 - Brak integracji z kotłem lub pompą ciepła; temperatura czynnika pochodzi z krzywej albo czujnika.
-- Brak sterowania pętlami bez zaworu; są dla modelu zaburzeniem.
+- Brak sterowania pętlami bez zaworu; regulator ich nie zna, a ich wpływ widzi jako zaburzenie.
 - Brak przejęcia zaworów przez AI w jednym kroku; AI dostaje uprawnienia stopniowo.
 - Regulator nie zawiera założeń o konkretnym domu.
 - Brak trybu wyjazdu i obniżeń nastawy przy nieobecności: poza zakresem, właściciel tego nie planuje.
@@ -232,3 +248,7 @@ Decyzje otwarte (nie blokują PRD; architektura albo właściciel, jak przy pyta
 18. **Skala ruchu i wielkość danych** (`target_scale.qps`, `target_scale.data_volume`): w notatkach nieokreślone. — Kto: nie wskazano. Block: no.
 19. **Ostateczna lista zdarzeń archiwum odstępstw:** lista w wymaganiu o archiwum jest wstępna, do potwierdzenia przy zbieraniu wektorów. — Kto: nie wskazano. Block: no.
 20. **Nazwa projektu:** „Predykcyjny Regulator Temperatury” jest robocza, do potwierdzenia przed wydaniem w HACS. — Kto: właściciel. By: przed wydaniem w HACS. Block: no.
+21. **Offset wspólny czy dla strefy**, i czy granicę korekty odczucia konfiguruje opis instalacji, czy rejestr parametrów. Rozstrzygnięte 2026-12-15: w pierwszym kroku offset jest wspólny dla całego domu i należy do ustawień regulatora; offset dla strefy i przeniesienie offsetu wspólnego do rejestru parametrów przyjdą z rejestrem parametrów (FR-005). — Kto: właściciel. Block: no.
+22. **Pomieszczenie jako własny byt regulatora czy obszar Home Assistant.** Rozstrzygnięte 2026-12-15: pomieszczenie jest własnym bytem regulatora; regulator nie czyta rejestru obszarów Home Assistant. — Kto: właściciel. Block: no.
+23. **Kanał, którym administrator zmienia nastawę główną** (formularz konfiguracji albo panel i akcja tylko dla administratora). Rozstrzygnięte 2026-12-15: formularz ustawień regulatora i akcja „ustaw nastawę”, która przyjmuje wyłącznie wywołanie użytkownika-administratora (sekcja „Access Control”). — Kto: właściciel. Block: no.
+24. **Średnia czy mediana czujników strefy** i czy łączenie pomiarów należy do konfiguracji strefy, czy do wejść logicznych. Częściowo rozstrzygnięte 2026-12-15: konfiguracja tylko przypisuje czujniki pomieszczeniom; wybór statystyki i miejsce łączenia pomiarów należą do kawałka podstawy z blokadą (S-04 w roadmapie). — Kto: plan podstawy z blokadą. Block: no.
