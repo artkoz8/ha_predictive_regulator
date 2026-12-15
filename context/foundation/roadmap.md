@@ -335,7 +335,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 | Roadmap ID | Change ID | Suggested issue title | Ready for `/10x-plan` | Notes |
 |---|---|---|---|---|
-| F-01 | integration-skeleton | Integration skeleton with container tests | no | Czeka na decyzję o wersji HA w obrazach testowych |
+| F-01 | integration-skeleton | Integration skeleton with container tests | no | Wersja HA rozstrzygnięta 2026-12-14: testy na 2026.12.2, minimum integracji 2026.12.0 |
 | S-01 | installation-config | Describe the installation by configuration | no | Po F-01 |
 | S-02 | parameter-registry | Parameter registry with roles, ranges and versions | no | Po S-01 |
 | S-03 | input-sources | Swappable input sources with quality and freshness | no | Po S-01 |

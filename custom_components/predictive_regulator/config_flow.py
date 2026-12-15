@@ -22,4 +22,4 @@ class PredictiveRegulatorConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: Mapping[str, object] | None = None
     ) -> ConfigFlowResult:
         """Create the entry without asking anything."""
-        return self.async_create_entry(title="Predictive Regulator", data={})  # type: ignore[misc]  # Any z API HA: ConfigFlow.async_create_entry(data: Mapping[str, Any]) -> ConfigFlowResult
+        return self.async_create_entry(title="Predictive Regulator", data={})  # type: ignore[misc]  # Any from HA API: ConfigFlow.async_create_entry(data: Mapping[str, Any]) -> ConfigFlowResult

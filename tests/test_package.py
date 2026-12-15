@@ -277,10 +277,56 @@ def test_ruff_forbids_any_and_bare_ignores(rule: str) -> None:
 def test_type_ignores_are_documented_any_exceptions() -> None:
     """Every type ignore is an Any exception from the HA API, with its reason."""
     marker = "# type" + ": ignore"
-    allowed = re.compile(re.escape(marker) + r"\[misc\]  # Any z API HA: \S.*$")
+    allowed = re.compile(re.escape(marker) + r"\[misc\]  # Any from HA API: \S.*$")
     offenders: list[str] = []
     for path in _python_files():
         for number, line in enumerate(path.read_text("utf-8").splitlines(), 1):
             if marker in line and not allowed.search(line):
                 offenders.append(f"{path.relative_to(REPO_ROOT)}:{number}")
     assert offenders == []
+
+
+# --- Pre-commit hook (rule N8) --------------------------------------------------
+
+PRE_COMMIT_HOOK = REPO_ROOT / ".githooks" / "pre-commit"
+
+
+def _hook_path_filter() -> re.Pattern[str]:
+    """Return the pattern the hook uses to decide whether a commit is checked."""
+    parts = PRE_COMMIT_HOOK.read_text("utf-8").split("grep -Eq '")
+    assert len(parts) == 2
+    pattern, closing_quote, _ = parts[1].partition("'")
+    assert closing_quote == "'"
+    return re.compile(pattern)
+
+
+@pytest.mark.parametrize(
+    ("path", "checked"),
+    [
+        ("custom_components/predictive_regulator/__init__.py", True),
+        ("custom_components/predictive_regulator/manifest.json", True),
+        ("tests/test_init.py", True),
+        ("pyproject.toml", True),
+        ("pyproject.toml.bak", False),
+        ("docs/pyproject.toml", False),
+        ("context/foundation/roadmap.md", False),
+        ("docker-compose.yaml", False),
+        ("tools/thermal_analysis/run.py", False),
+    ],
+)
+def test_hook_filter_selects_integration_paths(path: str, checked: bool) -> None:
+    """Only changes to the integration, its tests or pyproject.toml run the checks."""
+    assert (_hook_path_filter().search(path) is not None) is checked
+
+
+def test_hook_lists_staged_paths_without_rename_detection() -> None:
+    """A file moved out of a checked directory still shows its old path."""
+    lines = [
+        line
+        for line in PRE_COMMIT_HOOK.read_text("utf-8").splitlines()
+        if "git diff" in line
+    ]
+    assert len(lines) == 1
+    options = lines[0].split()
+    for option in ("--cached", "--name-only", "--no-renames", "--diff-filter=ACMRD"):
+        assert option in options

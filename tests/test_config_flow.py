@@ -28,7 +28,7 @@ class FlowOutcome(TypedDict, total=False):
 async def _start_user_flow(hass: HomeAssistant) -> FlowOutcome:
     """Start a flow from the UI and return its result with the fields narrowed."""
     flow = hass.config_entries.flow
-    result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})  # type: ignore[misc]  # Any z API HA: FlowManager.async_init(...) -> ConfigFlowResult, data: Mapping[str, Any]
+    result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})  # type: ignore[misc]  # Any from HA API: FlowManager.async_init(...) -> ConfigFlowResult, data: Mapping[str, Any]
     return cast("FlowOutcome", result)
 
 

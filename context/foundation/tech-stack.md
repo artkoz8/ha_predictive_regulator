@@ -88,10 +88,10 @@ Stąd wynikają cztery wybory:
 ## Luki (decyzje właściciela)
 
 - **CI na GitHubie.** Repozytorium `github.com/artkoz8/ha_predictive_regulator` jest założone. Dostawca CI (hassfest, akcja HACS, budowanie panelu), wpis do katalogu HACS i przepływ wydania są nadal nieustalone.
+- **Rodzaj modelu predykcji i jego biblioteki** w granicach bibliotek instalowalnych w HA (pytanie otwarte w PRD). Dla river obowiązuje tylko interfejs `learn_one`/`predict_one` bez dodatku `pandas`, a jego twarde zależności (scipy, narwhals) mogą nie być w obrazie HA.
+- **Kontrakt zewnętrznego serwisu obliczeń:** dane wychodzące z domu, poświadczenia, ścieżka awaryjna (pytanie otwarte w PRD).
+- **Próg spowolnienia HA**, od którego model przechodzi do osobnego procesu (pytanie otwarte w PRD o liczbowy próg czasu odpowiedzi HA).
 
 ## Decyzje dotyczące wersji HA
 
 - **Wersja HA w testach i na produkcji (rozstrzygnięta 2026-12-14).** Testy działają na obrazie Pi `raspberrypi4-64-homeassistant:2026.12.2` z `pytest-homeassistant==2026.12.2`. Testowe HA (`ha-dev`) też jest na 2026.12.2. Integracja deklaruje minimum HA 2026.12.0 w kodzie i w `hacs.json`. Produkcja (2026.10.4) jest poniżej minimum, więc przed instalacją integracji trzeba ją zaktualizować. To operacja właściciela za osobną zgodą. Usługi pomiarowe (`ha-env`, `ha-a72`) zostają na 2026.10.4 jako lustro produkcji.
-- **Rodzaj modelu predykcji i jego biblioteki** w granicach bibliotek instalowalnych w HA (pytanie otwarte w PRD). Dla river obowiązuje tylko interfejs `learn_one`/`predict_one` bez dodatku `pandas`, a jego twarde zależności (scipy, narwhals) mogą nie być w obrazie HA.
-- **Kontrakt zewnętrznego serwisu obliczeń:** dane wychodzące z domu, poświadczenia, ścieżka awaryjna (pytanie otwarte w PRD).
-- **Próg spowolnienia HA**, od którego model przechodzi do osobnego procesu (pytanie otwarte w PRD o liczbowy próg czasu odpowiedzi HA).

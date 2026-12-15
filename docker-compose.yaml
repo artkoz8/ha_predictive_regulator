@@ -2,8 +2,8 @@
 # including a manual check of the HA panel in ha-dev.
 #
 # ha-test runs lint, types and tests of the integration on the HA 2026.12.2 image. Its
-# image installs the test dependency group from pyproject.toml, so rebuild it after
-# changing that group or the image tag. The repo is mounted at /repo.
+# image installs the test dependency group from pyproject.toml; every run rebuilds it from
+# the layer cache, so a changed group takes effect by itself. The repo is mounted at /repo.
 # hassfest validates the integration with HA's own checker of the same version.
 # ha-env, ha-a72 and glibc-env are disposable: they do not start HA or talk to any HA.
 # They stay on 2026.10.4, the version of production.
@@ -22,6 +22,7 @@
 #   docker compose -f docker-compose.yaml up -d ha-dev
 #
 # WORKDIR_HOST selects the directory mounted into the measurement services.
+# HA_TEST_MEM_LIMIT sets the memory limit of ha-test (default 1500m).
 #
 # How close each one is to the Raspberry Pi 4 (checked 2026-11-07):
 #   ha-env   same image as the Pi, but the CPU is Apple's. Use it for install results
@@ -59,16 +60,20 @@ services:
         RUN uv pip install --system --index-strategy unsafe-best-match \
             --group /tmp/ha-test/pyproject.toml:test
     image: termostat/ha-test:2026.12.2
+    # Always build locally, never pull: every run rebuilds from the layer cache, so a
+    # changed test group in pyproject.toml takes effect and no registry image is used.
+    pull_policy: build
     entrypoint: []
     working_dir: /repo
     cpus: 4
     mem_limit: ${HA_TEST_MEM_LIMIT:-1500m}
+    # Caches live in a named volume, outside the repo, and survive between runs.
     volumes:
       - .:/repo
-    # Caches stay in the container, so runs leave no files in the repo.
+      - ha-test-cache:/cache
     environment:
-      MYPY_CACHE_DIR: /tmp/mypy_cache
-      RUFF_CACHE_DIR: /tmp/ruff_cache
+      MYPY_CACHE_DIR: /cache/mypy
+      RUFF_CACHE_DIR: /cache/ruff
       PYTHONDONTWRITEBYTECODE: "1"
       PYTEST_ADDOPTS: -p no:cacheprovider
     command:
@@ -134,3 +139,7 @@ services:
     environment:
       TZ: Europe/Warsaw
     restart: "no"
+
+volumes:
+  # Mypy and ruff caches of ha-test. Remove with: docker volume rm termostat_ha-test-cache
+  ha-test-cache:

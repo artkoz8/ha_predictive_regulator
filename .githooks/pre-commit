@@ -8,15 +8,14 @@ set -eu
 
 cd "$(git rev-parse --show-toplevel)"
 
-if ! git diff --cached --name-only --diff-filter=ACMRD \
+if ! git diff --cached --name-only --no-renames --diff-filter=ACMRD \
     | grep -Eq '^(custom_components/|tests/|pyproject\.toml$)'; then
     exit 0
 fi
 
-run() {
-    docker compose -f docker-compose.yaml run --rm -T ha-test "$@"
-}
-
-run ruff check custom_components tests
-run ruff format --check custom_components tests
-run mypy custom_components tests
+# One container start for all three checks; the mypy and ruff caches persist in a named volume.
+docker compose -f docker-compose.yaml run --rm -T ha-test sh -ec '
+    ruff check custom_components tests &&
+    ruff format --check custom_components tests &&
+    mypy custom_components tests
+'
