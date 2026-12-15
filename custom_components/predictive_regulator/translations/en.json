@@ -3,11 +3,32 @@
     "step": {
       "user": {
         "title": "Predictive Regulator",
-        "description": "Add the Predictive Regulator. It has no settings yet."
+        "description": "Add the Predictive Regulator. Set the setpoint and the comfort correction later with Configure."
       }
     },
     "abort": {
       "single_instance_allowed": "Predictive Regulator is already configured. Only one entry is allowed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Regulator settings",
+        "description": "Main setpoint and bounds of the comfort correction. Every value is in steps of 0.1 °C.",
+        "data": {
+          "setpoint": "Setpoint",
+          "offset_lower": "Lowest comfort correction",
+          "offset_upper": "Highest comfort correction"
+        },
+        "data_description": {
+          "setpoint": "Main setpoint, from 18.0 to 26.0 °C.",
+          "offset_lower": "How far below the setpoint the regulator may correct for comfort, from -1.5 to 0 °C.",
+          "offset_upper": "How far above the setpoint the regulator may correct for comfort, from 0 to +1.5 °C."
+        }
+      }
+    },
+    "error": {
+      "not_on_step": "Enter a value in steps of 0.1."
     }
   },
   "issues": {

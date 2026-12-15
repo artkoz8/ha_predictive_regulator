@@ -17,6 +17,8 @@ from custom_components.predictive_regulator.const import (
     DOMAIN,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
+    OPTIONS_ERRORS,
+    SETTINGS_LIMITS,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -156,7 +158,7 @@ def test_manifest() -> None:
 
 
 def test_translations_have_required_keys() -> None:
-    """Texts for the flow, the single-entry abort and the version issue exist."""
+    """Texts for the flows, the single-entry abort and the version issue exist."""
     translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
     config = _table(translations, "config")
     step = _table(_table(config, "step"), "user")
@@ -171,6 +173,17 @@ def test_translations_have_required_keys() -> None:
     assert isinstance(description, str)
     assert "{required_version}" in description
     assert "{current_version}" in description
+
+    # The options form: a title, a label for every setting, a text for every error.
+    options = _table(translations, "options")
+    step = _table(_table(options, "step"), "init")
+    assert "title" in step
+    labels = _table(step, "data")
+    assert set(labels) == set(SETTINGS_LIMITS)
+    assert all(isinstance(label, str) and label for label in labels.values())
+    errors = _table(options, "error")
+    assert set(errors) == set(OPTIONS_ERRORS)
+    assert all(isinstance(text, str) and text for text in errors.values())
 
 
 def test_brand_icon_is_256_png() -> None:
@@ -204,6 +217,15 @@ def test_integration_does_not_use_hass_data() -> None:
     assert INTEGRATION_DIR / "__init__.py" in sources
     needle = "hass" + ".data"
     assert [p.name for p in sources if needle in p.read_text(encoding="utf-8")] == []
+
+
+def test_cast_is_used_only_in_boundary_module() -> None:
+    """Values carrying Any from HA are narrowed in schema.py and nowhere else."""
+    sources = sorted(INTEGRATION_DIR.rglob("*.py"))
+    assert INTEGRATION_DIR / "schema.py" in sources
+    pattern = re.compile(r"\bcast\b")
+    users = [p.name for p in sources if pattern.search(p.read_text(encoding="utf-8"))]
+    assert users == ["schema.py"]
 
 
 @pytest.mark.parametrize("flag", MYPY_ANY_FLAGS)

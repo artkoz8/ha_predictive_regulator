@@ -685,28 +685,28 @@ Brak. Integracja nie jest instalowana na produkcji (minimum HA 2026.12.0, produk
 
 #### Automated
 
-- [x] 1.1 W `prd.md`, `roadmap.md`, `tech-stack.md` i nowym ADR nie ma odwołań do `.dev/` ani identyfikatorów zmian: `grep -nE "\.dev/|installation-config|PM-[0-9]" context/foundation/prd.md context/foundation/roadmap.md context/foundation/tech-stack.md docs/adr/0002-*.md` nie zwraca nowych trafień względem stanu przed fazą
+- [x] 1.1 W `prd.md`, `roadmap.md`, `tech-stack.md` i nowym ADR nie ma odwołań do `.dev/` ani identyfikatorów zmian: `grep -nE "\.dev/|installation-config|PM-[0-9]" context/foundation/prd.md context/foundation/roadmap.md context/foundation/tech-stack.md docs/adr/0002-*.md` nie zwraca nowych trafień względem stanu przed fazą — 923d0d4
 
 #### Manual
 
-- [x] 1.2 Właściciel czyta zmienione FR-002, FR-004, „Model instalacji”, „Access Control”, pytania 21–24, sekcje S-01, S-02, S-04, S-05, S-06 i ADR 0002 i potwierdza zgodność z decyzjami
+- [x] 1.2 Właściciel czyta zmienione FR-002, FR-004, „Model instalacji”, „Access Control”, pytania 21–24, sekcje S-01, S-02, S-04, S-05, S-06 i ADR 0002 i potwierdza zgodność z decyzjami — 923d0d4
 
 ### Phase 2: Ustawienia regulatora, model i przeładowanie
 
 #### Automated
 
-- [ ] 2.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
-- [ ] 2.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
-- [ ] 2.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
-- [ ] 2.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 2.5 Kod integracji nie dodaje żadnego `# type: ignore`, a `cast(` występuje w `custom_components/` tylko w `schema.py` (pilnuje test pakietu)
-- [ ] 2.6 Reguły N7, N8 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- [x] 2.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
+- [x] 2.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
+- [x] 2.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
+- [x] 2.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 2.5 Kod integracji nie dodaje żadnego `# type: ignore`, a `cast(` występuje w `custom_components/` tylko w `schema.py` (pilnuje test pakietu)
+- [x] 2.6 Reguły N7, N8 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 2.7 W testowym HA formularz „Konfiguruj” pokazuje nastawę 23,5 i offset −1,0 / +1,0; zapis 21,0 / −0,5 / +1,5 się udaje, a po ponownym otwarciu formularz pokazuje zapisane wartości
-- [ ] 2.8 Wartości 26,1 i dolna granica +0,2 są odrzucone z komunikatem, bez zapisu
-- [ ] 2.9 Po zapisie dziennik pokazuje przeładowanie wpisu bez błędów `predictive_regulator`, a lista encji nie ma żadnej encji `predictive_regulator`
+- [x] 2.7 W testowym HA formularz „Konfiguruj” pokazuje nastawę 23,5 i offset −1,0 / +1,0; zapis 21,0 / −0,5 / +1,5 się udaje, a po ponownym otwarciu formularz pokazuje zapisane wartości
+- [x] 2.8 Wartości 26,1 i dolna granica +0,2 są odrzucone z komunikatem, bez zapisu
+- [x] 2.9 Po zapisie dziennik pokazuje przeładowanie wpisu bez błędów `predictive_regulator`, a lista encji nie ma żadnej encji `predictive_regulator`
 
 ### Phase 3: Akcja „ustaw nastawę” tylko dla administratora
 

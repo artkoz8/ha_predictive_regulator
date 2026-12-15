@@ -5,12 +5,21 @@ from typing import TYPE_CHECKING
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.predictive_regulator.const import DOMAIN
+from custom_components.predictive_regulator.const import (
+    CONF_OFFSET_LOWER,
+    CONF_OFFSET_UPPER,
+    CONF_SETPOINT,
+    DOMAIN,
+)
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.core import HomeAssistant
 
     from custom_components.predictive_regulator import PredictiveRegulatorConfigEntry
+
+type AddEntry = Callable[[dict[str, object]], PredictiveRegulatorConfigEntry]
 
 
 @pytest.fixture()
@@ -20,3 +29,36 @@ def config_entry(hass: HomeAssistant) -> PredictiveRegulatorConfigEntry:
     mock_entry.add_to_hass(hass)
     entry: PredictiveRegulatorConfigEntry = mock_entry
     return entry
+
+
+@pytest.fixture()
+def add_entry(hass: HomeAssistant) -> AddEntry:
+    """Return a function that adds an entry with the given options to hass."""
+
+    def _add(options: dict[str, object]) -> PredictiveRegulatorConfigEntry:
+        # Typed variables, not literals: a dict literal passed to Mapping[str, Any]
+        # would be inferred as dict[Any, Any].
+        data: dict[str, object] = {}
+        mock_entry = MockConfigEntry(
+            domain=DOMAIN, title="Predictive Regulator", data=data, options=options
+        )
+        mock_entry.add_to_hass(hass)
+        entry: PredictiveRegulatorConfigEntry = mock_entry
+        return entry
+
+    return _add
+
+
+@pytest.fixture()
+def config_entry_with_options(add_entry: AddEntry) -> PredictiveRegulatorConfigEntry:
+    """Return an entry with stored settings, added to hass but not set up.
+
+    Each value differs from its default (23.5, -1.0, +1.0) and the bounds are
+    asymmetric, so reading a default, or one bound for both, gives another result.
+    """
+    options: dict[str, object] = {
+        CONF_SETPOINT: 21.0,
+        CONF_OFFSET_LOWER: -0.5,
+        CONF_OFFSET_UPPER: 1.5,
+    }
+    return add_entry(options)

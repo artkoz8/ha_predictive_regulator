@@ -1,11 +1,13 @@
 """Setup, control cycle, unload and the Home Assistant version check."""
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from types import MappingProxyType
+from typing import TYPE_CHECKING, TypedDict, cast
 
 import pytest
 from homeassistant import const as ha_const
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -13,17 +15,37 @@ from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.predictive_regulator import async_setup
 from custom_components.predictive_regulator.const import (
+    CONF_OFFSET_LOWER,
+    CONF_OFFSET_UPPER,
+    CONF_SETPOINT,
     CYCLE_INTERVAL,
     DOMAIN,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
 )
+from custom_components.predictive_regulator.models import (
+    SETTINGS_ITEM_ID,
+    Exclusion,
+    ExclusionReason,
+    InstallationModel,
+    ItemKind,
+    RegulatorSettings,
+)
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
 
     from custom_components.predictive_regulator import PredictiveRegulatorConfigEntry
+
+
+class FlowOutcome(TypedDict, total=False):
+    """Fields of a flow result the tests read, typed without Any."""
+
+    type: FlowResultType
+    flow_id: str
 
 
 async def _advance(
@@ -39,6 +61,137 @@ def _domain_issue_ids(hass: HomeAssistant) -> list[str]:
     """Return ids of all issues of the domain in the issue registry."""
     registry = ir.async_get(hass)
     return sorted(issue_id for domain, issue_id in registry.issues if domain == DOMAIN)
+
+
+def _update_listener_count(entry: PredictiveRegulatorConfigEntry) -> int:
+    """Return how many update listeners the entry has."""
+    return len(cast("list[object]", entry.update_listeners))
+
+
+async def _store_options_with_flow(
+    hass: HomeAssistant, entry_id: str, user_input: dict[str, object]
+) -> None:
+    """Store options the way the UI does, through the options flow of the entry."""
+    options = hass.config_entries.options
+    form = await cast(
+        "Coroutine[object, object, FlowOutcome]", options.async_init(entry_id)
+    )
+    assert "flow_id" in form
+    result = await cast(
+        "Coroutine[object, object, FlowOutcome]",
+        options.async_configure(form["flow_id"], user_input),
+    )
+    assert "type" in result
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+
+async def test_setup_builds_model_from_stored_options(
+    hass: HomeAssistant, config_entry_with_options: PredictiveRegulatorConfigEntry
+) -> None:
+    """The model in runtime_data holds the stored settings and no exclusion."""
+    assert await hass.config_entries.async_setup(config_entry_with_options.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry_with_options.runtime_data.model == InstallationModel(
+        settings=RegulatorSettings(setpoint=21.0, offset_lower=-0.5, offset_upper=1.5)
+    )
+
+
+async def test_damaged_options_load_entry_with_defaults_and_exclusion(
+    hass: HomeAssistant,
+    add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
+) -> None:
+    """A stored value of the wrong type does not stop the setup of the entry."""
+    entry = add_entry({CONF_SETPOINT: "warm", CONF_OFFSET_UPPER: 1.5})
+
+    assert await hass.config_entries.async_setup(entry.entry_id) is True
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.model == InstallationModel(
+        settings=RegulatorSettings(setpoint=23.5, offset_lower=-1.0, offset_upper=1.0),
+        exclusions=(
+            Exclusion(
+                item_id=SETTINGS_ITEM_ID,
+                kind=ItemKind.SETTINGS,
+                reason=ExclusionReason.INVALID_SETTINGS,
+            ),
+        ),
+    )
+
+
+async def test_options_change_reloads_entry_with_new_model(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Storing the options flow replaces runtime_data by one with the new model."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    old_runtime = config_entry.runtime_data
+    assert old_runtime.model.settings == RegulatorSettings(23.5, -1.0, 1.0)
+
+    user_input: dict[str, object] = {
+        CONF_SETPOINT: 21.0,
+        CONF_OFFSET_LOWER: -0.5,
+        CONF_OFFSET_UPPER: 1.5,
+    }
+    await _store_options_with_flow(hass, config_entry.entry_id, user_input)
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    new_runtime = config_entry.runtime_data
+    assert new_runtime is not old_runtime
+    assert new_runtime.model == InstallationModel(
+        settings=RegulatorSettings(setpoint=21.0, offset_lower=-0.5, offset_upper=1.5)
+    )
+    # The listener of the unloaded entry went with it, so a change reloads once.
+    assert _update_listener_count(config_entry) == 1
+
+
+async def test_subentry_add_change_and_removal_reload_entry(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Every change of the subentries reloads the entry through the listener."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    runtimes = [config_entry.runtime_data]
+    # A typed variable: built in the call, the proxy would be inferred with Any.
+    data: MappingProxyType[str, object] = MappingProxyType({})
+    subentry = ConfigSubentry(
+        data=data,
+        subentry_type="reload_probe",
+        title="Probe",
+        unique_id=None,
+    )
+
+    assert hass.config_entries.async_add_subentry(config_entry, subentry) is True
+    await hass.async_block_till_done()
+    runtimes.append(config_entry.runtime_data)
+    assert hass.config_entries.async_update_subentry(
+        config_entry, subentry, title="Renamed probe"
+    )
+    await hass.async_block_till_done()
+    runtimes.append(config_entry.runtime_data)
+    assert hass.config_entries.async_remove_subentry(config_entry, subentry.subentry_id)
+    await hass.async_block_till_done()
+    runtimes.append(config_entry.runtime_data)
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert len({id(runtime) for runtime in runtimes}) == 4
+    assert _update_listener_count(config_entry) == 1
+
+
+async def test_unload_removes_update_listener(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """After unload no listener is left to reload the entry."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert _update_listener_count(config_entry) == 1
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert _update_listener_count(config_entry) == 0
 
 
 async def test_setup_entry_loads_with_fresh_runtime_data(

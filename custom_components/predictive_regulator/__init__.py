@@ -11,13 +11,17 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
 
+from . import schema
 from .const import CYCLE_INTERVAL, DOMAIN, ISSUE_UNSUPPORTED_HA_VERSION, MIN_HA_VERSION
+from .installation import RegistryEntity, SubentryRecord, build_model
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from datetime import datetime
 
     from homeassistant.core import HomeAssistant
+
+    from .models import InstallationModel
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,6 +32,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # type: ignore[misc]
 class RuntimeData:
     """State of a loaded config entry, kept in memory only."""
 
+    # Frozen; a change of the configuration reloads the entry with a new model.
+    model: InstallationModel
     cycle_count: int = 0
     last_cycle_at: datetime | None = None
 
@@ -75,9 +81,24 @@ async def async_setup(hass: HomeAssistant, config: Mapping[str, object]) -> bool
 async def async_setup_entry(
     hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
 ) -> None:
-    """Set up the entry and start its control cycle."""
-    runtime = RuntimeData()
+    """Build the installation model, then start the control cycle."""
+    subentries = [
+        SubentryRecord(
+            subentry_id=subentry.subentry_id,
+            subentry_type=subentry.subentry_type,
+            title=subentry.title,
+            data=schema.subentry_data(subentry),
+        )
+        for subentry in entry.subentries.values()
+    ]
+    # No configured item refers to an entity yet, so the registry view is empty.
+    registry_view: dict[str, RegistryEntity] = {}
+    model = build_model(subentries, schema.entry_options(entry), registry_view)
+    runtime = RuntimeData(model=model)
     entry.runtime_data = runtime
+    # Adding, changing or removing a subentry and storing the options all fire the
+    # update listeners, so one listener reloads the entry after every change.
+    entry.async_on_unload(entry.add_update_listener(_async_reload_on_update))
 
     async def _async_run_cycle(now: datetime) -> None:
         runtime.cycle_count += 1
@@ -89,6 +110,13 @@ async def async_setup_entry(
             hass, _async_run_cycle, CYCLE_INTERVAL, name=f"{DOMAIN} cycle"
         )
     )
+
+
+async def _async_reload_on_update(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Schedule a reload, so that the new configuration builds a new model."""
+    hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
 async def async_unload_entry(
