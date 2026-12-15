@@ -37,7 +37,7 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 | ID | Change ID | Outcome (user can …) | Prerequisites | PRD refs | Status |
 |---|---|---|---|---|---|
 | F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | done |
-| S-01 | installation-config | administrator opisuje instalację konfiguracją: pomieszczenia, strefy, kondygnacje, zawory ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | proposed |
+| S-01 | installation-config | administrator opisuje instalację konfiguracją: pomieszczenia, strefy, kondygnacje, zawory ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | ready |
 | S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | proposed |
 | S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło i zapisuje zmianę źródła | S-01 | FR-007, FR-008 | proposed |
 | S-04 | base-and-lockout | podstawa otwiera zawór strefy, gdy robi się chłodno, a blokada zamyka go po przekroczeniu górnej granicy bezpieczeństwa | S-02, S-03 | US-01, US-02, FR-011, FR-012, FR-013 | proposed |
@@ -108,7 +108,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Każda decyzja regulatora czyta strefę z konfiguracji, więc konfiguracja idzie przed sterowaniem. Ryzyko: założenia o konkretnym domu wcieknące do kodu.
-- **Status:** proposed
+- **Status:** ready
 
 ### S-02: Rejestr parametrów pracy
 
@@ -336,7 +336,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 | Roadmap ID | Change ID | Suggested issue title | Ready for `/10x-plan` | Notes |
 |---|---|---|---|---|
 | F-01 | integration-skeleton | Integration skeleton with container tests | no | Wersja HA rozstrzygnięta 2026-12-14: testy na 2026.12.2, minimum integracji 2026.12.0 |
-| S-01 | installation-config | Describe the installation by configuration | no | Po F-01 |
+| S-01 | installation-config | Describe the installation by configuration | yes | Po F-01 (zrobione) |
 | S-02 | parameter-registry | Parameter registry with roles, ranges and versions | no | Po S-01 |
 | S-03 | input-sources | Swappable input sources with quality and freshness | no | Po S-01 |
 | S-04 | base-and-lockout | Base thermostat and lockout drive a zone | no | Gwiazda przewodnia; po S-02 i S-03 |
