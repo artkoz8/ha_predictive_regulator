@@ -1,10 +1,10 @@
 ---
 change_id: integration-skeleton
 title: Integration skeleton
-status: impl_reviewed
+status: archived
 created: 2026-12-14
 updated: 2026-12-15
-archived_at: null
+archived_at: 2026-12-15T10:27:19Z
 ---
 
 ## Notes

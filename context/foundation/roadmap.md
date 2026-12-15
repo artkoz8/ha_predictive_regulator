@@ -3,7 +3,7 @@ project: "Predykcyjny Regulator Temperatury"
 version: 1
 status: draft
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-15
 prd_version: 1
 main_goal: other  # kanban bez terminu: kolejność wyznaczają zależności i bezpieczeństwo zaworów
 top_blocker: decisions
@@ -36,7 +36,7 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 
 | ID | Change ID | Outcome (user can …) | Prerequisites | PRD refs | Status |
 |---|---|---|---|---|---|
-| F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | blocked |
+| F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | done |
 | S-01 | installation-config | administrator opisuje instalację konfiguracją: pomieszczenia, strefy, kondygnacje, zawory ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | proposed |
 | S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | proposed |
 | S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło i zapisuje zmianę źródła | S-01 | FR-007, FR-008 | proposed |
@@ -94,7 +94,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Rozstrzygnięte 2026-12-14: testy na obrazie 2026.12.2, minimum integracji 2026.12.0, produkcja do aktualizacji przed instalacją (pytanie otwarte nr 22). — Owner: właściciel. Block: no.
 - **Risk:** Stoi pierwszy, bo bez działającego szkieletu i testów w kontenerze nie da się zweryfikować żadnego kawałka. Zakres tylko tyle, ile potrzebuje `S-01`: bez konfiguracji, magazynu i panelu.
-- **Status:** blocked
+- **Status:** done
 
 ## Slices
 
@@ -401,3 +401,5 @@ Nowe, z tej roadmapy:
 ## Done
 
 (Empty on first generation. `/10x-archive` appends an entry here — and flips that item's `Status` to `done` — when a change whose `Change ID` matches the item is archived.)
+
+- **F-01: (foundation) integracja ładuje się w testowym HA z pustego wpisu konfiguracji, sama sprawdza wersję HA przy starcie, uruchamia własny cykl niezależny od encji, a testy przechodzą w kontenerze z obrazem HA.** — Archived 2026-12-15 → `context/archive/2026-12-14-integration-skeleton/`. Lesson: —.
