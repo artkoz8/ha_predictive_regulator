@@ -4,6 +4,8 @@
 # ha-test runs lint, types and tests of the integration on the HA 2026.12.2 image. Its
 # image installs the test dependency group from pyproject.toml; every run rebuilds it from
 # the layer cache, so a changed group takes effect by itself. The repo is mounted at /repo.
+# The first build after the Docker build cache is cleared (e.g. docker builder prune)
+# downloads the packages again, so without network the hook and the tests will not start then.
 # hassfest validates the integration with HA's own checker of the same version.
 # ha-env, ha-a72 and glibc-env are disposable: they do not start HA or talk to any HA.
 # They stay on 2026.10.4, the version of production.

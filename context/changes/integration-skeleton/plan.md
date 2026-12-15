@@ -297,7 +297,7 @@ Rozbieżność do notatki zmiany: według bloga deweloperów HA voluptuous nie j
 | # | Co | Gdzie | Kiedy | Jak sprawdzić | Faza |
 |---|---|---|---|---|---|
 | 1 | Kopia katalogu konfiguracji testowego HA (zmienna `HA_DEV_CONFIG`, domyślnie katalog konfiguracji `ha-dev`) do katalogu z datą w nazwie, z sumą kontrolną SHA-256 listy plików | środowisko testów ręcznych (testowe HA) | przed pierwszym startem `ha-dev` na 2026.12.2 | suma kontrolna kopii równa sumie oryginału; plik `.HA_VERSION` w kopii ma 2026.10.4 | 1 |
-| 2 | `docker compose -f docker-compose.yaml build ha-test` | każda maszyna deweloperska | przed pierwszym uruchomieniem testów i po każdej zmianie tagu obrazu albo grupy testowej | obraz `termostat/ha-test:2026.12.2` na liście `docker images`; `run --rm ha-test pytest` kończy się kodem 0 | 1 |
+| 2 | Obraz `ha-test` budowany automatycznie przy każdym `docker compose -f docker-compose.yaml run --rm ha-test` (z pamięci warstw, także po zmianie tagu obrazu albo grupy testowej); ręczne `docker compose -f docker-compose.yaml build ha-test` jest opcjonalne | każda maszyna deweloperska | przy pierwszym uruchomieniu testów, bez osobnej czynności | obraz `termostat/ha-test:2026.12.2` na liście `docker images`; `run --rm ha-test pytest` kończy się kodem 0 | 1 |
 | 3 | `git config core.hooksPath .githooks` w korzeniu repo | każdy klon repo | przed pierwszym commitem tej zmiany | `git config --get core.hooksPath` zwraca `.githooks` | 1 |
 | 4 | Aktualizacja produkcyjnego HA do wersji co najmniej 2026.12.0 (operacja właściciela, osobna zgoda) | produkcja | przed instalacją integracji na produkcji | Ustawienia → Informacje pokazuje wersję ≥ 2026.12.0; integracja startuje bez zgłoszenia `unsupported_ha_version` | 1 |
 

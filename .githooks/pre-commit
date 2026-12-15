@@ -2,7 +2,7 @@
 # Plain git pre-commit hook: lint, format check and strict types of the integration and its tests.
 # Ruff and mypy run inside the ha-test container, never on the host.
 # Enable once per clone:   git config core.hooksPath .githooks
-# Build the image first:   docker compose -f docker-compose.yaml build ha-test
+# No manual build needed: each run rebuilds the ha-test image from the layer cache.
 # The checks read the working tree, not only the staged snapshot.
 set -eu
 

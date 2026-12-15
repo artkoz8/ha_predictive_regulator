@@ -239,7 +239,7 @@ Kryteria ręczne 1.9–1.13: odhaczone, w repo brak raportu z przebiegu (F8).
 - **Origin**: delta
 - **Detail**: Po `pull_policy: build` hook i krok wdrożeniowy 2 nadal każą ręcznie budować obraz po zmianie grupy testowej. Komenda działa, ale krok nie jest już potrzebny.
 - **Fix**: Usunąć albo przeformułować obie wzmianki.
-- **Decision**: FOLLOW-UP
+- **Decision**: FIXED (follow-up, 2026-12-15)
 
 ### F18 — Pierwsza budowa po wyczyszczeniu pamięci budowania wymaga sieci
 
@@ -250,7 +250,7 @@ Kryteria ręczne 1.9–1.13: odhaczone, w repo brak raportu z przebiegu (F8).
 - **Origin**: delta
 - **Detail**: Z `pull_policy: build` po `docker builder prune` (albo automatycznym sprzątaniu) hook robi pełne `uv pip install` z PyPI; bez sieci commit się zatrzyma, choć obraz leży lokalnie. Prawdopodobne: nie sprawdzano, bo wymagałoby czyszczenia pamięci budowania.
 - **Fix**: Jedno zdanie w nagłówku `docker-compose.yaml` albo świadome przyjęcie.
-- **Decision**: FOLLOW-UP
+- **Decision**: FIXED (follow-up, 2026-12-15)
 
 ## Świadome decyzje
 
