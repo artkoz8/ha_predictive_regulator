@@ -7,11 +7,15 @@ an invalid item becomes an exclusion of the model instead.
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from .const import (
+    CONF_CIRCUIT_ID,
+    CONF_ENTITY_ID,
+    CONF_KIND,
     CONF_OFFSET_LOWER,
     CONF_OFFSET_UPPER,
+    CONF_OPEN_STATE,
     CONF_SETPOINT,
     OFFSET_LOWER_LIMITS,
     OFFSET_UPPER_LIMITS,
@@ -20,18 +24,26 @@ from .const import (
     SETTING_STEP,
     SETTING_STEP_TOLERANCE,
     SETTINGS_LIMITS,
+    SUBENTRY_CIRCUIT,
+    SUBENTRY_DEVICE,
+    SUBENTRY_ZONE,
 )
 from .models import (
     SETTINGS_ITEM_ID,
+    Circuit,
+    Device,
+    DeviceKind,
     Exclusion,
     ExclusionReason,
     InstallationModel,
     ItemKind,
+    OpenState,
     RegulatorSettings,
+    Zone,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Iterable, Mapping, Sequence
 
     from .const import SettingLimits
 
@@ -61,6 +73,42 @@ class InvalidSettings:
     """Keys of the settings whose values are invalid, in the order of the form."""
 
     keys: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ZoneValues:
+    """Valid values of the data of a zone."""
+
+    circuit_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class DeviceValues:
+    """Valid values of the data of a device."""
+
+    kind: DeviceKind
+    entity_id: str
+    open_state: OpenState | None
+
+
+@dataclass(frozen=True, slots=True)
+class EntityRequirement:
+    """What the entity of a device kind must be."""
+
+    domain: str
+    # None: any class, or none.
+    device_class: str | None
+
+
+DEVICE_ENTITIES: Final[Mapping[DeviceKind, EntityRequirement]] = {
+    DeviceKind.VALVE_SWITCH: EntityRequirement(domain="switch", device_class=None),
+    DeviceKind.TEMPERATURE_SENSOR: EntityRequirement(
+        domain="sensor", device_class="temperature"
+    ),
+    DeviceKind.HUMIDITY_SENSOR: EntityRequirement(
+        domain="sensor", device_class="humidity"
+    ),
+}
 
 
 DEFAULT_SETTINGS = RegulatorSettings(
@@ -147,6 +195,105 @@ def settings_with_setpoint(
     return read_settings({**raw, CONF_SETPOINT: setpoint})
 
 
+# --- Items: one set of rules for the forms and the model --------------------------
+
+
+def normalized_name(name: str) -> str:
+    """Return the form of a name in which two names of one item type are compared.
+
+    Letter case and spaces at the ends or repeated inside do not tell names apart.
+    Only the forms require unique names: the model refers to items by subentry_id.
+    """
+    return " ".join(name.split()).casefold()
+
+
+def read_zone(
+    data: Mapping[str, object], circuit_ids: Collection[str]
+) -> ZoneValues | ExclusionReason:
+    """Return the values of a zone, or why they make no zone."""
+    circuit_id = data.get(CONF_CIRCUIT_ID)
+    if not isinstance(circuit_id, str):
+        return ExclusionReason.INVALID_DATA
+    if circuit_id not in circuit_ids:
+        return ExclusionReason.MISSING_CIRCUIT
+    return ZoneValues(circuit_id=circuit_id)
+
+
+def zone_data(values: ZoneValues) -> dict[str, object]:
+    """Return the values of a zone in the stored form of the subentry data."""
+    return {CONF_CIRCUIT_ID: values.circuit_id}
+
+
+def read_device_kind(data: Mapping[str, object]) -> DeviceKind | None:
+    """Return the kind of a device, or None when the stored one is unknown."""
+    value = data.get(CONF_KIND)
+    return next((kind for kind in DeviceKind if kind == value), None)
+
+
+def read_open_state(data: Mapping[str, object]) -> OpenState | None:
+    """Return the state that means an open valve, or None when there is none."""
+    value = data.get(CONF_OPEN_STATE)
+    return next((state for state in OpenState if state == value), None)
+
+
+def read_device(
+    data: Mapping[str, object],
+    registry_view: Mapping[str, RegistryEntity],
+    claimed_entity_ids: Collection[str],
+) -> DeviceValues | ExclusionReason:
+    """Return the values of a device, or why they make no device.
+
+    claimed_entity_ids are entities other devices have, because an entity makes at
+    most one device: the form passes those of every other stored device, the model
+    those of the devices it accepted. A valve switch needs the state that means
+    open; a sensor has none, so a stored one is not read.
+    """
+    kind = read_device_kind(data)
+    entity_id = data.get(CONF_ENTITY_ID)
+    if kind is None or not isinstance(entity_id, str):
+        return ExclusionReason.INVALID_DATA
+    open_state: OpenState | None = None
+    if kind is DeviceKind.VALVE_SWITCH:
+        open_state = read_open_state(data)
+        if open_state is None:
+            return ExclusionReason.INVALID_DATA
+    entity = registry_view.get(entity_id)
+    if entity is None:
+        return ExclusionReason.MISSING_ENTITY
+    if entity.disabled:
+        return ExclusionReason.ENTITY_DISABLED
+    required = DEVICE_ENTITIES[kind]
+    if entity.domain != required.domain or (
+        required.device_class is not None
+        and entity.device_class != required.device_class
+    ):
+        return ExclusionReason.ENTITY_MISMATCH
+    if entity_id in claimed_entity_ids:
+        return ExclusionReason.DUPLICATE_ENTITY
+    return DeviceValues(kind=kind, entity_id=entity_id, open_state=open_state)
+
+
+def device_data(values: DeviceValues) -> dict[str, object]:
+    """Return the values of a device in the stored form of the subentry data."""
+    data: dict[str, object] = {
+        CONF_KIND: values.kind.value,
+        CONF_ENTITY_ID: values.entity_id,
+    }
+    if values.open_state is not None:
+        data[CONF_OPEN_STATE] = values.open_state.value
+    return data
+
+
+def device_entity_ids(subentries: Iterable[SubentryRecord]) -> list[str]:
+    """Return the entity_ids the devices among the subentries refer to."""
+    return [
+        entity_id
+        for record in subentries
+        if record.subentry_type == SUBENTRY_DEVICE
+        and isinstance(entity_id := record.data.get(CONF_ENTITY_ID), str)
+    ]
+
+
 def build_model(
     subentries: Sequence[SubentryRecord],
     options: Mapping[str, object],
@@ -154,20 +301,62 @@ def build_model(
 ) -> InstallationModel:
     """Return the model of the installation; never raises.
 
-    Invalid stored settings are replaced as a whole by the defaults and reported as
-    an exclusion. No subentry type is configurable yet, so the subentries and the
-    view of the entity registry (entity_id to its registry data) are not read.
+    registry_view maps an entity_id to its data in the entity registry. An invalid
+    item is left out and reported as an exclusion; invalid stored settings are
+    replaced as a whole by the defaults. Of two devices with one entity, the first
+    in the order of the subentries stays. Subentries of other types are not read.
     """
+    exclusions: list[Exclusion] = []
     settings = read_settings(options)
-    if isinstance(settings, RegulatorSettings):
-        return InstallationModel(settings=settings)
-    return InstallationModel(
-        settings=DEFAULT_SETTINGS,
-        exclusions=(
+    if isinstance(settings, InvalidSettings):
+        settings = DEFAULT_SETTINGS
+        exclusions.append(
             Exclusion(
                 item_id=SETTINGS_ITEM_ID,
                 kind=ItemKind.SETTINGS,
                 reason=ExclusionReason.INVALID_SETTINGS,
-            ),
-        ),
+            )
+        )
+
+    circuits = tuple(
+        Circuit(subentry_id=record.subentry_id, name=record.title)
+        for record in subentries
+        if record.subentry_type == SUBENTRY_CIRCUIT
+    )
+    circuit_ids = {circuit.subentry_id for circuit in circuits}
+
+    zones: list[Zone] = []
+    devices: list[Device] = []
+    claimed: set[str] = set()
+    for record in subentries:
+        if record.subentry_type == SUBENTRY_ZONE:
+            zone = read_zone(record.data, circuit_ids)
+            if isinstance(zone, ExclusionReason):
+                exclusions.append(Exclusion(record.subentry_id, ItemKind.ZONE, zone))
+                continue
+            zones.append(Zone(record.subentry_id, record.title, zone.circuit_id))
+        elif record.subentry_type == SUBENTRY_DEVICE:
+            device = read_device(record.data, registry_view, claimed)
+            if isinstance(device, ExclusionReason):
+                exclusions.append(
+                    Exclusion(record.subentry_id, ItemKind.DEVICE, device)
+                )
+                continue
+            claimed.add(device.entity_id)
+            devices.append(
+                Device(
+                    subentry_id=record.subentry_id,
+                    name=record.title,
+                    kind=device.kind,
+                    entity_id=device.entity_id,
+                    open_state=device.open_state,
+                )
+            )
+
+    return InstallationModel(
+        settings=settings,
+        circuits=circuits,
+        zones=tuple(zones),
+        devices=tuple(devices),
+        exclusions=tuple(exclusions),
     )

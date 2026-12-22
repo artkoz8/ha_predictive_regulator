@@ -55,7 +55,34 @@ SETTING_DECIMALS: Final = 1
 SETTING_STEP: Final = 10.0**-SETTING_DECIMALS
 SETTING_STEP_TOLERANCE: Final = 1e-6
 
-# Form errors of the options flow.
+# --- Installation items (config subentries) ---------------------------------------
+
+SUBENTRY_CIRCUIT: Final = "circuit"
+SUBENTRY_ZONE: Final = "zone"
+SUBENTRY_DEVICE: Final = "device"
+SUBENTRY_TYPES: Final = (SUBENTRY_CIRCUIT, SUBENTRY_ZONE, SUBENTRY_DEVICE)
+
+# Field of the name in the forms of the items; it is stored as the title.
+CONF_NAME: Final = "name"
+# Keys of the subentry data.
+CONF_CIRCUIT_ID: Final = "circuit_id"
+CONF_KIND: Final = "kind"
+CONF_ENTITY_ID: Final = "entity_id"
+CONF_OPEN_STATE: Final = "open_state"
+
+# Form errors of the names. The other errors of the item forms are the values of
+# models.ExclusionReason, because the forms and the model apply the same rules.
+ERROR_NAME_REQUIRED: Final = "name_required"
+ERROR_DUPLICATE_NAME: Final = "duplicate_name"
+# A valve switch was submitted without the state that means open.
+ERROR_OPEN_STATE_REQUIRED: Final = "open_state_required"
+
+# Reasons an item form ends without saving.
+ABORT_NO_CIRCUITS: Final = "no_circuits"
+ABORT_UNKNOWN_KIND: Final = "unknown_kind"
+
+# --- Form errors of the options flow ----------------------------------------------
+
 ERROR_NOT_ON_STEP: Final = "not_on_step"
 OPTIONS_ERRORS: Final = (ERROR_NOT_ON_STEP,)
 

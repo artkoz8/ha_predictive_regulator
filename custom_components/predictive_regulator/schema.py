@@ -8,26 +8,39 @@ result, so each result is cast to a type without ``Any``. This is the only modul
 the integration that uses ``cast``.
 
 The forms and the schemas of the service actions are built here too, from probatio,
-which Home Assistant's API expects.
+which Home Assistant's API expects. The entity registry is read here as well, into
+the plain data the rules of the model take.
 """
 
 from typing import TYPE_CHECKING, TypedDict, cast
 
 import probatio
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_CIRCUIT_ID,
+    CONF_ENTITY_ID,
+    CONF_KIND,
+    CONF_NAME,
+    CONF_OPEN_STATE,
     CONF_SETPOINT,
     DOMAIN,
     SETPOINT_LIMITS,
     SETTING_STEP,
     SETTINGS_LIMITS,
 )
+from .installation import DEVICE_ENTITIES, RegistryEntity, SubentryRecord
+from .models import DeviceKind, OpenState
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterable, Mapping
 
-    from homeassistant.config_entries import ConfigSubentry, OptionsFlow
+    from homeassistant.config_entries import (
+        ConfigSubentry,
+        ConfigSubentryFlow,
+        OptionsFlow,
+    )
     from homeassistant.core import HomeAssistant, ServiceCall
     from homeassistant.data_entry_flow import FlowResultType
 
@@ -85,6 +98,73 @@ def set_setpoint_schema() -> probatio.Schema:
     return probatio.Schema(fields)
 
 
+def _name_field() -> dict[probatio.Marker, object]:
+    return {probatio.Required(CONF_NAME): selector.TextSelector()}
+
+
+def circuit_schema() -> probatio.Schema:
+    """Return the form of a heating circuit."""
+    return probatio.Schema(_name_field())
+
+
+def zone_schema(circuit_names: Mapping[str, str]) -> probatio.Schema:
+    """Return the form of a zone; circuit_names maps subentry_id to the title."""
+    options = [
+        selector.SelectOptionDict(value=circuit_id, label=name)
+        for circuit_id, name in circuit_names.items()
+    ]
+    fields = _name_field()
+    fields[probatio.Required(CONF_CIRCUIT_ID)] = selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=options, mode=selector.SelectSelectorMode.DROPDOWN
+        )
+    )
+    return probatio.Schema(fields)
+
+
+def device_kind_schema() -> probatio.Schema:
+    """Return the first step of adding a device: what it is."""
+    kinds = selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[kind.value for kind in DeviceKind],
+            mode=selector.SelectSelectorMode.LIST,
+            translation_key="device_kind",
+        )
+    )
+    fields: dict[probatio.Marker, object] = {probatio.Required(CONF_KIND): kinds}
+    return probatio.Schema(fields)
+
+
+def device_schema(kind: DeviceKind) -> probatio.Schema:
+    """Return the form of a device of the kind.
+
+    The selector only narrows the list the UI offers: it does not check the domain
+    or the device class of the entity, the rules of the model do.
+    """
+    required = DEVICE_ENTITIES[kind]
+    entity_filter = selector.EntityWithDeviceFilterSelectorConfig(
+        domain=required.domain
+    )
+    if required.device_class is not None:
+        entity_filter["device_class"] = required.device_class
+    fields = _name_field()
+    fields[probatio.Required(CONF_ENTITY_ID)] = selector.EntitySelector(
+        selector.EntitySelectorConfig(filter=entity_filter)
+    )
+    if kind is DeviceKind.VALVE_SWITCH:
+        # No default: which state opens the valve depends on the wiring. Optional,
+        # because the panel selects the first option of a required list; the step
+        # refuses a form without a choice.
+        fields[probatio.Optional(CONF_OPEN_STATE)] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[state.value for state in OpenState],
+                mode=selector.SelectSelectorMode.LIST,
+                translation_key="open_state",
+            )
+        )
+    return probatio.Schema(fields)
+
+
 # --- Reading HA objects that carry Any ---------------------------------------
 
 
@@ -98,9 +178,52 @@ def subentry_data(subentry: ConfigSubentry) -> Mapping[str, object]:
     return cast("Mapping[str, object]", subentry.data)
 
 
+def subentry_record(subentry: ConfigSubentry) -> SubentryRecord:
+    """Return a subentry as the plain data the rules of the model take."""
+    return SubentryRecord(
+        subentry_id=subentry.subentry_id,
+        subentry_type=subentry.subentry_type,
+        title=subentry.title,
+        data=subentry_data(subentry),
+    )
+
+
 def options_flow_entry(flow: OptionsFlow) -> PredictiveRegulatorConfigEntry:
     """Return the entry of an options flow."""
     return cast("PredictiveRegulatorConfigEntry", flow.config_entry)
+
+
+def subentry_flow_entry(flow: ConfigSubentryFlow) -> PredictiveRegulatorConfigEntry:
+    """Return the entry of a subentry flow."""
+    return cast("PredictiveRegulatorConfigEntry", flow._get_entry())
+
+
+def registry_entity_id(hass: HomeAssistant, entity_id_or_uuid: str) -> str | None:
+    """Return the entity_id for the value of an entity selector.
+
+    An entity_id comes back unchanged, even one the registry does not know; None
+    means a UUID the registry does not know.
+    """
+    return er.async_resolve_entity_id(er.async_get(hass), entity_id_or_uuid)
+
+
+def registry_view(
+    hass: HomeAssistant, entity_ids: Iterable[str]
+) -> dict[str, RegistryEntity]:
+    """Return what the model needs of those entities that are in the registry."""
+    registry = er.async_get(hass)
+    view: dict[str, RegistryEntity] = {}
+    for entity_id in entity_ids:
+        if (entry := registry.async_get(entity_id)) is None:
+            continue
+        # Keyed by entity_id: the registry also finds an entry by its UUID, which
+        # is not a valid stored value.
+        view[entry.entity_id] = RegistryEntity(
+            domain=entry.domain,
+            device_class=entry.device_class or entry.original_device_class,
+            disabled=entry.disabled,
+        )
+    return view
 
 
 def loaded_entry(hass: HomeAssistant) -> PredictiveRegulatorConfigEntry | None:
@@ -137,3 +260,51 @@ def show_options_form(
 def create_options(flow: OptionsFlow, data: Mapping[str, object]) -> FlowStep:
     """Finish the options flow; Home Assistant stores data as the entry options."""
     return cast("FlowStep", flow.async_create_entry(data=data))
+
+
+def show_subentry_form(
+    flow: ConfigSubentryFlow,
+    step_id: str,
+    schema: probatio.Schema,
+    suggested: Mapping[str, object],
+    errors: dict[str, str],
+) -> FlowStep:
+    """Show a form of an item filled with the suggested values."""
+    filled = flow.add_suggested_values_to_schema(schema, suggested)
+    return cast(
+        "FlowStep",
+        flow.async_show_form(step_id=step_id, data_schema=filled, errors=errors),
+    )
+
+
+def create_subentry(
+    flow: ConfigSubentryFlow, title: str, data: Mapping[str, object]
+) -> FlowStep:
+    """Finish a flow that adds an item; Home Assistant stores it as a subentry."""
+    return cast("FlowStep", flow.async_create_entry(title=title, data=data))
+
+
+def update_subentry(
+    flow: ConfigSubentryFlow, title: str, data: Mapping[str, object]
+) -> FlowStep:
+    """Replace the title and data of the changed item and finish the flow.
+
+    The update listener of the entry then reloads it.
+    """
+    return cast(
+        "FlowStep",
+        flow.async_update_and_abort(
+            subentry_flow_entry(flow),
+            flow._get_reconfigure_subentry(),
+            title=title,
+            data=data,
+            # The default reason has the same key, but Home Assistant then shows its
+            # own general text instead of the one of the integration.
+            reason="reconfigure_successful",
+        ),
+    )
+
+
+def abort_subentry(flow: ConfigSubentryFlow, reason: str) -> FlowStep:
+    """Finish a flow of an item without saving."""
+    return cast("FlowStep", flow.async_abort(reason=reason))

@@ -30,9 +30,8 @@ from .const import (
 )
 from .installation import (
     InvalidSettings,
-    RegistryEntity,
-    SubentryRecord,
     build_model,
+    device_entity_ids,
     settings_options,
     settings_with_setpoint,
 )
@@ -152,17 +151,11 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
 ) -> None:
     """Build the installation model, then start the control cycle."""
-    subentries = [
-        SubentryRecord(
-            subentry_id=subentry.subentry_id,
-            subentry_type=subentry.subentry_type,
-            title=subentry.title,
-            data=schema.subentry_data(subentry),
-        )
-        for subentry in entry.subentries.values()
-    ]
-    # No configured item refers to an entity yet, so the registry view is empty.
-    registry_view: dict[str, RegistryEntity] = {}
+    subentries = [schema.subentry_record(item) for item in entry.subentries.values()]
+    # The registry knows the entities of other integrations before they load, so it
+    # is read instead of the states. A later change of it reaches the model with the
+    # next reload of the entry.
+    registry_view = schema.registry_view(hass, device_entity_ids(subentries))
     model = build_model(subentries, schema.entry_options(entry), registry_view)
     runtime = RuntimeData(model=model)
     entry.runtime_data = runtime

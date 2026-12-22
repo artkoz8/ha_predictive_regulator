@@ -14,8 +14,18 @@ from homeassistant import const as ha_const
 
 from custom_components.predictive_regulator import is_supported_ha_version
 from custom_components.predictive_regulator.const import (
+    ABORT_NO_CIRCUITS,
+    ABORT_UNKNOWN_KIND,
+    CONF_CIRCUIT_ID,
+    CONF_ENTITY_ID,
+    CONF_KIND,
+    CONF_NAME,
+    CONF_OPEN_STATE,
     CONF_SETPOINT,
     DOMAIN,
+    ERROR_DUPLICATE_NAME,
+    ERROR_NAME_REQUIRED,
+    ERROR_OPEN_STATE_REQUIRED,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     OPTIONS_ERRORS,
@@ -24,6 +34,15 @@ from custom_components.predictive_regulator.const import (
     SETPOINT_LIMITS,
     SETTING_STEP,
     SETTINGS_LIMITS,
+    SUBENTRY_CIRCUIT,
+    SUBENTRY_DEVICE,
+    SUBENTRY_TYPES,
+    SUBENTRY_ZONE,
+)
+from custom_components.predictive_regulator.models import (
+    DeviceKind,
+    ExclusionReason,
+    OpenState,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -190,6 +209,8 @@ def test_translations_have_required_keys() -> None:
     assert set(errors) == set(OPTIONS_ERRORS)
     assert all(isinstance(text, str) and text for text in errors.values())
 
+    _assert_subentry_texts(translations)
+
     # The action: a name and a description, also of its field, and every error.
     action = _table(_table(translations, "services"), SERVICE_SET_SETPOINT)
     field = _table(_table(action, "fields"), CONF_SETPOINT)
@@ -204,6 +225,74 @@ def test_translations_have_required_keys() -> None:
         message = _table(exceptions, key)["message"]
         assert isinstance(message, str)
         assert message
+
+
+def _assert_texts(table: dict[str, object], keys: set[str]) -> None:
+    """The table holds a non-empty text for exactly these keys."""
+    assert set(table) == keys
+    assert all(isinstance(text, str) and text for text in table.values())
+
+
+def _assert_subentry_texts(translations: dict[str, object]) -> None:
+    """Every item type has names, step titles, field labels, errors and aborts."""
+    name_errors = {ERROR_NAME_REQUIRED, ERROR_DUPLICATE_NAME}
+    device_fields = {CONF_NAME, CONF_ENTITY_ID, CONF_OPEN_STATE}
+    # Per type: the fields of each step, the form errors and the abort reasons.
+    expected: dict[str, tuple[dict[str, set[str]], set[str], set[str]]] = {
+        SUBENTRY_CIRCUIT: (
+            {"user": {CONF_NAME}, "reconfigure": {CONF_NAME}},
+            name_errors,
+            set(),
+        ),
+        SUBENTRY_ZONE: (
+            {
+                "user": {CONF_NAME, CONF_CIRCUIT_ID},
+                "reconfigure": {CONF_NAME, CONF_CIRCUIT_ID},
+            },
+            name_errors | {ExclusionReason.MISSING_CIRCUIT.value},
+            {ABORT_NO_CIRCUITS},
+        ),
+        SUBENTRY_DEVICE: (
+            {
+                "user": {CONF_KIND},
+                "entity": device_fields,
+                "reconfigure": device_fields,
+            },
+            name_errors
+            | {
+                ERROR_OPEN_STATE_REQUIRED,
+                ExclusionReason.MISSING_ENTITY.value,
+                ExclusionReason.ENTITY_DISABLED.value,
+                ExclusionReason.ENTITY_MISMATCH.value,
+                ExclusionReason.DUPLICATE_ENTITY.value,
+            },
+            {ABORT_UNKNOWN_KIND},
+        ),
+    }
+    assert set(expected) == set(SUBENTRY_TYPES)
+
+    subentries = _table(translations, "config_subentries")
+    assert set(subentries) == set(SUBENTRY_TYPES)
+    for subentry_type, (steps, errors, aborts) in expected.items():
+        texts = _table(subentries, subentry_type)
+        assert isinstance(texts["entry_type"], str)
+        assert texts["entry_type"]
+        _assert_texts(_table(texts, "initiate_flow"), {"user", "reconfigure"})
+        step_texts = _table(texts, "step")
+        assert set(step_texts) == set(steps)
+        for step_id, fields in steps.items():
+            step = _table(step_texts, step_id)
+            assert step["title"]
+            _assert_texts(_table(step, "data"), fields)
+        _assert_texts(_table(texts, "error"), errors)
+        _assert_texts(_table(texts, "abort"), aborts | {"reconfigure_successful"})
+
+    selectors = _table(translations, "selector")
+    for key, values in (
+        ("device_kind", {kind.value for kind in DeviceKind}),
+        ("open_state", {state.value for state in OpenState}),
+    ):
+        _assert_texts(_table(_table(selectors, key), "options"), values)
 
 
 def test_action_form_offers_the_setpoint_range() -> None:

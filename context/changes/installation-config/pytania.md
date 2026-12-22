@@ -103,3 +103,29 @@
 - **Odpowiedź**: „tak comituj”
 - **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
 - **Zapisano w**: —
+
+### P7 — Zgoda na commit formularzy obiegów, stref i urządzeń
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Formularze obiegów, stref i urządzeń regulatora (zmiana installation-config) są gotowe, przejrzane i sprawdzone w panelu testowego HA; lint, typy, 240 testów i hassfest przechodzą. Czy zacommitować je lokalnie na `main` z wiadomością niżej? Pliki: w `custom_components/predictive_regulator/`: `__init__.py`, `config_flow.py`, `const.py`, `installation.py`, `models.py`, `schema.py`, `translations/en.json`; w `tests/`: `test_subentry_flows.py`, `test_installation_model.py`, `test_package.py`; w `context/changes/installation-config/`: `plan.md`, `orkiestrator.md`, `pytania.md`, `reviews/impl-review-phase-4.md` oraz w `evidence/`: raport testu, 36 zrzutów `p4-*.jpg`, `wyniki-weryfikacji.jsonl` i 20 logów `wynik-*p4*.log`. Poza commitem zostają `docs/analizy/` i `tools/`.
+
+  ```
+  feat(installation-config): Add circuits, zones and devices as subentries (p4)
+
+  - config_flow.py, schema.py: forms to add and change circuits, zones and devices; the open state of a valve switch must be chosen, nothing is preselected
+  - installation.py, models.py: one set of rules for the forms and the model; invalid items are left out with a reason
+  - __init__.py: read the entity registry for the entities of the devices at setup
+  - translations/en.json: texts of the forms, errors and aborts
+  - tests: subentry flows, model rules, required translation keys
+  - context/changes/installation-config: progress, review report, manual panel test and check logs
+  ```
+- **Opcje**:
+  - A: Zacommitować dokładnie te pliki z tą wiadomością, bez pusha. Potem ruszają pomieszczenia i sprzężenia między strefami.
+  - B: Nie commitować teraz i poprawić wiadomość albo listę plików według uwag właściciela. Następny krok czeka.
+  - Rekomendacja: A, bo całość jest sprawdzona, a pomieszczenia będą zmieniać te same pliki. Przegrywa, gdy właściciel chce najpierw obejrzeć formularze w testowym HA albo nie chce tylu zrzutów w gicie.
+- **Odpowiedź**: „tak comituj”
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: —

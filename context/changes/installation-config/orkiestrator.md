@@ -2,15 +2,15 @@
 # Orkiestrator: installation-config
 
 - **Krok**: commit
-- **Status**: czeka na właściciela: P6
+- **Status**: czeka na właściciela: P7
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 4 z 6 · poprawki: — · bramki: — · zostało: implement p4, implement p5, implement p6, impl-review, gates, pre-mr, gotowe
+- **Postęp**: faza 5 z 6 · poprawki: — · bramki: — · zostało: implement p5, implement p6, impl-review, gates, pre-mr, gotowe
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: — (repo nie ma zdalnego; praca na lokalnej `main`)
-- **Drzewo przy zapisie**: 5ac3430628b8d131369cf26efa4eb777cc63c959
-- **HEAD przy zapisie**: 2b4aa01c20134bf724be7298dd23241812cfb87e
-- **Drzewo przed fazą**: cbdd71711787b44a72b98fe0e0182012f0015faf
+- **Drzewo przy zapisie**: 29922cc35f52639700ebf4ec8bd486239e850aa7
+- **HEAD przy zapisie**: ab394f981aef634b8bee75b9718a1bd0076002f4
+- **Drzewo przed fazą**: 5ac3430628b8d131369cf26efa4eb777cc63c959
 - **Opis MR zapisany**: —
 
 ## Historia
@@ -36,3 +36,15 @@
 | 2026-12-22 18:15 | implement p3 | rozpoczęty | 5ac34306 | 2b4aa01c | Krok 3.8 zaliczony. Krok 3.9 powtarzany: testowe HA nie wczytywało automatyzacji, więc do `.dev/ha-dev/config/configuration.yaml` doszła linia `automation: !include automations.yaml` (kopia: `configuration.yaml.bak-2026-12-22`), restart `ha-dev`. |
 | 2026-12-22 18:17 | implement p3 | ukończony | 5ac34306 | 2b4aa01c | Kroki ręczne 3.8 i 3.9 zaliczone, dowód: evidence/manual-panel-test-phase3-2026-12-22.md |
 | 2026-12-22 18:17 | commit | czeka na właściciela: P6 | 5ac34306 | 2b4aa01c | Akcja „ustaw nastawę” |
+| 2026-12-22 18:19 | commit | ukończony | 5ac34306 | ab394f98 | Akcja „ustaw nastawę” |
+| 2026-12-22 18:19 | implement p4 | rozpoczęty | 5ac34306 | ab394f98 | Obiegi, strefy i urządzenia |
+| 2026-12-22 18:31 | implement p4 | ukończony | fd021b08 | ab394f91 | Wiersze 4.1–4.6 odhaczone; kontrole powtórzone w sesji: ruff, mypy, 229 testów, hassfest zielone. Kroki ręczne 4.7–4.10 po przeglądzie, osobny tester. |
+| 2026-12-22 18:31 | wyzwalacze p4 | ukończony | fd021b08 | ab394f91 | Skrypt: 0 trafień. Podwpisy, moduł graniczny i wspólne reguły wynikają z planu i ADR 0002, więc nie ma nowego wzorca do decyzji. |
+| 2026-12-22 18:31 | phase-review p4 | rozpoczęty | fd021b08 | ab394f91 | Zmiany fazy niezacommitowane względem ab394f9 |
+| 2026-12-22 21:49 | phase-review p4 | rozpoczęty | c6031bfa | ab394f98 | Werdykt APPROVED. Dwie drobne uwagi PENDING rozstrzygnięte bez pytania na podstawie planu (nazwa powodu `missing_entity`, tekst `reconfigure_successful` każdego typu podwpisu): kod dostosowany do planu. To nie odpowiedź właściciela, więc bez wpisu do cienia uwag. |
+| 2026-12-22 21:52 | phase-review p4 | ukończony | 4444a044 | ab394f98 | reviews/impl-review-phase-4.md bez PENDING |
+| 2026-12-22 21:52 | implement p4 | rozpoczęty | 4444a044 | ab394f98 | Test ręczny 4.7–4.10 w panelu testowego HA (`ha-dev` zrestartowany na tym drzewie), osobny tester |
+| 2026-12-22 22:02 | implement p4 | rozpoczęty | 4444a044 | ab394f98 | Test w panelu: wszystko zaliczone poza stanem „otwarty” przełącznika, który panel HA zaznacza z góry na „On” (narusza regułę bez wartości domyślnej, N4). Poprawka zlecona, potem powtórka tego punktu testu. |
+| 2026-12-22 22:04 | implement p4 | rozpoczęty | 29922cc3 | ab394f98 | Stan „otwarty” jest polem opcjonalnym, a brak wyboru daje błąd pola. `ha-dev` zrestartowany, powtórka punktu testu |
+| 2026-12-22 22:07 | implement p4 | ukończony | 29922cc3 | ab394f98 | Kroki ręczne 4.7–4.10 zaliczone, dowód: evidence/manual-panel-test-phase4-2026-12-22.md. Odmowa czujnika wilgotności jako temperatury sprawdzona przez API, bo panel go nie pokazuje na liście. |
+| 2026-12-22 22:07 | commit | czeka na właściciela: P7 | 29922cc3 | ab394f98 | Obiegi, strefy i urządzenia |

@@ -10,6 +10,128 @@
       "single_instance_allowed": "Predictive Regulator is already configured. Only one entry is allowed."
     }
   },
+  "config_subentries": {
+    "circuit": {
+      "entry_type": "Heating circuit",
+      "initiate_flow": {
+        "user": "Add heating circuit",
+        "reconfigure": "Change heating circuit"
+      },
+      "step": {
+        "user": {
+          "title": "Add heating circuit",
+          "data": {
+            "name": "Name"
+          }
+        },
+        "reconfigure": {
+          "title": "Change heating circuit",
+          "data": {
+            "name": "Name"
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a name.",
+        "duplicate_name": "Another heating circuit has this name already."
+      },
+      "abort": {
+        "reconfigure_successful": "The heating circuit was changed."
+      }
+    },
+    "zone": {
+      "entry_type": "Zone",
+      "initiate_flow": {
+        "user": "Add zone",
+        "reconfigure": "Change zone"
+      },
+      "step": {
+        "user": {
+          "title": "Add zone",
+          "data": {
+            "name": "Name",
+            "circuit_id": "Heating circuit"
+          }
+        },
+        "reconfigure": {
+          "title": "Change zone",
+          "data": {
+            "name": "Name",
+            "circuit_id": "Heating circuit"
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a name.",
+        "duplicate_name": "Another zone has this name already.",
+        "missing_circuit": "This heating circuit does not exist any more. Choose another one."
+      },
+      "abort": {
+        "no_circuits": "A zone belongs to a heating circuit. Add a heating circuit first.",
+        "reconfigure_successful": "The zone was changed."
+      }
+    },
+    "device": {
+      "entry_type": "Device",
+      "initiate_flow": {
+        "user": "Add device",
+        "reconfigure": "Change device"
+      },
+      "step": {
+        "user": {
+          "title": "Add device",
+          "description": "The kind cannot be changed later.",
+          "data": {
+            "kind": "Kind of device"
+          }
+        },
+        "entity": {
+          "title": "Device entity",
+          "data": {
+            "name": "Name",
+            "entity_id": "Entity",
+            "open_state": "Switch state in which the valve is open"
+          }
+        },
+        "reconfigure": {
+          "title": "Change device",
+          "data": {
+            "name": "Name",
+            "entity_id": "Entity",
+            "open_state": "Switch state in which the valve is open"
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a name.",
+        "duplicate_name": "Another device has this name already.",
+        "open_state_required": "Choose the switch state in which the valve is open.",
+        "missing_entity": "This entity is not in the entity registry. Only an entity with a unique ID can be a device.",
+        "entity_disabled": "This entity is disabled. Enable it in Home Assistant first.",
+        "entity_mismatch": "This entity does not fit the kind of the device. A valve switch needs a switch, a sensor needs a sensor with the device class temperature or humidity, as chosen.",
+        "duplicate_entity": "Another device uses this entity already."
+      },
+      "abort": {
+        "unknown_kind": "The stored kind of this device is unknown. Delete the device and add it again.",
+        "reconfigure_successful": "The device was changed."
+      }
+    }
+  },
+  "selector": {
+    "device_kind": {
+      "options": {
+        "valve_switch": "Valve switch",
+        "temperature_sensor": "Temperature sensor",
+        "humidity_sensor": "Humidity sensor"
+      }
+    },
+    "open_state": {
+      "options": {
+        "on": "On",
+        "off": "Off"
+      }
+    }
+  },
   "options": {
     "step": {
       "init": {

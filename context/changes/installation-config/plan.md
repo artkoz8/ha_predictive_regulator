@@ -435,7 +435,7 @@ Przegląd fazy: zalecany — kształt zapisu podwpisów i odwołań przez `suben
 - `async_get_supported_subentry_types` bez `@callback`;
 - podwpisy bez `unique_id`; duplikat znormalizowanego tytułu wśród pozycji tego typu, z pominięciem samej pozycji, daje błąd pola;
 - strefa wybiera obieg z istniejących (`SelectSelector` z `subentry_id` i tytułami). Gdy nie ma żadnego obiegu, krok `user` i `reconfigure` strefy od razu kończy się przerwaniem `no_circuits` z tekstem „najpierw dodaj obieg”, bo lista wyboru bez opcji odrzuca każdy zapis (`helpers/selector.py:2016-2024`);
-- urządzenie jest dwuetapowe: najpierw rodzaj (niezmienny w reconfigure), potem encja (`EntitySelector` filtrowany domeną i klasą) i, tylko dla przełącznika, znaczenie stanu „otwarty” (`on`/`off`, bez wartości domyślnej);
+- urządzenie jest dwuetapowe: najpierw rodzaj (niezmienny w reconfigure), potem encja (`EntitySelector` filtrowany domeną i klasą) i, tylko dla przełącznika, znaczenie stanu „otwarty” (`on`/`off`, bez wartości domyślnej). Pole stanu „otwarty” jest w schemacie opcjonalne, a brak wyboru odrzuca krok formularza, bo panel HA w polu wymaganym z listą z góry zaznacza pierwszą opcję (`on`);
 - walidacja w kroku: encja w rejestrze i niewyłączona, zgodna domena i klasa (rejestr, `device_class` albo `original_device_class`), encja niewskazana przez inne urządzenie, UUID z selektora zamieniony na `entity_id`.
 
 #### 2. Model
@@ -569,10 +569,10 @@ Przegląd fazy: po całości
 **Intent**: pełna reguła N2.
 - Kaskada odwołań wymaganych: obieg, strefa, pomieszczenie, sprzężenie.
 - Martwe odwołanie z listy pomieszczenia wypada samo, a pomieszczenie dostaje wykluczenie częściowe.
-- Urządzenie bez encji w rejestrze, z encją wyłączoną w rejestrze, o złej domenie albo złej klasie wypada.
+- Urządzenie bez encji w rejestrze, z encją wyłączoną w rejestrze, o złej domenie albo złej klasie wypada. Tak samo wypada urządzenie z encją, którą ma już inne urządzenie (N5).
 - Strefa zapamiętuje urządzenia wykluczone ze swoich pomieszczeń.
 
-**Contract**: `Exclusion` z powodem (`missing_circuit`, `missing_zone`, `missing_device`, `missing_entity`, `entity_disabled`, `entity_mismatch`, `invalid_settings`, `invalid_data`) i nazwą brakującego elementu. `Zone` dostaje krotkę `excluded_device_ids`.
+**Contract**: `Exclusion` z powodem (`missing_circuit`, `missing_zone`, `missing_device`, `missing_entity`, `entity_disabled`, `entity_mismatch`, `duplicate_entity`, `invalid_settings`, `invalid_data`) i nazwą brakującego elementu. `Zone` dostaje krotkę `excluded_device_ids`.
 
 #### 2. Zgłoszenia
 
@@ -595,7 +595,7 @@ Przegląd fazy: po całości
 **Contract**:
 - test „brak encji i zgłoszeń po cyklu” zostaje dla pustego wpisu;
 - nowy wariant dla pełnej, spójnej konfiguracji;
-- klucze tłumaczeń zgłoszeń sprawdzane z listy powodów w `const.py`.
+- klucze tłumaczeń zgłoszeń sprawdzane z listy powodów w `models.py` (`ExclusionReason`).
 
 ### Success Criteria:
 
@@ -713,36 +713,36 @@ Brak. Integracja nie jest instalowana na produkcji (minimum HA 2026.12.0, produk
 
 #### Automated
 
-- [x] 3.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
-- [x] 3.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
-- [x] 3.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
-- [x] 3.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 3.5 Test każdego wyniku akcji: `predictive_regulator.set_setpoint` (zapis przez administratora; odrzucenie bez użytkownika; odrzucenie nie-administratora; odrzucenie nieznanego użytkownika; odrzucenie wartości spoza zakresu przez `probatio.Invalid`; odrzucenie wartości spoza kroku przez `ServiceValidationError` z kluczem; przyjęcie wartości z błędem zaokrąglenia, np. `18.1 + 0.1` = 18.200000000000003, której iloczyn przez 10 nie jest całkowity; odrzucenie bez załadowanego wpisu) sprawdza nazwany typ błędu i niezmienioną nastawę
-- [x] 3.6 Jeden test przez produkcyjne podpięcie: `predictive_regulator.set_setpoint` wołana przez `hass.services` na wpisie ustawionym przez `hass.config_entries`, z przeładowaniem i nowym modelem
-- [x] 3.7 Reguła N9 przypięta testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- [x] 3.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"` — ab394f9
+- [x] 3.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests` — ab394f9
+- [x] 3.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest` — ab394f9
+- [x] 3.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — ab394f9
+- [x] 3.5 Test każdego wyniku akcji: `predictive_regulator.set_setpoint` (zapis przez administratora; odrzucenie bez użytkownika; odrzucenie nie-administratora; odrzucenie nieznanego użytkownika; odrzucenie wartości spoza zakresu przez `probatio.Invalid`; odrzucenie wartości spoza kroku przez `ServiceValidationError` z kluczem; przyjęcie wartości z błędem zaokrąglenia, np. `18.1 + 0.1` = 18.200000000000003, której iloczyn przez 10 nie jest całkowity; odrzucenie bez załadowanego wpisu) sprawdza nazwany typ błędu i niezmienioną nastawę — ab394f9
+- [x] 3.6 Jeden test przez produkcyjne podpięcie: `predictive_regulator.set_setpoint` wołana przez `hass.services` na wpisie ustawionym przez `hass.config_entries`, z przeładowaniem i nowym modelem — ab394f9
+- [x] 3.7 Reguła N9 przypięta testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji) — ab394f9
 
 #### Manual
 
-- [x] 3.8 W testowym HA (Narzędzia deweloperskie → Akcje) administrator wywołuje `predictive_regulator.set_setpoint` z 22,0; formularz „Konfiguruj” pokazuje potem 22,0
-- [x] 3.9 Automatyzacja testowa wołająca tę akcję kończy się błędem w śladzie automatyzacji, a nastawa się nie zmienia; po teście automatyzacja jest usunięta
+- [x] 3.8 W testowym HA (Narzędzia deweloperskie → Akcje) administrator wywołuje `predictive_regulator.set_setpoint` z 22,0; formularz „Konfiguruj” pokazuje potem 22,0 — ab394f9
+- [x] 3.9 Automatyzacja testowa wołająca tę akcję kończy się błędem w śladzie automatyzacji, a nastawa się nie zmienia; po teście automatyzacja jest usunięta — ab394f9
 
 ### Phase 4: Obiegi, strefy i urządzenia
 
 #### Automated
 
-- [ ] 4.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
-- [ ] 4.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
-- [ ] 4.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
-- [ ] 4.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 4.5 Integracja nie tworzy encji ani stanów przy wpisie z obiegiem, strefą i urządzeniami (test)
-- [ ] 4.6 Reguły N1, N4, N5 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- [x] 4.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
+- [x] 4.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
+- [x] 4.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
+- [x] 4.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 4.5 Integracja nie tworzy encji ani stanów przy wpisie z obiegiem, strefą i urządzeniami (test)
+- [x] 4.6 Reguły N1, N4, N5 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 4.7 W testowym HA są encje pomocnicze z interfejsu: dwa przełączniki szablonowe, dwa czujniki szablonowe z klasą temperatury i jeden z klasą wilgotności (przygotowanie testu, nie krok wdrożeniowy)
-- [ ] 4.8 Na stronie integracji da się dodać obieg „Parter”, strefę „Dzienna” w tym obiegu, przełącznik z „otwarty = off”, czujnik temperatury i czujnik wilgotności; zmiana nazwy strefy działa
-- [ ] 4.9 Formularz urządzenia odrzuca czujnik wilgotności jako czujnik temperatury i drugą rejestrację tej samej encji, z komunikatem
-- [ ] 4.10 Lista encji nie ma żadnej encji `predictive_regulator`, a dziennik nie ma błędów
+- [x] 4.7 W testowym HA są encje pomocnicze z interfejsu: dwa przełączniki szablonowe, dwa czujniki szablonowe z klasą temperatury i jeden z klasą wilgotności (przygotowanie testu, nie krok wdrożeniowy)
+- [x] 4.8 Na stronie integracji da się dodać obieg „Parter”, strefę „Dzienna” w tym obiegu, przełącznik z „otwarty = off”, czujnik temperatury i czujnik wilgotności; zmiana nazwy strefy działa
+- [x] 4.9 Formularz urządzenia odrzuca czujnik wilgotności jako czujnik temperatury i drugą rejestrację tej samej encji, z komunikatem
+- [x] 4.10 Lista encji nie ma żadnej encji `predictive_regulator`, a dziennik nie ma błędów
 
 ### Phase 5: Pomieszczenia i sprzężenia
 
