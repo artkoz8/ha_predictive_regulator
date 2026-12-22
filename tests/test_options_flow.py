@@ -163,6 +163,23 @@ async def test_valid_settings_are_stored(
     assert _stored_options(config_entry) == _settings(*stored)
 
 
+async def test_true_in_a_bound_is_stored_as_the_number_one(
+    hass: HomeAssistant, config_entry_with_options: PredictiveRegulatorConfigEntry
+) -> None:
+    """The selector turns true into 1.0, which the upper bound allows."""
+    form = await _open_form(hass, config_entry_with_options.entry_id)
+
+    result = await _submit(hass, form, _settings(21.0, -0.5, True))
+    await hass.async_block_till_done()
+
+    assert "type" in result
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    stored = _stored_options(config_entry_with_options)
+    assert stored == _settings(21.0, -0.5, 1.0)
+    # True == 1.0, so only the type tells a stored number from a stored bool.
+    assert isinstance(stored[CONF_OFFSET_UPPER], float)
+
+
 @pytest.mark.parametrize(
     ("entered", "schema_errors"),
     [
@@ -172,6 +189,8 @@ async def test_valid_settings_are_stored(
         ((23.5, 0.2, 1.0), {CONF_OFFSET_LOWER: "Value 0.2 is too large"}),
         ((23.5, -1.0, -0.1), {CONF_OFFSET_UPPER: "Value -0.1 is too small"}),
         ((23.5, -1.0, 1.6), {CONF_OFFSET_UPPER: "Value 1.6 is too large"}),
+        # The selector turns true into 1.0, which is no setpoint.
+        ((True, -1.0, 1.0), {CONF_SETPOINT: "Value 1.0 is too small"}),
     ],
 )
 async def test_out_of_range_value_is_refused_before_the_step(
@@ -225,4 +244,20 @@ async def test_value_off_the_step_shows_field_error(
     assert result["errors"] == errors
     # The form keeps what was entered, so the user corrects one field only.
     assert _suggested_values(result) == _settings(*entered)
+    assert _stored_options(config_entry_with_options) == _settings(21.0, -0.5, 1.5)
+
+
+async def test_nan_is_refused_with_field_error(
+    hass: HomeAssistant, config_entry_with_options: PredictiveRegulatorConfigEntry
+) -> None:
+    """NaN passes the range check of the selector, but it is never stored."""
+    form = await _open_form(hass, config_entry_with_options.entry_id)
+
+    result = await _submit(hass, form, _settings(float("nan"), -1.0, 1.0))
+    await hass.async_block_till_done()
+
+    assert "type" in result
+    assert result["type"] is FlowResultType.FORM
+    assert "errors" in result
+    assert result["errors"] == {CONF_SETPOINT: "not_on_step"}
     assert _stored_options(config_entry_with_options) == _settings(21.0, -0.5, 1.5)

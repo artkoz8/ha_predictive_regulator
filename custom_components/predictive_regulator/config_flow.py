@@ -56,7 +56,8 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
             if isinstance(entered, RegulatorSettings):
                 return schema.create_options(self, settings_options(entered))
             # The selectors refuse a wrong type or range before this step runs, so
-            # a value can only be refused here for being off the step.
+            # a value is refused here for being off the step. The one exception is
+            # NaN, which passes their range check and gets the same error.
             errors = dict.fromkeys(entered.keys, ERROR_NOT_ON_STEP)
             return schema.show_options_form(
                 self, schema.options_schema(), user_input, errors

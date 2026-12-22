@@ -5,6 +5,7 @@ so the rules run and are tested without hass. No input makes these functions rai
 an invalid item becomes an exclusion of the model instead.
 """
 
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -73,9 +74,15 @@ def is_on_step(value: float) -> bool:
     """Return whether the value is a multiple of the setting step.
 
     A sum such as 18.1 + 0.1 gives 18.200000000000003, so the check allows a tiny
-    distance from the multiple instead of comparing exactly.
+    distance from the multiple instead of comparing exactly. NaN, an infinity and
+    a number too large to count its steps are off the step.
     """
-    steps = value / SETTING_STEP
+    try:
+        steps = value / SETTING_STEP
+    except OverflowError:
+        return False
+    if not math.isfinite(steps):
+        return False
     return abs(steps - round(steps)) < SETTING_STEP_TOLERANCE
 
 
@@ -89,7 +96,7 @@ def _setting_value(
     # bool is an int in Python, but true and false are not temperatures.
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    # Checked before the step: a huge int cannot be divided as a float. NaN fails here.
+    # A negated range refuses NaN too, which compares false with any bound.
     if not limits.minimum <= value <= limits.maximum:
         return None
     if not is_on_step(value):

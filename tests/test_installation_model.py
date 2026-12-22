@@ -14,6 +14,7 @@ from custom_components.predictive_regulator.installation import (
     RegistryEntity,
     SubentryRecord,
     build_model,
+    is_on_step,
 )
 from custom_components.predictive_regulator.models import (
     SETTINGS_ITEM_ID,
@@ -118,7 +119,7 @@ def test_valid_settings_are_read(
         (float("nan"), -1.0, 1.0),
         (float("inf"), -1.0, 1.0),
         (23.5, float("-inf"), 1.0),
-        # Too large for a float: dividing it by the step would raise.
+        # A whole number too large for a float.
         (10**400, -1.0, 1.0),
     ],
 )
@@ -129,6 +130,22 @@ def test_invalid_stored_value_gives_defaults_and_exclusion(
     model = _build(_options(setpoint, lower, upper))
 
     assert model == InstallationModel(settings=DEFAULTS, exclusions=(INVALID_SETTINGS,))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+        # Finite, but the number of steps in it is not.
+        1e308,
+        pytest.param(10**400, id="whole number too large for a float"),
+    ],
+)
+def test_value_without_a_number_of_steps_is_off_the_step(value: float) -> None:
+    """The step check answers for any number instead of raising."""
+    assert is_on_step(value) is False
 
 
 def test_one_invalid_value_drops_the_valid_ones_too() -> None:

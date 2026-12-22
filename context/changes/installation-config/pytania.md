@@ -1,0 +1,55 @@
+# Pytania: installation-config
+
+### P1 — Jak prowadzić fazy od 3 do 6, skoro repo nie spełnia warunków orkiestratora
+
+- **Status**: zamknięte
+- **Krok**: start orkiestratora (żaden krok nie ruszył)
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana opisująca instalację konfiguracją ma gotowe fazy 1 i 2 z 6. Orkiestrator prowadzi zmianę do merge requestu i do tego potrzebuje pliku bramek `.dev/git/pre-push`, zdalnego repo i osobnej gałęzi. Sprawdzone: pliku bramek nie ma, `git remote` jest puste, a praca idzie wprost na `main`. Sam plik bramek nie wystarczy, bo próbny merge i samoprzegląd porównują gałąź ze zdalną gałęzią docelową. Jak prowadzić pozostałe fazy?
+- **Opcje**:
+  - A: Bez orkiestratora, faza po fazie na `main`, tak jak fazy 1 i 2. Najpierw decyzje o pięciu otwartych uwagach z przeglądu fazy 2, potem faza 3 (akcja „ustaw nastawę” tylko dla administratora). Zmienią się tylko pliki wynikające z planu i z tych uwag. Kontrole robią hook przed commitem i komendy z planu w kontenerze.
+  - B: Najpierw przygotowanie repo pod orkiestratora. Właściciel zakłada zdalne repo i wypycha `main`, powstaje osobna gałąź zmiany i plik `.dev/git/pre-push` z kontrolami z planu (lint, typy, testy, hassfest). Potem orkiestrator prowadzi fazy od 3 do 6. Dochodzi praca spoza planu zmiany i publikacja kodu na zewnętrznym serwerze.
+  - Rekomendacja: A, bo fazy 1 i 2 przeszły w tym trybie, a orkiestrator bez zdalnego repo nie dojdzie do końca. Przegrywa, gdy zdalne repo i tak ma powstać teraz. Przy A nie ma automatycznych bramek całej gałęzi ani samoprzeglądu przed MR, zostaje przegląd całej implementacji po fazie 6.
+- **Odpowiedź**: Żadna z opcji: „orkiestrator ma prowadzić zmiany według 10x workflow”. Orkiestrator prowadzi fazy od 3 do 6 na lokalnej `main`; brak bramek i zdalnego repo wraca jako pytanie przed krokiem bramek.
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: orkiestrator.md: Historia
+
+### P2 — Jak plan ma opisywać sprawdzenie, że integracja przeładowała się po zapisie ustawień
+
+- **Status**: zamknięte
+- **Krok**: phase-review p2
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Plan zmiany installation-config każe testerowi zobaczyć w dzienniku Home Assistant, że po zapisie ustawień integracja się przeładowała (`plan.md:349`, `:652`, `:710`). HA nie zapisuje tego w dzienniku: funkcja przeładowania w obrazie 2026.12.2 nic nie loguje. Tester potwierdził przeładowanie inaczej, śledząc stan integracji przez WebSocket: wyładowana, potem załadowana, bez błędów w dzienniku. Jak zapisać to w planie?
+- **Opcje**:
+  - A: Poprawić wymaganie w trzech miejscach `plan.md`: tester sprawdza stan integracji (wyładowana, potem załadowana) i brak błędów w dzienniku. Końcowy test całej zmiany będzie wykonalny.
+  - B: Zostawić wymaganie i dopisać pod nim w jednym miejscu `plan.md`, jak je sprawdzono. Końcowy test całej zmiany nadal będzie kazał szukać wpisu, którego HA nie tworzy.
+  - Rekomendacja: A, bo obecnego wymagania nie da się spełnić, a cel się nie zmienia. Przegrywa, gdy odhaczone wymagania mają zostać w pierwotnym brzmieniu. Kod się nie zmienia i testu nie trzeba powtarzać.
+- **Odpowiedź**: A, poprawić wymaganie w planie w trzech miejscach
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: plan.md: kryterium ręczne fazy 2, jego wiersz Progress i krok 2 testów ręcznych całej zmiany
+
+### P3 — Zgoda na commit poprawek po przeglądzie ustawień regulatora
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Poprawki po przeglądzie formularza ustawień regulatora (zmiana installation-config) są gotowe i sprawdzone: lint, typy, 121 testów i hassfest przechodzą. Czy zacommitować je lokalnie na `main` z wiadomością niżej? Pliki: `custom_components/predictive_regulator/config_flow.py`, `custom_components/predictive_regulator/installation.py`, `tests/test_installation_model.py`, `tests/test_options_flow.py` oraz w `context/changes/installation-config/`: `change.md`, `plan.md`, `orkiestrator.md`, `pytania.md`, `reviews/impl-review-phase-2.md`, `evidence/wyniki-weryfikacji.jsonl` i 8 logów `evidence/wynik-impl-review-p2-triage-*.log`. Poza commitem zostają `docs/analizy/` i `tools/`.
+
+  ```
+  fix(installation-config): Apply review fixes to regulator settings
+
+  - installation.py: is_on_step returns False for NaN, infinities and numbers too large to count steps
+  - config_flow.py: comment names NaN as the exception to the selector range check
+  - tests: form cases for true and NaN, step check cases for non-finite and huge numbers
+  - context/changes/installation-config: review report, plan wording, orchestrator state and check logs
+  ```
+- **Opcje**:
+  - A: Zacommitować dokładnie te pliki z tą wiadomością, bez pusha. Potem rusza akcja „ustaw nastawę”.
+  - B: Nie commitować teraz i poprawić wiadomość albo listę plików według uwag właściciela. Następny krok czeka.
+  - Rekomendacja: A, bo poprawki będą oddzielone od kodu nowej akcji i łatwe do cofnięcia. Przegrywa, gdy logi kontroli albo pliki orkiestratora nie mają trafić do gita.
+- **Odpowiedź**: „comituj”
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: —
