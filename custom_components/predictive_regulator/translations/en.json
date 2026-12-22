@@ -31,6 +31,29 @@
       "not_on_step": "Enter a value in steps of 0.1."
     }
   },
+  "services": {
+    "set_setpoint": {
+      "name": "Set setpoint",
+      "description": "Change the main setpoint of the regulator. Only an administrator may run it, so it does not work from an automation.",
+      "fields": {
+        "setpoint": {
+          "name": "Setpoint",
+          "description": "Main setpoint, from 18.0 to 26.0 °C, in steps of 0.1 °C."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_loaded": {
+      "message": "Predictive Regulator is not loaded."
+    },
+    "invalid_stored_offsets": {
+      "message": "The stored bounds of the comfort correction are invalid. Correct them with Configure, then set the setpoint again."
+    },
+    "not_on_step": {
+      "message": "Enter a value in steps of 0.1."
+    }
+  },
   "issues": {
     "unsupported_ha_version": {
       "title": "Predictive Regulator needs a newer Home Assistant",

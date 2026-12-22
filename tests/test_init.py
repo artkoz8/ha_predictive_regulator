@@ -22,6 +22,7 @@ from custom_components.predictive_regulator.const import (
     DOMAIN,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
+    SERVICE_SET_SETPOINT,
 )
 from custom_components.predictive_regulator.models import (
     SETTINGS_ITEM_ID,
@@ -330,6 +331,7 @@ async def test_too_old_ha_does_not_start_and_reports_issue(
     assert config_entry.state is ConfigEntryState.NOT_LOADED
     assert DOMAIN not in hass.config.components
     assert not hasattr(config_entry, "runtime_data")
+    assert not hass.services.has_service(DOMAIN, SERVICE_SET_SETPOINT)
 
     error_messages = [
         record.getMessage()
@@ -373,6 +375,7 @@ async def test_minimum_or_newer_ha_starts(
 
     assert config_entry.state is ConfigEntryState.LOADED
     assert _domain_issue_ids(hass) == []
+    assert hass.services.has_service(DOMAIN, SERVICE_SET_SETPOINT)
 
 
 @pytest.mark.parametrize("ignored", [False, True])

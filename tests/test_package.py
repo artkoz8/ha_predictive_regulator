@@ -14,10 +14,15 @@ from homeassistant import const as ha_const
 
 from custom_components.predictive_regulator import is_supported_ha_version
 from custom_components.predictive_regulator.const import (
+    CONF_SETPOINT,
     DOMAIN,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     OPTIONS_ERRORS,
+    SERVICE_ERRORS,
+    SERVICE_SET_SETPOINT,
+    SETPOINT_LIMITS,
+    SETTING_STEP,
     SETTINGS_LIMITS,
 )
 
@@ -184,6 +189,36 @@ def test_translations_have_required_keys() -> None:
     errors = _table(options, "error")
     assert set(errors) == set(OPTIONS_ERRORS)
     assert all(isinstance(text, str) and text for text in errors.values())
+
+    # The action: a name and a description, also of its field, and every error.
+    action = _table(_table(translations, "services"), SERVICE_SET_SETPOINT)
+    field = _table(_table(action, "fields"), CONF_SETPOINT)
+    for texts in (action, field):
+        assert isinstance(texts["name"], str)
+        assert texts["name"]
+        assert isinstance(texts["description"], str)
+        assert texts["description"]
+    exceptions = _table(translations, "exceptions")
+    assert set(exceptions) == set(SERVICE_ERRORS)
+    for key in SERVICE_ERRORS:
+        message = _table(exceptions, key)["message"]
+        assert isinstance(message, str)
+        assert message
+
+
+def test_action_form_offers_the_setpoint_range() -> None:
+    """The number field of the action in the UI has the range and step of the code."""
+    text = (INTEGRATION_DIR / "services.yaml").read_text(encoding="utf-8")
+    services = cast("dict[str, object]", parse_yaml(text))
+    assert list(services) == [SERVICE_SET_SETPOINT]
+    fields = _table(_table(services, SERVICE_SET_SETPOINT), "fields")
+    assert list(fields) == [CONF_SETPOINT]
+    field = _table(fields, CONF_SETPOINT)
+    assert field["required"] is True
+    number = _table(_table(field, "selector"), "number")
+    assert number["min"] == SETPOINT_LIMITS.minimum
+    assert number["max"] == SETPOINT_LIMITS.maximum
+    assert number["step"] == SETTING_STEP
 
 
 def test_brand_icon_is_256_png() -> None:

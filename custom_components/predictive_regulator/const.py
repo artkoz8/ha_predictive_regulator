@@ -58,3 +58,17 @@ SETTING_STEP_TOLERANCE: Final = 1e-6
 # Form errors of the options flow.
 ERROR_NOT_ON_STEP: Final = "not_on_step"
 OPTIONS_ERRORS: Final = (ERROR_NOT_ON_STEP,)
+
+# --- Service actions --------------------------------------------------------------
+
+# Changes the main setpoint; its field is CONF_SETPOINT.
+SERVICE_SET_SETPOINT: Final = "set_setpoint"
+
+# Translation keys of the errors a service action raises.
+ERROR_ENTRY_NOT_LOADED: Final = "entry_not_loaded"
+ERROR_INVALID_STORED_OFFSETS: Final = "invalid_stored_offsets"
+SERVICE_ERRORS: Final = (
+    ERROR_NOT_ON_STEP,
+    ERROR_ENTRY_NOT_LOADED,
+    ERROR_INVALID_STORED_OFFSETS,
+)

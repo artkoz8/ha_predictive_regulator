@@ -53,3 +53,53 @@
 - **Odpowiedź**: „comituj”
 - **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
 - **Zapisano w**: —
+
+### P4 — Czy konta systemowe Home Assistant mogą zmieniać nastawę akcją „ustaw nastawę”
+
+- **Status**: zamknięte
+- **Krok**: phase-review p3
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Akcja „ustaw nastawę” ma działać tylko dla administratora. Home Assistant zakłada jednak własne konta techniczne z prawami administratora: dla chmury HA (Alexa, Asystent Google) i dla Supervisora, który obsługuje dodatki. Akcja je dziś przepuszcza (`custom_components/predictive_regulator/__init__.py:118`; w HA 2026.12.2 `components/cloud/prefs.py`, `components/hassio/__init__.py`). Jeśli więc ktoś udostępni skrypt z tą akcją asystentowi głosowemu, każdy domownik zmieni nastawę głosem. PRD i plan o tych kontach nie mówią. Droga przez dodatki jest prawdopodobna, ale niesprawdzona. Czy akcja ma je przyjmować?
+- **Opcje**:
+  - A: Odrzucać konta techniczne. Nastawę zmieni tylko prawdziwy użytkownik-administrator, a głos przez chmurę HA i dodatki nie zadziałają, także na polecenie administratora. Zmienią się `__init__.py`, `tests/test_services.py` i zdanie w regule w `plan.md`.
+  - B: Przepuszczać konta techniczne i to opisać. Głos przez chmurę zadziała, ale nastawę zmieni każdy, kto ma dostęp do udostępnionego skryptu. Kod bez zmian, zmienią się `prd.md`, `plan.md` i opis akcji w `translations/en.json`.
+  - Rekomendacja: A, bo zgadza się z zapisem w PRD, że nastawę zmienia tylko administrator, i wymaga jednego warunku oraz testu. Przegrywa, gdy nastawa ma być zmieniana głosem przez chmurę HA albo z dodatku.
+- **Odpowiedź**: Właściciel: „to już było omawiane w przeszłości, w contextach już powinno być”. Wynika z decyzji z 2026-12-15 (`prd.md`: FR-004, „Access Control”, pytanie 23; `frame.md`: nastawę zmienia tylko administrator, domownik zgłasza odczucie): akcja przyjmuje wyłącznie użytkownika-administratora, więc konta techniczne są odrzucane.
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: plan.md: Mapa zmiany, reguła akcji `set_setpoint` (N9)
+
+### P5 — Połączenie wtyczki Claude w Chrome do testu akcji „ustaw nastawę”
+
+- **Status**: zamknięte
+- **Krok**: implement p3
+- **Rodzaj**: informacja
+- **Pytanie**: Kod akcji „ustaw nastawę” jest gotowy, ale test w panelu testowego HA nie ruszył, bo wtyczka Claude w Chrome nie jest połączona z aplikacją (sprawdzone trzy razy, Chrome działa). Reguły właściciela dopuszczają do testów tylko tę wtyczkę. Trzeba kliknąć ikonę Claude w Chrome i zalogować się na to samo konto i organizację co w aplikacji, a gdy to nie pomoże, zrestartować Chrome i aplikację. Czy wtyczka jest już połączona?
+- **Odpowiedź**: „połączone”
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: —
+
+### P6 — Zgoda na commit akcji „ustaw nastawę”
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Akcja „ustaw nastawę” tylko dla administratora (zmiana installation-config) jest gotowa, przejrzana i sprawdzona w panelu testowego HA; lint, typy, 150 testów i hassfest przechodzą. Czy zacommitować ją lokalnie na `main` z wiadomością niżej? Pliki: w `custom_components/predictive_regulator/`: `__init__.py`, `const.py`, `installation.py`, `schema.py`, `services.yaml`, `translations/en.json`; w `tests/`: `test_services.py`, `test_init.py`, `test_package.py`; w `context/changes/installation-config/`: `plan.md`, `change.md`, `orkiestrator.md`, `pytania.md`, `reviews/impl-review-phase-3.md`, `follow-ups/review-fixes.md` oraz w `evidence/`: raport testu, zrzuty `p3-*.jpg`, `wyniki-weryfikacji.jsonl` i logi `wynik-*p3*.log`. Poza commitem zostają `docs/analizy/` i `tools/`.
+
+  ```
+  feat(installation-config): Add administrator-only set_setpoint action (p3)
+
+  - __init__.py: register set_setpoint in async_setup; refuse calls without a user, from non-administrators and from system accounts
+  - installation.py: replace only the setpoint, keep the stored offset bounds and refuse when a stored bound is invalid
+  - schema.py, services.yaml, translations/en.json: action schema, description and error messages
+  - tests: every outcome of the action, script runs, damaged settings, registration on old and supported HA versions
+  - context/changes/installation-config: progress, review report, follow-ups, manual panel test and check logs
+  ```
+- **Opcje**:
+  - A: Zacommitować dokładnie te pliki z tą wiadomością, bez pusha. Potem rusza dodawanie obiegów, stref i urządzeń.
+  - B: Nie commitować teraz i poprawić wiadomość albo listę plików według uwag właściciela. Następny krok czeka.
+  - Rekomendacja: A, bo akcja jest skończona i sprawdzona, a dalsza praca zmienia te same pliki. Przegrywa, gdy dwie drobne uwagi odłożone po przeglądzie mają wejść do tego samego commita.
+- **Odpowiedź**: „tak comituj”
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: —

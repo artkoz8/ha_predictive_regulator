@@ -1,12 +1,14 @@
 """Boundary between Home Assistant's untyped API and the typed integration.
 
 Every value of a Home Assistant type that carries ``Any`` (flow results, entry
-options, subentry data, the config entry of a flow) passes through this module and
-leaves it narrowed. ``cast`` keeps ``Any`` from reaching the rest of the code: mypy
-does not report the operand of a cast, only its result, so each result is cast to a
-type without ``Any``. This is the only module of the integration that uses ``cast``.
+options, subentry data, the config entry of a flow, the data of a service call)
+passes through this module and leaves it narrowed. ``cast`` keeps ``Any`` from
+reaching the rest of the code: mypy does not report the operand of a cast, only its
+result, so each result is cast to a type without ``Any``. This is the only module of
+the integration that uses ``cast``.
 
-The forms are built here too, from probatio, which Home Assistant's API expects.
+The forms and the schemas of the service actions are built here too, from probatio,
+which Home Assistant's API expects.
 """
 
 from typing import TYPE_CHECKING, TypedDict, cast
@@ -14,12 +16,19 @@ from typing import TYPE_CHECKING, TypedDict, cast
 import probatio
 from homeassistant.helpers import selector
 
-from .const import SETTING_STEP, SETTINGS_LIMITS
+from .const import (
+    CONF_SETPOINT,
+    DOMAIN,
+    SETPOINT_LIMITS,
+    SETTING_STEP,
+    SETTINGS_LIMITS,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from homeassistant.config_entries import ConfigSubentry, OptionsFlow
+    from homeassistant.core import HomeAssistant, ServiceCall
     from homeassistant.data_entry_flow import FlowResultType
 
     from . import PredictiveRegulatorConfigEntry
@@ -64,6 +73,18 @@ def options_schema() -> probatio.Schema:
     return probatio.Schema(fields)
 
 
+def set_setpoint_schema() -> probatio.Schema:
+    """Return the schema of the action that changes the setpoint.
+
+    It validates the value with the selector of the form, so both refuse the same
+    range. The selector reads true and false as 1 and 0, which are outside it.
+    """
+    fields: dict[probatio.Marker, object] = {
+        probatio.Required(CONF_SETPOINT): _setting_selector(SETPOINT_LIMITS)
+    }
+    return probatio.Schema(fields)
+
+
 # --- Reading HA objects that carry Any ---------------------------------------
 
 
@@ -80,6 +101,20 @@ def subentry_data(subentry: ConfigSubentry) -> Mapping[str, object]:
 def options_flow_entry(flow: OptionsFlow) -> PredictiveRegulatorConfigEntry:
     """Return the entry of an options flow."""
     return cast("PredictiveRegulatorConfigEntry", flow.config_entry)
+
+
+def loaded_entry(hass: HomeAssistant) -> PredictiveRegulatorConfigEntry | None:
+    """Return the loaded entry of the integration, which allows one entry only."""
+    entries = cast(
+        "list[PredictiveRegulatorConfigEntry]",
+        hass.config_entries.async_loaded_entries(DOMAIN),
+    )
+    return entries[0] if entries else None
+
+
+def service_setpoint(call: ServiceCall) -> float:
+    """Return the setpoint of a call that passed set_setpoint_schema."""
+    return cast("Mapping[str, float]", call.data)[CONF_SETPOINT]
 
 
 # --- Flow results ------------------------------------------------------------

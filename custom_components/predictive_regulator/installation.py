@@ -135,6 +135,18 @@ def settings_options(settings: RegulatorSettings) -> dict[str, object]:
     }
 
 
+def settings_with_setpoint(
+    raw: Mapping[str, object], setpoint: float
+) -> RegulatorSettings | InvalidSettings:
+    """Return the stored settings with a new setpoint, or the keys still invalid.
+
+    The new setpoint replaces the stored one, even an invalid one, and passes the
+    same rules, so it comes back rounded to the step. An invalid stored bound of the
+    offset is reported, not replaced by its default.
+    """
+    return read_settings({**raw, CONF_SETPOINT: setpoint})
+
+
 def build_model(
     subentries: Sequence[SubentryRecord],
     options: Mapping[str, object],
