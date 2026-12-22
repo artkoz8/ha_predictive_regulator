@@ -60,7 +60,15 @@ SETTING_STEP_TOLERANCE: Final = 1e-6
 SUBENTRY_CIRCUIT: Final = "circuit"
 SUBENTRY_ZONE: Final = "zone"
 SUBENTRY_DEVICE: Final = "device"
-SUBENTRY_TYPES: Final = (SUBENTRY_CIRCUIT, SUBENTRY_ZONE, SUBENTRY_DEVICE)
+SUBENTRY_ROOM: Final = "room"
+SUBENTRY_COUPLING: Final = "coupling"
+SUBENTRY_TYPES: Final = (
+    SUBENTRY_CIRCUIT,
+    SUBENTRY_ZONE,
+    SUBENTRY_DEVICE,
+    SUBENTRY_ROOM,
+    SUBENTRY_COUPLING,
+)
 
 # Field of the name in the forms of the items; it is stored as the title.
 CONF_NAME: Final = "name"
@@ -69,6 +77,12 @@ CONF_CIRCUIT_ID: Final = "circuit_id"
 CONF_KIND: Final = "kind"
 CONF_ENTITY_ID: Final = "entity_id"
 CONF_OPEN_STATE: Final = "open_state"
+CONF_ZONE_ID: Final = "zone_id"
+# subentry_ids of the devices of a room.
+CONF_DEVICE_IDS: Final = "device_ids"
+# The two sides of a coupling; zone_a is the lower subentry_id.
+CONF_ZONE_A: Final = "zone_a"
+CONF_ZONE_B: Final = "zone_b"
 
 # Form errors of the names. The other errors of the item forms are the values of
 # models.ExclusionReason, because the forms and the model apply the same rules.
@@ -80,6 +94,10 @@ ERROR_OPEN_STATE_REQUIRED: Final = "open_state_required"
 # Reasons an item form ends without saving.
 ABORT_NO_CIRCUITS: Final = "no_circuits"
 ABORT_UNKNOWN_KIND: Final = "unknown_kind"
+ABORT_NO_ZONES: Final = "no_zones"
+ABORT_NOT_ENOUGH_ZONES: Final = "not_enough_zones"
+# Raised by Home Assistant for a second subentry with the unique_id of a coupling.
+ABORT_ALREADY_CONFIGURED: Final = "already_configured"
 
 # --- Form errors of the options flow ----------------------------------------------
 

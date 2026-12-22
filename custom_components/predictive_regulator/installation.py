@@ -6,17 +6,21 @@ an invalid item becomes an exclusion of the model instead.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from .const import (
     CONF_CIRCUIT_ID,
+    CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
     CONF_KIND,
     CONF_OFFSET_LOWER,
     CONF_OFFSET_UPPER,
     CONF_OPEN_STATE,
     CONF_SETPOINT,
+    CONF_ZONE_A,
+    CONF_ZONE_B,
+    CONF_ZONE_ID,
     OFFSET_LOWER_LIMITS,
     OFFSET_UPPER_LIMITS,
     SETPOINT_LIMITS,
@@ -25,12 +29,15 @@ from .const import (
     SETTING_STEP_TOLERANCE,
     SETTINGS_LIMITS,
     SUBENTRY_CIRCUIT,
+    SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
+    SUBENTRY_ROOM,
     SUBENTRY_ZONE,
 )
 from .models import (
     SETTINGS_ITEM_ID,
     Circuit,
+    Coupling,
     Device,
     DeviceKind,
     Exclusion,
@@ -39,6 +46,7 @@ from .models import (
     ItemKind,
     OpenState,
     RegulatorSettings,
+    Room,
     Zone,
 )
 
@@ -89,6 +97,22 @@ class DeviceValues:
     kind: DeviceKind
     entity_id: str
     open_state: OpenState | None
+
+
+@dataclass(frozen=True, slots=True)
+class RoomValues:
+    """Valid values of the data of a room; its devices are checked one by one."""
+
+    zone_id: str
+    device_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class CouplingValues:
+    """Valid values of the data of a coupling; zone_a is the lower subentry_id."""
+
+    zone_a: str
+    zone_b: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +318,215 @@ def device_entity_ids(subentries: Iterable[SubentryRecord]) -> list[str]:
     ]
 
 
+def _each_once(items: Iterable[str]) -> tuple[str, ...]:
+    """Return the items without repeats, in the order of their first occurrence."""
+    # Not dict.fromkeys: its value type is Any.
+    return tuple({item: item for item in items})
+
+
+def stored_device_ids(data: Mapping[str, object]) -> tuple[str, ...] | None:
+    """Return the devices of a room, each once, or None if they are no list of ids."""
+    value = data.get(CONF_DEVICE_IDS)
+    if not isinstance(value, list):
+        return None
+    device_ids = [item for item in value if isinstance(item, str)]
+    if len(device_ids) != len(value):
+        return None
+    return _each_once(device_ids)
+
+
+def read_room(
+    data: Mapping[str, object], zone_ids: Collection[str]
+) -> RoomValues | ExclusionReason:
+    """Return the values of a room, or why they make no room.
+
+    The devices are only read here; room_device_reason checks each of them.
+    """
+    zone_id = data.get(CONF_ZONE_ID)
+    device_ids = stored_device_ids(data)
+    if not isinstance(zone_id, str) or device_ids is None:
+        return ExclusionReason.INVALID_DATA
+    if zone_id not in zone_ids:
+        return ExclusionReason.MISSING_ZONE
+    return RoomValues(zone_id=zone_id, device_ids=device_ids)
+
+
+def room_device_reason(
+    device_id: str,
+    zone_id: str,
+    zone_ids: Collection[str],
+    device_kinds: Mapping[str, DeviceKind],
+    zones_of_device: Mapping[str, Collection[str]],
+) -> ExclusionReason | None:
+    """Return why a room of the zone cannot have the device, or None if it can.
+
+    zones_of_device holds, for every device of another room, the zones of those
+    rooms: the form passes all other stored rooms, the model the rooms before this
+    one. A valve switch may serve rooms of one zone, a sensor belongs to one room.
+    zone_ids are the existing zones. A room whose zone is gone keeps its sensors,
+    but does not hold a valve switch: its zone never comes back.
+    """
+    kind = device_kinds.get(device_id)
+    if kind is None:
+        return ExclusionReason.MISSING_DEVICE
+    zones = zones_of_device.get(device_id, ())
+    if kind is DeviceKind.VALVE_SWITCH:
+        if any(other != zone_id and other in zone_ids for other in zones):
+            return ExclusionReason.SWITCH_IN_OTHER_ZONE
+    elif zones:
+        return ExclusionReason.SENSOR_IN_OTHER_ROOM
+    return None
+
+
+def room_device_zones(subentries: Iterable[SubentryRecord]) -> dict[str, set[str]]:
+    """Return, for every device of a room among the subentries, the zones of its rooms.
+
+    A zone that is gone is returned too; room_device_reason tells what it holds.
+    """
+    zones: dict[str, set[str]] = {}
+    for record in subentries:
+        zone_id = record.data.get(CONF_ZONE_ID)
+        if record.subentry_type != SUBENTRY_ROOM or not isinstance(zone_id, str):
+            continue
+        for device_id in stored_device_ids(record.data) or ():
+            zones.setdefault(device_id, set()).add(zone_id)
+    return zones
+
+
+def room_data(values: RoomValues) -> dict[str, object]:
+    """Return the values of a room in the stored form of the subentry data."""
+    return {CONF_ZONE_ID: values.zone_id, CONF_DEVICE_IDS: list(values.device_ids)}
+
+
+def coupling_pair(zone_a: str, zone_b: str) -> CouplingValues:
+    """Return the two zones as a pair in the stored order."""
+    lower, higher = sorted((zone_a, zone_b))
+    return CouplingValues(zone_a=lower, zone_b=higher)
+
+
+def read_coupling(
+    data: Mapping[str, object],
+    zone_ids: Collection[str],
+    claimed_pairs: Collection[CouplingValues],
+) -> CouplingValues | ExclusionReason:
+    """Return the values of a coupling, or why they make no coupling.
+
+    claimed_pairs are the zones of other couplings: the form passes those of every
+    other stored coupling, the model those of the couplings it accepted.
+    """
+    zone_a = data.get(CONF_ZONE_A)
+    zone_b = data.get(CONF_ZONE_B)
+    if not isinstance(zone_a, str) or not isinstance(zone_b, str):
+        return ExclusionReason.INVALID_DATA
+    if zone_a not in zone_ids or zone_b not in zone_ids:
+        return ExclusionReason.MISSING_ZONE
+    if zone_a == zone_b:
+        return ExclusionReason.SAME_ZONE
+    pair = coupling_pair(zone_a, zone_b)
+    if pair in claimed_pairs:
+        return ExclusionReason.DUPLICATE_COUPLING
+    return pair
+
+
+def coupling_pairs(subentries: Iterable[SubentryRecord]) -> set[CouplingValues]:
+    """Return the pairs of zones the couplings among the subentries refer to."""
+    return {
+        coupling_pair(zone_a, zone_b)
+        for record in subentries
+        if record.subentry_type == SUBENTRY_COUPLING
+        and isinstance(zone_a := record.data.get(CONF_ZONE_A), str)
+        and isinstance(zone_b := record.data.get(CONF_ZONE_B), str)
+    }
+
+
+def coupling_data(values: CouplingValues) -> dict[str, object]:
+    """Return the values of a coupling in the stored form of the subentry data."""
+    return {CONF_ZONE_A: values.zone_a, CONF_ZONE_B: values.zone_b}
+
+
+def _build_rooms(
+    subentries: Sequence[SubentryRecord],
+    zone_ids: Collection[str],
+    device_kinds: Mapping[str, DeviceKind],
+    exclusions: list[Exclusion],
+) -> tuple[Room, ...]:
+    """Return the rooms, without the references they cannot have.
+
+    Of two rooms that cannot share a device, the first in the order of the
+    subentries keeps it. A room with references left out stays and gets one
+    exclusion, with the reason of the first of them.
+    """
+    rooms: list[Room] = []
+    zones_of_device: dict[str, set[str]] = {}
+    for record in subentries:
+        if record.subentry_type != SUBENTRY_ROOM:
+            continue
+        values = read_room(record.data, zone_ids)
+        if isinstance(values, ExclusionReason):
+            exclusions.append(Exclusion(record.subentry_id, ItemKind.ROOM, values))
+            continue
+        kept: list[str] = []
+        dropped: list[ExclusionReason] = []
+        for device_id in values.device_ids:
+            reason = room_device_reason(
+                device_id, values.zone_id, zone_ids, device_kinds, zones_of_device
+            )
+            if reason is None:
+                kept.append(device_id)
+            else:
+                dropped.append(reason)
+        if dropped:
+            exclusions.append(Exclusion(record.subentry_id, ItemKind.ROOM, dropped[0]))
+        for device_id in kept:
+            zones_of_device.setdefault(device_id, set()).add(values.zone_id)
+        rooms.append(
+            Room(record.subentry_id, record.title, values.zone_id, tuple(kept))
+        )
+    return tuple(rooms)
+
+
+def _build_couplings(
+    subentries: Sequence[SubentryRecord],
+    zone_ids: Collection[str],
+    exclusions: list[Exclusion],
+) -> tuple[Coupling, ...]:
+    """Return the couplings; of two with the same zones the first one stays."""
+    couplings: list[Coupling] = []
+    claimed: set[CouplingValues] = set()
+    for record in subentries:
+        if record.subentry_type != SUBENTRY_COUPLING:
+            continue
+        values = read_coupling(record.data, zone_ids, claimed)
+        if isinstance(values, ExclusionReason):
+            exclusions.append(Exclusion(record.subentry_id, ItemKind.COUPLING, values))
+            continue
+        claimed.add(values)
+        couplings.append(Coupling(record.subentry_id, values.zone_a, values.zone_b))
+    return tuple(couplings)
+
+
+def _with_devices(
+    zone: Zone, rooms: Sequence[Room], device_kinds: Mapping[str, DeviceKind]
+) -> Zone:
+    """Return the zone with the devices of its rooms, each once."""
+    device_ids = _each_once(
+        device_id
+        for room in rooms
+        if room.zone_id == zone.subentry_id
+        for device_id in room.device_ids
+    )
+
+    def _of_kind(kind: DeviceKind) -> tuple[str, ...]:
+        return tuple(item for item in device_ids if device_kinds[item] is kind)
+
+    return replace(
+        zone,
+        switch_ids=_of_kind(DeviceKind.VALVE_SWITCH),
+        temperature_sensor_ids=_of_kind(DeviceKind.TEMPERATURE_SENSOR),
+        humidity_sensor_ids=_of_kind(DeviceKind.HUMIDITY_SENSOR),
+    )
+
+
 def build_model(
     subentries: Sequence[SubentryRecord],
     options: Mapping[str, object],
@@ -304,7 +537,8 @@ def build_model(
     registry_view maps an entity_id to its data in the entity registry. An invalid
     item is left out and reported as an exclusion; invalid stored settings are
     replaced as a whole by the defaults. Of two devices with one entity, the first
-    in the order of the subentries stays. Subentries of other types are not read.
+    in the order of the subentries stays. A room or a coupling of a zone that is not
+    in the model is left out too. Subentries of other types are not read.
     """
     exclusions: list[Exclusion] = []
     settings = read_settings(options)
@@ -353,10 +587,17 @@ def build_model(
                 )
             )
 
+    zone_ids = {zone.subentry_id for zone in zones}
+    device_kinds = {device.subentry_id: device.kind for device in devices}
+    rooms = _build_rooms(subentries, zone_ids, device_kinds, exclusions)
+    couplings = _build_couplings(subentries, zone_ids, exclusions)
+
     return InstallationModel(
         settings=settings,
         circuits=circuits,
-        zones=tuple(zones),
+        zones=tuple(_with_devices(zone, rooms, device_kinds) for zone in zones),
+        rooms=rooms,
         devices=tuple(devices),
+        couplings=couplings,
         exclusions=tuple(exclusions),
     )

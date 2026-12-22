@@ -7,14 +7,20 @@ import pytest
 
 from custom_components.predictive_regulator.const import (
     CONF_CIRCUIT_ID,
+    CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
     CONF_KIND,
     CONF_OFFSET_LOWER,
     CONF_OFFSET_UPPER,
     CONF_OPEN_STATE,
     CONF_SETPOINT,
+    CONF_ZONE_A,
+    CONF_ZONE_B,
+    CONF_ZONE_ID,
     SUBENTRY_CIRCUIT,
+    SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
+    SUBENTRY_ROOM,
     SUBENTRY_ZONE,
 )
 from custom_components.predictive_regulator.installation import (
@@ -26,6 +32,7 @@ from custom_components.predictive_regulator.installation import (
 from custom_components.predictive_regulator.models import (
     SETTINGS_ITEM_ID,
     Circuit,
+    Coupling,
     Device,
     DeviceKind,
     Exclusion,
@@ -34,6 +41,7 @@ from custom_components.predictive_regulator.models import (
     ItemKind,
     OpenState,
     RegulatorSettings,
+    Room,
     Zone,
 )
 
@@ -406,4 +414,237 @@ def test_options_read_back_from_json_build_the_same_model() -> None:
 
     assert _build(stored) == InstallationModel(
         settings=RegulatorSettings(18.2, -0.5, 1.5)
+    )
+
+
+# --- Rooms (rule N6) --------------------------------------------------------------
+
+
+def _room(
+    subentry_id: str, data: dict[str, object], title: str = "Room"
+) -> SubentryRecord:
+    return SubentryRecord(subentry_id, SUBENTRY_ROOM, title, data)
+
+
+def _room_of(subentry_id: str, zone_id: str, *device_ids: str) -> SubentryRecord:
+    return _room(
+        subentry_id, {CONF_ZONE_ID: zone_id, CONF_DEVICE_IDS: list(device_ids)}
+    )
+
+
+def _coupling(subentry_id: str, data: dict[str, object]) -> SubentryRecord:
+    return SubentryRecord(subentry_id, SUBENTRY_COUPLING, "Pair", data)
+
+
+def _coupling_of(subentry_id: str, zone_a: object, zone_b: object) -> SubentryRecord:
+    return _coupling(subentry_id, {CONF_ZONE_A: zone_a, CONF_ZONE_B: zone_b})
+
+
+def _installation(*extra: SubentryRecord) -> list[SubentryRecord]:
+    """Two zones, a valve switch (w1), a sensor (t1) and the extra items."""
+    return [
+        _circuit("c1"),
+        _zone("z1", {CONF_CIRCUIT_ID: "c1"}),
+        _zone("z2", {CONF_CIRCUIT_ID: "c1"}, "Night"),
+        _device("w1", "valve_switch", "switch.valve", "on"),
+        _device("t1", "temperature_sensor", "sensor.temperature"),
+        *extra,
+    ]
+
+
+def test_rooms_and_couplings_are_built_whatever_the_order() -> None:
+    """A room or a coupling may be stored before the items it refers to."""
+    records = [
+        _coupling_of("p1", "z1", "z2"),
+        _room_of("r1", "z1", "t1", "h1", "w1"),
+        _device("h1", "humidity_sensor", "sensor.humidity"),
+        *_installation(),
+    ]
+
+    model = build_model(records, {}, REGISTRY)
+
+    assert model.rooms == (Room("r1", "Room", "z1", ("t1", "h1", "w1")),)
+    assert model.couplings == (Coupling("p1", "z1", "z2"),)
+    assert model.zones == (
+        Zone("z1", "Day", "c1", ("w1",), ("t1",), ("h1",)),
+        Zone("z2", "Night", "c1"),
+    )
+    assert model.exclusions == ()
+
+
+@pytest.mark.parametrize(
+    ("data", "reason"),
+    [
+        ({}, ExclusionReason.INVALID_DATA),
+        ({CONF_DEVICE_IDS: []}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_ID: ["z1"], CONF_DEVICE_IDS: []}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_ID: "z1"}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_ID: "z1", CONF_DEVICE_IDS: "w1"}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_ID: "z1", CONF_DEVICE_IDS: [1]}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_ID: "gone", CONF_DEVICE_IDS: []}, ExclusionReason.MISSING_ZONE),
+        # The id of an item that is not a zone.
+        ({CONF_ZONE_ID: "c1", CONF_DEVICE_IDS: []}, ExclusionReason.MISSING_ZONE),
+    ],
+)
+def test_room_without_its_zone_or_with_damaged_data_is_left_out(
+    data: dict[str, object], reason: ExclusionReason
+) -> None:
+    """The other items stay."""
+    model = build_model(_installation(_room("r1", data)), {}, REGISTRY)
+
+    assert model.rooms == ()
+    assert len(model.zones) == 2
+    assert model.exclusions == (Exclusion("r1", ItemKind.ROOM, reason),)
+
+
+def test_room_and_coupling_of_a_left_out_zone_are_left_out() -> None:
+    """A zone that is not in the model has no rooms and no couplings."""
+    records = [
+        _circuit("c1"),
+        _zone("z1", {CONF_CIRCUIT_ID: "c1"}),
+        _zone("z2", {CONF_CIRCUIT_ID: "gone"}),
+        _room_of("r1", "z2"),
+        _coupling_of("p1", "z1", "z2"),
+    ]
+
+    model = build_model(records, {}, {})
+
+    assert model.rooms == ()
+    assert model.couplings == ()
+    assert model.exclusions == (
+        Exclusion("z2", ItemKind.ZONE, ExclusionReason.MISSING_CIRCUIT),
+        Exclusion("r1", ItemKind.ROOM, ExclusionReason.MISSING_ZONE),
+        Exclusion("p1", ItemKind.COUPLING, ExclusionReason.MISSING_ZONE),
+    )
+
+
+@pytest.mark.parametrize(
+    "device_id",
+    [
+        "gone",
+        # The id of an item that is not a device.
+        "z1",
+        # A stored device the model leaves out.
+        "broken",
+    ],
+)
+def test_dead_device_of_a_room_drops_only_that_reference(device_id: str) -> None:
+    """The room stays with its other devices and has an exclusion."""
+    records = _installation(
+        _device("broken", "valve_switch", "switch.gone", "on"),
+        _room_of("r1", "z1", device_id, "w1"),
+    )
+
+    model = build_model(records, {}, REGISTRY)
+
+    assert model.rooms == (Room("r1", "Room", "z1", ("w1",)),)
+    assert model.zones[0].switch_ids == ("w1",)
+    assert model.exclusions[-1] == Exclusion(
+        "r1", ItemKind.ROOM, ExclusionReason.MISSING_DEVICE
+    )
+
+
+def test_stored_switch_of_two_zones_stays_in_the_first_room() -> None:
+    """The model never gives one switch to two zones."""
+    records = _installation(
+        _room_of("r1", "z2", "w1"),
+        _room_of("r2", "z1", "w1", "t1"),
+        _room_of("r3", "z2", "w1"),
+    )
+
+    model = build_model(records, {}, REGISTRY)
+
+    assert [room.device_ids for room in model.rooms] == [("w1",), ("t1",), ("w1",)]
+    assert model.zones[0].switch_ids == ()
+    assert model.zones[0].temperature_sensor_ids == ("t1",)
+    assert model.zones[1].switch_ids == ("w1",)
+    assert model.exclusions == (
+        Exclusion("r2", ItemKind.ROOM, ExclusionReason.SWITCH_IN_OTHER_ZONE),
+    )
+
+
+@pytest.mark.parametrize("second_zone", ["z1", "z2"])
+def test_stored_sensor_of_two_rooms_stays_in_the_first_one(second_zone: str) -> None:
+    """A sensor is in one room, also when both rooms share a zone."""
+    records = _installation(
+        _room_of("r1", "z1", "t1"), _room_of("r2", second_zone, "t1")
+    )
+
+    model = build_model(records, {}, REGISTRY)
+
+    assert [room.device_ids for room in model.rooms] == [("t1",), ()]
+    assert model.zones[0].temperature_sensor_ids == ("t1",)
+    assert model.zones[1].temperature_sensor_ids == ()
+    assert model.exclusions == (
+        Exclusion("r2", ItemKind.ROOM, ExclusionReason.SENSOR_IN_OTHER_ROOM),
+    )
+
+
+def test_left_out_room_does_not_hold_its_devices() -> None:
+    """A room of a gone zone takes no sensor and no switch from another room."""
+    records = _installation(
+        _room_of("r1", "gone", "w1", "t1"), _room_of("r2", "z1", "w1", "t1")
+    )
+
+    model = build_model(records, {}, REGISTRY)
+
+    assert model.rooms == (Room("r2", "Room", "z1", ("w1", "t1")),)
+    assert model.exclusions == (
+        Exclusion("r1", ItemKind.ROOM, ExclusionReason.MISSING_ZONE),
+    )
+
+
+def test_room_has_one_exclusion_and_each_device_once() -> None:
+    """Several dead references give the reason of the first; repeats are no error."""
+    records = _installation(
+        _room_of("r1", "z1", "t1"),
+        _room_of("r2", "z2", "w1", "t1", "gone", "w1"),
+    )
+
+    model = build_model(records, {}, REGISTRY)
+
+    assert model.rooms[1] == Room("r2", "Room", "z2", ("w1",))
+    assert model.zones[1].switch_ids == ("w1",)
+    assert model.exclusions == (
+        Exclusion("r2", ItemKind.ROOM, ExclusionReason.SENSOR_IN_OTHER_ROOM),
+    )
+
+
+# --- Couplings (rule N3) ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("data", "reason"),
+    [
+        ({}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_A: "z1"}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_A: "z1", CONF_ZONE_B: ["z2"]}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_A: ["z1"], CONF_ZONE_B: "z2"}, ExclusionReason.INVALID_DATA),
+        ({CONF_ZONE_A: "z1", CONF_ZONE_B: "gone"}, ExclusionReason.MISSING_ZONE),
+        ({CONF_ZONE_A: "c1", CONF_ZONE_B: "z2"}, ExclusionReason.MISSING_ZONE),
+        ({CONF_ZONE_A: "z1", CONF_ZONE_B: "z1"}, ExclusionReason.SAME_ZONE),
+    ],
+)
+def test_coupling_that_joins_no_two_zones_is_left_out(
+    data: dict[str, object], reason: ExclusionReason
+) -> None:
+    """The other items stay."""
+    model = build_model(_installation(_coupling("p1", data)), {}, REGISTRY)
+
+    assert model.couplings == ()
+    assert len(model.zones) == 2
+    assert model.exclusions == (Exclusion("p1", ItemKind.COUPLING, reason),)
+
+
+def test_stored_coupling_is_a_pair_without_direction() -> None:
+    """A reversed pair is read in the stored order; a second one is left out."""
+    records = _installation(
+        _coupling_of("p1", "z2", "z1"), _coupling_of("p2", "z1", "z2")
+    )
+
+    model = build_model(records, {}, REGISTRY)
+
+    assert model.couplings == (Coupling("p1", "z1", "z2"),)
+    assert model.exclusions == (
+        Exclusion("p2", ItemKind.COUPLING, ExclusionReason.DUPLICATE_COUPLING),
     )

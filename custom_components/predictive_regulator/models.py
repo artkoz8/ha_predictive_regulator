@@ -33,11 +33,46 @@ class Circuit:
 
 @dataclass(frozen=True, slots=True)
 class Zone:
-    """A zone, heated by exactly one circuit."""
+    """A zone, heated by exactly one circuit.
+
+    Its devices are those of all its rooms, each listed once, in the order of the
+    rooms. The tuples hold subentry_ids of devices.
+    """
 
     subentry_id: str
     name: str
     circuit_id: str
+    switch_ids: tuple[str, ...] = ()
+    temperature_sensor_ids: tuple[str, ...] = ()
+    humidity_sensor_ids: tuple[str, ...] = ()
+
+    @property
+    def controlled(self) -> bool:
+        """Return whether the zone has a valve switch the regulator can drive."""
+        return bool(self.switch_ids)
+
+
+@dataclass(frozen=True, slots=True)
+class Room:
+    """A room, part of exactly one zone; its circuit is the one of the zone."""
+
+    subentry_id: str
+    name: str
+    zone_id: str
+    # subentry_ids of its devices, each listed once. A valve switch may serve
+    # several rooms of one zone, a sensor belongs to one room.
+    device_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Coupling:
+    """Thermal influence between two different zones, without a direction."""
+
+    subentry_id: str
+    # zone_a is the lower subentry_id, so that values for each direction can be
+    # added later.
+    zone_a: str
+    zone_b: str
 
 
 class DeviceKind(StrEnum):
@@ -74,10 +109,12 @@ class ItemKind(StrEnum):
     CIRCUIT = "circuit"
     ZONE = "zone"
     DEVICE = "device"
+    ROOM = "room"
+    COUPLING = "coupling"
 
 
 class ExclusionReason(StrEnum):
-    """Why a configured item is left out of the model."""
+    """Why a configured item, or one reference of it, is left out of the model."""
 
     # A stored setting has a wrong type, is out of range or is off the step; the
     # defaults then replace all settings.
@@ -94,6 +131,19 @@ class ExclusionReason(StrEnum):
     ENTITY_MISMATCH = "entity_mismatch"
     # Another device uses the entity already.
     DUPLICATE_ENTITY = "duplicate_entity"
+    # A zone of a room or of a coupling is not in the model.
+    MISSING_ZONE = "missing_zone"
+    # A device of a room is not in the model; only that reference is left out.
+    MISSING_DEVICE = "missing_device"
+    # A valve switch of a room serves a room of another zone; only that reference
+    # is left out.
+    SWITCH_IN_OTHER_ZONE = "switch_in_other_zone"
+    # A sensor of a room belongs to another room; only that reference is left out.
+    SENSOR_IN_OTHER_ROOM = "sensor_in_other_room"
+    # Both sides of a coupling are one zone.
+    SAME_ZONE = "same_zone"
+    # Another coupling has the same two zones, in either order.
+    DUPLICATE_COUPLING = "duplicate_coupling"
 
 
 # Identifier of the regulator settings in exclusions; items use their subentry_id.
@@ -102,7 +152,10 @@ SETTINGS_ITEM_ID: Final = "settings"
 
 @dataclass(frozen=True, slots=True)
 class Exclusion:
-    """A configured item left out of the model, with the reason."""
+    """A configured item left out of the model, with the reason.
+
+    A room with a reference left out stays in the model and has an exclusion too.
+    """
 
     # subentry_id of the item, or SETTINGS_ITEM_ID for the regulator settings.
     item_id: str
@@ -114,15 +167,14 @@ class Exclusion:
 class InstallationModel:
     """The installation as the regulator uses it.
 
-    Rooms and couplings are not configurable yet, so their tuples are always empty.
-    Items keep the order of the subentries. Exclusions list every item left out, at
-    most once each.
+    Items keep the order of the subentries. Exclusions list every item left out or
+    cut down, at most once each.
     """
 
     settings: RegulatorSettings
     circuits: tuple[Circuit, ...] = ()
     zones: tuple[Zone, ...] = ()
-    rooms: tuple[()] = ()
+    rooms: tuple[Room, ...] = ()
     devices: tuple[Device, ...] = ()
-    couplings: tuple[()] = ()
+    couplings: tuple[Coupling, ...] = ()
     exclusions: tuple[Exclusion, ...] = ()

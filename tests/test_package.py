@@ -3,6 +3,8 @@
 import importlib.metadata
 import json
 import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import cast
@@ -14,14 +16,21 @@ from homeassistant import const as ha_const
 
 from custom_components.predictive_regulator import is_supported_ha_version
 from custom_components.predictive_regulator.const import (
+    ABORT_ALREADY_CONFIGURED,
     ABORT_NO_CIRCUITS,
+    ABORT_NO_ZONES,
+    ABORT_NOT_ENOUGH_ZONES,
     ABORT_UNKNOWN_KIND,
     CONF_CIRCUIT_ID,
+    CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
     CONF_KIND,
     CONF_NAME,
     CONF_OPEN_STATE,
     CONF_SETPOINT,
+    CONF_ZONE_A,
+    CONF_ZONE_B,
+    CONF_ZONE_ID,
     DOMAIN,
     ERROR_DUPLICATE_NAME,
     ERROR_NAME_REQUIRED,
@@ -35,7 +44,9 @@ from custom_components.predictive_regulator.const import (
     SETTING_STEP,
     SETTINGS_LIMITS,
     SUBENTRY_CIRCUIT,
+    SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
+    SUBENTRY_ROOM,
     SUBENTRY_TYPES,
     SUBENTRY_ZONE,
 )
@@ -268,6 +279,32 @@ def _assert_subentry_texts(translations: dict[str, object]) -> None:
             },
             {ABORT_UNKNOWN_KIND},
         ),
+        SUBENTRY_ROOM: (
+            {
+                "user": {CONF_NAME, CONF_ZONE_ID, CONF_DEVICE_IDS},
+                "reconfigure": {CONF_NAME, CONF_ZONE_ID, CONF_DEVICE_IDS},
+            },
+            name_errors
+            | {
+                ExclusionReason.MISSING_ZONE.value,
+                ExclusionReason.MISSING_DEVICE.value,
+                ExclusionReason.SWITCH_IN_OTHER_ZONE.value,
+                ExclusionReason.SENSOR_IN_OTHER_ROOM.value,
+            },
+            {ABORT_NO_ZONES},
+        ),
+        SUBENTRY_COUPLING: (
+            {
+                "user": {CONF_ZONE_A, CONF_ZONE_B},
+                "reconfigure": {CONF_ZONE_A, CONF_ZONE_B},
+            },
+            {
+                ExclusionReason.MISSING_ZONE.value,
+                ExclusionReason.SAME_ZONE.value,
+                ExclusionReason.DUPLICATE_COUPLING.value,
+            },
+            {ABORT_NOT_ENOUGH_ZONES, ABORT_ALREADY_CONFIGURED},
+        ),
     }
     assert set(expected) == set(SUBENTRY_TYPES)
 
@@ -350,6 +387,30 @@ def test_cast_is_used_only_in_boundary_module() -> None:
     pattern = re.compile(r"\bcast\b")
     users = [p.name for p in sources if pattern.search(p.read_text(encoding="utf-8"))]
     assert users == ["schema.py"]
+
+
+def test_integration_uses_no_deprecated_names_of_ha() -> None:
+    """Home Assistant logs a warning when a module imports a name it will remove.
+
+    It warns once per place in a process, so the modules are imported in a new one.
+    """
+    modules = sorted(
+        "custom_components." + DOMAIN + ("" if p.stem == "__init__" else f".{p.stem}")
+        for p in INTEGRATION_DIR.glob("*.py")
+    )
+    assert f"custom_components.{DOMAIN}.schema" in modules
+    code = f"import logging; logging.basicConfig(); import {', '.join(modules)}"
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "deprecated" not in result.stderr
 
 
 @pytest.mark.parametrize("flag", MYPY_ANY_FLAGS)

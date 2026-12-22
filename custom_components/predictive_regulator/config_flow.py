@@ -14,39 +14,56 @@ from homeassistant.config_entries import (
 from . import schema
 from .const import (
     ABORT_NO_CIRCUITS,
+    ABORT_NO_ZONES,
+    ABORT_NOT_ENOUGH_ZONES,
     ABORT_UNKNOWN_KIND,
     CONF_CIRCUIT_ID,
+    CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
     CONF_KIND,
     CONF_NAME,
     CONF_OPEN_STATE,
+    CONF_ZONE_A,
+    CONF_ZONE_B,
+    CONF_ZONE_ID,
     DOMAIN,
     ERROR_DUPLICATE_NAME,
     ERROR_NAME_REQUIRED,
     ERROR_NOT_ON_STEP,
     ERROR_OPEN_STATE_REQUIRED,
     SUBENTRY_CIRCUIT,
+    SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
+    SUBENTRY_ROOM,
     SUBENTRY_ZONE,
 )
 from .installation import (
     DEFAULT_SETTINGS,
+    RoomValues,
     ZoneValues,
+    coupling_data,
+    coupling_pairs,
     device_data,
     device_entity_ids,
     normalized_name,
+    read_coupling,
     read_device,
     read_device_kind,
     read_open_state,
+    read_room,
     read_settings,
     read_zone,
+    room_data,
+    room_device_reason,
+    room_device_zones,
     settings_options,
+    stored_device_ids,
     zone_data,
 )
 from .models import DeviceKind, ExclusionReason, RegulatorSettings
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Collection, Mapping
 
     from homeassistant.config_entries import ConfigSubentry
 
@@ -82,6 +99,8 @@ class PredictiveRegulatorConfigFlow(ConfigFlow, domain=DOMAIN):
             SUBENTRY_CIRCUIT: CircuitSubentryFlow,
             SUBENTRY_ZONE: ZoneSubentryFlow,
             SUBENTRY_DEVICE: DeviceSubentryFlow,
+            SUBENTRY_ROOM: RoomSubentryFlow,
+            SUBENTRY_COUPLING: CouplingSubentryFlow,
         }
 
 
@@ -120,6 +139,25 @@ def _text(user_input: Mapping[str, object], key: str) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _references(
+    filled: Mapping[str, object] | None,
+    keys: Collection[str],
+    offered: Collection[str],
+) -> tuple[dict[str, object], list[str]]:
+    """Return the references a form suggests, and the fields whose item is gone.
+
+    filled is the data the form is filled from, entered or stored, or None for a new
+    item. An item can be removed after it was stored in another one, or while the
+    form is open.
+    """
+    if filled is None:
+        return {}, []
+    suggested: dict[str, object] = {
+        key: item_id for key in keys if (item_id := _text(filled, key)) in offered
+    }
+    return suggested, [key for key in keys if key not in suggested]
+
+
 class _ItemSubentryFlow(ConfigSubentryFlow):
     """Common part of the forms of the items.
 
@@ -133,15 +171,26 @@ class _ItemSubentryFlow(ConfigSubentryFlow):
             return None
         return self._get_reconfigure_subentry()
 
+    def _stored(self, subentry_type: str) -> list[ConfigSubentry]:
+        """Return the stored items of a type."""
+        return [
+            item
+            for item in schema.subentry_flow_entry(self).subentries.values()
+            if item.subentry_type == subentry_type
+        ]
+
+    def _titles(self, subentry_type: str) -> dict[str, str]:
+        """Return the items of a type a form can offer: subentry_id to title."""
+        return {item.subentry_id: item.title for item in self._stored(subentry_type)}
+
     def _other_items(self) -> list[ConfigSubentry]:
         """Return the stored items of this type, without the one being changed."""
         current = self._current()
         current_id = None if current is None else current.subentry_id
         return [
             item
-            for item in schema.subentry_flow_entry(self).subentries.values()
-            if item.subentry_type == self._subentry_type
-            and item.subentry_id != current_id
+            for item in self._stored(self._subentry_type)
+            if item.subentry_id != current_id
         ]
 
     def _name_errors(self, name: str) -> dict[str, str]:
@@ -154,11 +203,13 @@ class _ItemSubentryFlow(ConfigSubentryFlow):
             return {CONF_NAME: ERROR_DUPLICATE_NAME}
         return {}
 
-    def _save(self, name: str, data: Mapping[str, object]) -> schema.FlowStep:
+    def _save(
+        self, name: str, data: Mapping[str, object], unique_id: str | None = None
+    ) -> schema.FlowStep:
         """Add the item or change the current one."""
         if self.source == SOURCE_RECONFIGURE:
-            return schema.update_subentry(self, name.strip(), data)
-        return schema.create_subentry(self, name.strip(), data)
+            return schema.update_subentry(self, name.strip(), data, unique_id)
+        return schema.create_subentry(self, name.strip(), data, unique_id)
 
 
 class CircuitSubentryFlow(_ItemSubentryFlow):
@@ -210,44 +261,33 @@ class ZoneSubentryFlow(_ItemSubentryFlow):
         """Change a zone."""
         return self._form("reconfigure", user_input)
 
-    def _circuit_names(self) -> dict[str, str]:
-        """Return the circuits a zone can belong to: subentry_id to title."""
-        return {
-            item.subentry_id: item.title
-            for item in schema.subentry_flow_entry(self).subentries.values()
-            if item.subentry_type == SUBENTRY_CIRCUIT
-        }
-
     def _form(
         self, step_id: str, user_input: Mapping[str, object] | None
     ) -> schema.FlowStep:
-        circuits = self._circuit_names()
+        circuits = self._titles(SUBENTRY_CIRCUIT)
         # A list without options refuses every value, so there is no form to show.
         if not circuits:
             return schema.abort_subentry(self, ABORT_NO_CIRCUITS)
         errors: dict[str, str] = {}
         suggested: dict[str, object] = {}
+        # The data of the zone the form is filled from: entered or stored.
+        filled: Mapping[str, object] | None = None
         if user_input is not None:
             name = _text(user_input, CONF_NAME)
             errors = self._name_errors(name)
-            # The form offers existing circuits only, but one can be removed while
-            # the form is open.
-            values = read_zone(user_input, circuits)
-            suggested = dict(user_input)
-            if isinstance(values, ExclusionReason):
-                errors[CONF_CIRCUIT_ID] = values.value
-                # The list no longer offers it.
-                suggested.pop(CONF_CIRCUIT_ID, None)
-            elif not errors:
+            filled = user_input
+            values = read_zone(filled, circuits)
+            if isinstance(values, ZoneValues) and not errors:
                 return self._save(name, zone_data(values))
+            suggested = {CONF_NAME: name}
         elif (current := self._current()) is not None:
+            filled = schema.subentry_data(current)
             suggested = {CONF_NAME: current.title}
-            stored = read_zone(schema.subentry_data(current), circuits)
-            # A removed circuit is not suggested: the list does not offer it.
-            if isinstance(stored, ZoneValues):
-                suggested.update(zone_data(stored))
+        kept, gone = _references(filled, (CONF_CIRCUIT_ID,), circuits)
+        suggested |= kept
+        errors |= dict.fromkeys(gone, ExclusionReason.MISSING_CIRCUIT.value)
         return schema.show_subentry_form(
-            self, step_id, schema.zone_schema(circuits), suggested, errors
+            self, step_id, schema.zone_schema(circuits, gone), suggested, errors
         )
 
 
@@ -324,4 +364,134 @@ class DeviceSubentryFlow(_ItemSubentryFlow):
             suggested = {**schema.subentry_data(current), CONF_NAME: current.title}
         return schema.show_subentry_form(
             self, step_id, schema.device_schema(self._kind), suggested, errors
+        )
+
+
+class RoomSubentryFlow(_ItemSubentryFlow):
+    """Add or change a room."""
+
+    async def async_step_user(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Add a room."""
+        return self._form("user", user_input)
+
+    async def async_step_reconfigure(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Change a room."""
+        return self._form("reconfigure", user_input)
+
+    def _device_kinds(self) -> dict[str, DeviceKind]:
+        """Return the devices a room can have: subentry_id to kind.
+
+        Every stored device with a known kind, also one the model leaves out for
+        now, such as a device of a disabled entity: a change of the room must not
+        drop it.
+        """
+        return {
+            item.subentry_id: kind
+            for item in self._stored(SUBENTRY_DEVICE)
+            if (kind := read_device_kind(schema.subentry_data(item))) is not None
+        }
+
+    def _device_errors(
+        self, values: RoomValues, kinds: Mapping[str, DeviceKind]
+    ) -> dict[str, str]:
+        """Return the error of the device list, if the room cannot have one of them."""
+        # Every stored zone, also one the model leaves out until it has a circuit.
+        zones = self._titles(SUBENTRY_ZONE)
+        others = room_device_zones(map(schema.subentry_record, self._other_items()))
+        for device_id in values.device_ids:
+            reason = room_device_reason(device_id, values.zone_id, zones, kinds, others)
+            if reason is not None:
+                return {CONF_DEVICE_IDS: reason.value}
+        return {}
+
+    def _form(
+        self, step_id: str, user_input: Mapping[str, object] | None
+    ) -> schema.FlowStep:
+        zones = self._titles(SUBENTRY_ZONE)
+        if not zones:
+            return schema.abort_subentry(self, ABORT_NO_ZONES)
+        kinds = self._device_kinds()
+        devices = {
+            device_id: title
+            for device_id, title in self._titles(SUBENTRY_DEVICE).items()
+            if device_id in kinds
+        }
+        errors: dict[str, str] = {}
+        suggested: dict[str, object] = {}
+        # The data of the room the form is filled from: entered or stored.
+        filled: Mapping[str, object] | None = None
+        if user_input is not None:
+            name = _text(user_input, CONF_NAME)
+            errors = self._name_errors(name)
+            # The panel leaves an empty list out.
+            filled = {CONF_DEVICE_IDS: [], **user_input}
+            values = read_room(filled, zones)
+            if isinstance(values, RoomValues):
+                errors |= self._device_errors(values, kinds)
+                if not errors:
+                    return self._save(name, room_data(values))
+            suggested = {CONF_NAME: name}
+        elif (current := self._current()) is not None:
+            filled = schema.subentry_data(current)
+            suggested = {CONF_NAME: current.title}
+        kept, gone = _references(filled, (CONF_ZONE_ID,), zones)
+        suggested |= kept
+        errors |= dict.fromkeys(gone, ExclusionReason.MISSING_ZONE.value)
+        # A removed device is not suggested: the list does not offer it.
+        if filled is not None and (ids := stored_device_ids(filled)) is not None:
+            suggested[CONF_DEVICE_IDS] = [item for item in ids if item in kinds]
+        return schema.show_subentry_form(
+            self, step_id, schema.room_schema(zones, devices, gone), suggested, errors
+        )
+
+
+class CouplingSubentryFlow(_ItemSubentryFlow):
+    """Add or change a thermal coupling of two zones.
+
+    A coupling has no name: its title is made of the titles of the zones when it is
+    stored. It is the only item with a unique_id, made of its pair of zones.
+    """
+
+    async def async_step_user(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Add a coupling."""
+        return self._form("user", user_input)
+
+    async def async_step_reconfigure(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Change a coupling."""
+        return self._form("reconfigure", user_input)
+
+    def _form(
+        self, step_id: str, user_input: Mapping[str, object] | None
+    ) -> schema.FlowStep:
+        zones = self._titles(SUBENTRY_ZONE)
+        if len(zones) < 2:
+            return schema.abort_subentry(self, ABORT_NOT_ENOUGH_ZONES)
+        # The data of the coupling the form is filled from: entered or stored.
+        filled: Mapping[str, object] | None = None
+        if user_input is not None:
+            filled = user_input
+        elif (current := self._current()) is not None:
+            filled = schema.subentry_data(current)
+        suggested, gone = _references(filled, (CONF_ZONE_A, CONF_ZONE_B), zones)
+        errors = dict.fromkeys(gone, ExclusionReason.MISSING_ZONE.value)
+        if user_input is not None and not gone:
+            pairs = coupling_pairs(map(schema.subentry_record, self._other_items()))
+            values = read_coupling(user_input, zones, pairs)
+            if not isinstance(values, ExclusionReason):
+                return self._save(
+                    f"{zones[values.zone_a]} - {zones[values.zone_b]}",
+                    coupling_data(values),
+                    f"{values.zone_a}_{values.zone_b}",
+                )
+            errors[CONF_ZONE_B] = values.value
+        return schema.show_subentry_form(
+            self, step_id, schema.coupling_schema(zones, gone), suggested, errors
         )

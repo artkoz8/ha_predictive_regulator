@@ -2,15 +2,15 @@
 # Orkiestrator: installation-config
 
 - **Krok**: commit
-- **Status**: czeka na właściciela: P7
+- **Status**: czeka na właściciela: P10
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 5 z 6 · poprawki: — · bramki: — · zostało: implement p5, implement p6, impl-review, gates, pre-mr, gotowe
+- **Postęp**: faza 6 z 6 · poprawki: — · bramki: — · zostało: implement p6, impl-review, gates, pre-mr, gotowe
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: — (repo nie ma zdalnego; praca na lokalnej `main`)
-- **Drzewo przy zapisie**: 29922cc35f52639700ebf4ec8bd486239e850aa7
-- **HEAD przy zapisie**: ab394f981aef634b8bee75b9718a1bd0076002f4
-- **Drzewo przed fazą**: 5ac3430628b8d131369cf26efa4eb777cc63c959
+- **Drzewo przy zapisie**: bb65b5e1eabffc87fbe9812ca7f34c978314589b
+- **HEAD przy zapisie**: 1d970ce6de31e124b74ea800de4a2e5b52454c7b
+- **Drzewo przed fazą**: 29922cc35f52639700ebf4ec8bd486239e850aa7
 - **Opis MR zapisany**: —
 
 ## Historia
@@ -48,3 +48,15 @@
 | 2026-12-22 22:04 | implement p4 | rozpoczęty | 29922cc3 | ab394f98 | Stan „otwarty” jest polem opcjonalnym, a brak wyboru daje błąd pola. `ha-dev` zrestartowany, powtórka punktu testu |
 | 2026-12-22 22:07 | implement p4 | ukończony | 29922cc3 | ab394f98 | Kroki ręczne 4.7–4.10 zaliczone, dowód: evidence/manual-panel-test-phase4-2026-12-22.md. Odmowa czujnika wilgotności jako temperatury sprawdzona przez API, bo panel go nie pokazuje na liście. |
 | 2026-12-22 22:07 | commit | czeka na właściciela: P7 | 29922cc3 | ab394f98 | Obiegi, strefy i urządzenia |
+| 2026-12-22 22:07 | commit | ukończony | 29922cc3 | 1d970ce6 | Obiegi, strefy i urządzenia |
+| 2026-12-22 22:07 | implement p5 | rozpoczęty | 29922cc3 | 1d970ce6 | Pomieszczenia i sprzężenia |
+| 2026-12-22 22:18 | implement p5 | ukończony | 6414d4ac | 1d970ce | Wiersze 5.1–5.5 odhaczone; kontrole powtórzone w sesji: ruff, mypy, 304 testy, hassfest zielone. Kroki ręczne po przeglądzie, osobny tester. Wykonawca zmieniał pliki skryptami z powłoki wbrew zleceniu; diff przejrzany w sesji. |
+| 2026-12-22 22:18 | wyzwalacze p5 | ukończony | 6414d4ac | 1d970ce | Skrypt: 0 trafień; ten sam wzorzec co fazy 4 |
+| 2026-12-22 22:18 | phase-review p5 | rozpoczęty | 6414d4ac | 1d970ce | Zmiany fazy niezacommitowane. Do wiadomości właściciela przy commicie: tytuł sprzężenia nie zmienia się po zmianie nazwy strefy (kod nie czyta tytułu, zostaje). |
+| 2026-12-22 23:02 | phase-review p5 | czeka na właściciela: P8 | 99023c38 | 1d970ce | Pięć uwag naprawionych, dwie PENDING. Po odpowiedzi o formularzu po usunięciu strefy (F3) następne pytanie: czy zawór pomieszczenia usuniętej strefy jest wolny (F2). Test ręczny dopiero po obu. |
+| 2026-12-22 23:03 | phase-review p5 | czeka na właściciela: P9 | 99023c38 | 1d970ce | P8: formularz wymaga wyboru. Obie poprawki idą jednym zleceniem po odpowiedzi na P9, bo dotyczą tych samych plików. |
+| 2026-12-22 23:05 | phase-review p5 | rozpoczęty | 99023c38 | 1d970ce | P9: zawór wolny po usunięciu strefy. Zlecone obie poprawki (P8, P9) z przeglądem delty |
+| 2026-12-22 23:17 | phase-review p5 | ukończony | bb65b5e1 | 1d970ce | reviews/impl-review-phase-5.md bez PENDING, dwie drobne uwagi w follow-ups/review-fixes.md; kontrole powtórzone w sesji, wyzwalacze: 0 trafień |
+| 2026-12-22 23:17 | implement p5 | rozpoczęty | bb65b5e1 | 1d970ce | Test ręczny 5.6–5.8 i usunięta strefa w panelu testowego HA (`ha-dev` zrestartowany), osobny tester |
+| 2026-12-22 23:30 | implement p5 | ukończony | bb65b5e1 | 1d970ce | Kroki ręczne 5.6–5.8 zaliczone, dowód: evidence/manual-panel-test-phase5-2026-12-22.md |
+| 2026-12-22 23:30 | commit | czeka na właściciela: P10 | bb65b5e1 | 1d970ce | Pomieszczenia i sprzężenia |

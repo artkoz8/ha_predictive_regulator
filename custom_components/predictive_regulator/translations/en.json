@@ -115,6 +115,76 @@
         "unknown_kind": "The stored kind of this device is unknown. Delete the device and add it again.",
         "reconfigure_successful": "The device was changed."
       }
+    },
+    "room": {
+      "entry_type": "Room",
+      "initiate_flow": {
+        "user": "Add room",
+        "reconfigure": "Change room"
+      },
+      "step": {
+        "user": {
+          "title": "Add room",
+          "data": {
+            "name": "Name",
+            "zone_id": "Zone",
+            "device_ids": "Devices of the room"
+          }
+        },
+        "reconfigure": {
+          "title": "Change room",
+          "data": {
+            "name": "Name",
+            "zone_id": "Zone",
+            "device_ids": "Devices of the room"
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a name.",
+        "duplicate_name": "Another room has this name already.",
+        "missing_zone": "This zone does not exist any more. Choose another one.",
+        "missing_device": "A chosen device does not exist any more. Check the list and save again.",
+        "switch_in_other_zone": "A chosen valve switch serves a room of another zone. A valve switch can serve rooms of one zone only.",
+        "sensor_in_other_room": "A chosen sensor belongs to another room. A sensor can belong to one room only."
+      },
+      "abort": {
+        "no_zones": "A room belongs to a zone. Add a zone first.",
+        "reconfigure_successful": "The room was changed."
+      }
+    },
+    "coupling": {
+      "entry_type": "Thermal coupling",
+      "initiate_flow": {
+        "user": "Add thermal coupling",
+        "reconfigure": "Change thermal coupling"
+      },
+      "step": {
+        "user": {
+          "title": "Add thermal coupling",
+          "data": {
+            "zone_a": "First zone",
+            "zone_b": "Second zone"
+          }
+        },
+        "reconfigure": {
+          "title": "Change thermal coupling",
+          "data": {
+            "zone_a": "First zone",
+            "zone_b": "Second zone"
+          }
+        }
+      },
+      "error": {
+        "missing_zone": "This zone does not exist any more. Choose another one.",
+        "same_zone": "Choose two different zones.",
+        "duplicate_coupling": "These two zones are coupled already."
+      },
+      "abort": {
+        "not_enough_zones": "A thermal coupling joins two zones. Add at least two zones first.",
+        "already_configured": "These two zones are coupled already.",
+        "reconfigure_successful": "The thermal coupling was changed."
+      }
     }
   },
   "selector": {

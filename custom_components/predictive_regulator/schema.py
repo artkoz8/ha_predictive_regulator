@@ -20,11 +20,15 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_CIRCUIT_ID,
+    CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
     CONF_KIND,
     CONF_NAME,
     CONF_OPEN_STATE,
     CONF_SETPOINT,
+    CONF_ZONE_A,
+    CONF_ZONE_B,
+    CONF_ZONE_ID,
     DOMAIN,
     SETPOINT_LIMITS,
     SETTING_STEP,
@@ -34,7 +38,7 @@ from .installation import DEVICE_ENTITIES, RegistryEntity, SubentryRecord
 from .models import DeviceKind, OpenState
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Collection, Iterable, Mapping
 
     from homeassistant.config_entries import (
         ConfigSubentry,
@@ -107,18 +111,76 @@ def circuit_schema() -> probatio.Schema:
     return probatio.Schema(_name_field())
 
 
-def zone_schema(circuit_names: Mapping[str, str]) -> probatio.Schema:
-    """Return the form of a zone; circuit_names maps subentry_id to the title."""
+def _item_selector(
+    names: Mapping[str, str], *, multiple: bool = False
+) -> selector.SelectSelector:
+    """Return a list of items; names maps subentry_id to the title."""
     options = [
-        selector.SelectOptionDict(value=circuit_id, label=name)
-        for circuit_id, name in circuit_names.items()
+        selector.SelectOptionDict(value=item_id, label=name)
+        for item_id, name in names.items()
     ]
-    fields = _name_field()
-    fields[probatio.Required(CONF_CIRCUIT_ID)] = selector.SelectSelector(
+    return selector.SelectSelector(
         selector.SelectSelectorConfig(
-            options=options, mode=selector.SelectSelectorMode.DROPDOWN
+            options=options,
+            multiple=multiple,
+            mode=selector.SelectSelectorMode.DROPDOWN,
         )
     )
+
+
+def _reference(key: str, gone: Collection[str]) -> probatio.Marker:
+    """Return the field of a required reference to an item.
+
+    When the item it held is gone, the field is optional and the step refuses a form
+    without a choice: the panel selects the first option of a required list, which
+    would silently put another item in place of the gone one.
+    """
+    return probatio.Optional(key) if key in gone else probatio.Required(key)
+
+
+def zone_schema(
+    circuit_names: Mapping[str, str], gone: Collection[str] = ()
+) -> probatio.Schema:
+    """Return the form of a zone; circuit_names maps subentry_id to the title.
+
+    gone holds the fields whose item no longer exists.
+    """
+    fields = _name_field()
+    fields[_reference(CONF_CIRCUIT_ID, gone)] = _item_selector(circuit_names)
+    return probatio.Schema(fields)
+
+
+def room_schema(
+    zone_names: Mapping[str, str],
+    device_names: Mapping[str, str],
+    gone: Collection[str] = (),
+) -> probatio.Schema:
+    """Return the form of a room; both mappings give the title of a subentry_id.
+
+    gone holds the fields whose item no longer exists.
+    """
+    fields = _name_field()
+    fields[_reference(CONF_ZONE_ID, gone)] = _item_selector(zone_names)
+    # Optional: a room may have no device, and the panel selects the first option
+    # of a required list.
+    fields[probatio.Optional(CONF_DEVICE_IDS)] = _item_selector(
+        device_names, multiple=True
+    )
+    return probatio.Schema(fields)
+
+
+def coupling_schema(
+    zone_names: Mapping[str, str], gone: Collection[str] = ()
+) -> probatio.Schema:
+    """Return the form of a coupling; zone_names maps subentry_id to the title.
+
+    The panel selects the first zone on both sides of a new coupling; the step
+    refuses a pair of one zone. gone holds the fields whose zone no longer exists.
+    """
+    fields: dict[probatio.Marker, object] = {
+        _reference(key, gone): _item_selector(zone_names)
+        for key in (CONF_ZONE_A, CONF_ZONE_B)
+    }
     return probatio.Schema(fields)
 
 
@@ -278,18 +340,28 @@ def show_subentry_form(
 
 
 def create_subentry(
-    flow: ConfigSubentryFlow, title: str, data: Mapping[str, object]
+    flow: ConfigSubentryFlow,
+    title: str,
+    data: Mapping[str, object],
+    unique_id: str | None = None,
 ) -> FlowStep:
     """Finish a flow that adds an item; Home Assistant stores it as a subentry."""
-    return cast("FlowStep", flow.async_create_entry(title=title, data=data))
+    return cast(
+        "FlowStep",
+        flow.async_create_entry(title=title, data=data, unique_id=unique_id),
+    )
 
 
 def update_subentry(
-    flow: ConfigSubentryFlow, title: str, data: Mapping[str, object]
+    flow: ConfigSubentryFlow,
+    title: str,
+    data: Mapping[str, object],
+    unique_id: str | None = None,
 ) -> FlowStep:
-    """Replace the title and data of the changed item and finish the flow.
+    """Replace the title, data and unique_id of the changed item, finish the flow.
 
-    The update listener of the entry then reloads it.
+    None is the stored unique_id of every item that has none. The update listener
+    of the entry then reloads it.
     """
     return cast(
         "FlowStep",
@@ -298,6 +370,7 @@ def update_subentry(
             flow._get_reconfigure_subentry(),
             title=title,
             data=data,
+            unique_id=unique_id,
             # The default reason has the same key, but Home Assistant then shows its
             # own general text instead of the one of the integration.
             reason="reconfigure_successful",

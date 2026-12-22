@@ -129,3 +129,58 @@
 - **Odpowiedź**: „tak comituj”
 - **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
 - **Zapisano w**: —
+
+### P8 — Edycja pomieszczenia, którego strefę usunięto
+
+- **Status**: zamknięte
+- **Krok**: phase-review p5
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Administrator usuwa strefę, a potem otwiera formularz jej pomieszczenia, np. żeby poprawić nazwę. Panel Home Assistant sam wpisuje wtedy pierwszą strefę z listy, bo pole jest wymagane (`custom_components/predictive_regulator/config_flow.py:427`; ten sam mechanizm zaznaczał „On” przy zaworze). Zapis przenosi pomieszczenie razem z zaworem do strefy, której nikt nie wybrał, bez ostrzeżenia. Tak samo jest ze sprzężeniem po usunięciu strefy i ze strefą po usunięciu obiegu. PRD, plan i ADR tego przypadku nie opisują. Co ma zrobić formularz?
+- **Opcje**:
+  - A: Wymagać wyboru. Tylko gdy dotychczasowa strefa albo obieg już nie istnieje, pole otwiera się puste z komunikatem, że trzeba wybrać, a zapis bez wyboru jest odrzucany. Zwykłe dodawanie i edycja zostają bez zmian. Zmienią się `schema.py`, `config_flow.py`, testy i zdanie w `plan.md`.
+  - B: Tylko ostrzec. Formularz otwiera się z komunikatem, że strefa już nie istnieje, ale pierwsza strefa z listy nadal jest wpisana i da się ją zapisać bez zastanowienia. Zmienią się `config_flow.py` i testy.
+  - Rekomendacja: A, bo pomyłka przenosi zawór do innej strefy, a to samo rozwiązanie działa już przy stanie „otwarty” zaworu. Przegrywa, gdy przy jednej strefie w domu dodatkowe kliknięcie ma być zbędne.
+- **Odpowiedź**: „tak”: formularz wymaga wyboru nowej strefy albo obiegu, gdy poprzedni usunięto (A)
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: plan.md: faza 5, kontrakt formularzy
+
+### P9 — Zawór pomieszczenia, którego strefę usunięto
+
+- **Status**: zamknięte
+- **Krok**: phase-review p5
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Dwa pomieszczenia jednej strefy mają wspólny zawór. Administrator usuwa tę strefę i chce przenieść oba pomieszczenia do innej. Formularz odmawia przy każdym z nich, bo zawór „obsługuje pomieszczenie innej strefy”, choć tej strefy już nie ma (`custom_components/predictive_regulator/installation.py`, `room_device_zones`). Trzeba zgadnąć obejście: odpiąć zawór od jednego pomieszczenia, przenieść oba i przypiąć go z powrotem. Zasada z PRD mówi, że zawór należy tylko do jednej strefy, ale nie opisuje strefy usuniętej. Kiedy taki zawór ma być wolny?
+- **Opcje**:
+  - A: Zwolnić zawór, gdy strefa już nie istnieje. Pomieszczenia przenosi się po kolei razem z zaworem. Zanim to nastąpi, zawór może wziąć pomieszczenie innej strefy, a wtedy stare pomieszczenie dostanie zwykły komunikat o zajętym zaworze. Zmienią się `installation.py`, `config_flow.py` i testy.
+  - B: Trzymać zawór przy starych pomieszczeniach i dopisać w komunikacie, że trzeba go tam najpierw odpiąć. Nikt go nie przejmie, ale przeniesienie trzech pomieszczeń to pięć zapisów zamiast trzech. Zmienią się `translations/en.json` i testy.
+  - Rekomendacja: A, bo usunięta strefa nie wróci, a dwie istniejące strefy i tak nie dostaną wspólnego zaworu. Przegrywa, gdy ważniejsze jest, żeby nikt nie przypisał zaworu gdzie indziej przed naprawą starych pomieszczeń.
+- **Odpowiedź**: „tak”: zawór jest wolny, gdy strefa jego pomieszczeń już nie istnieje (A)
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: plan.md: Mapa zmiany, reguła urządzeń pomieszczenia (N6), i faza 5, kontrakt formularzy
+
+### P10 — Zgoda na commit pomieszczeń i sprzężeń
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Formularze pomieszczeń i sprzężeń między strefami (zmiana installation-config) są gotowe, przejrzane i sprawdzone w panelu testowego HA; lint, typy, 330 testów i hassfest przechodzą. Czy zacommitować je lokalnie na `main` z wiadomością niżej? Pliki: w `custom_components/predictive_regulator/`: `config_flow.py`, `const.py`, `installation.py`, `models.py`, `schema.py`, `translations/en.json`; w `tests/`: `test_subentry_flows.py`, `test_installation_model.py`, `test_package.py`; w `context/changes/installation-config/`: `plan.md`, `orkiestrator.md`, `pytania.md`, `reviews/impl-review-phase-5.md`, `follow-ups/review-fixes.md` oraz w `evidence/`: raport testu, 44 zrzuty `p5-*.jpg`, `wyniki-weryfikacji.jsonl` i 16 logów `wynik-*p5*.log`. Poza commitem zostają `docs/analizy/` i `tools/`.
+
+  ```
+  feat(installation-config): Add rooms and thermal couplings as subentries (p5)
+
+  - config_flow.py, schema.py: forms to add and change rooms and couplings; a removed zone or circuit must be replaced by a chosen one, nothing is preselected
+  - installation.py, models.py: a zone takes the devices of its rooms; a valve switch serves one existing zone and a sensor one room; a coupling is an unordered pair of two zones
+  - translations/en.json: texts of the forms, errors and aborts
+  - tests: subentry flows, model rules, removed zones and circuits, required translation keys
+  - context/changes/installation-config: progress, review report, follow-ups, manual panel test and check logs
+  ```
+- **Opcje**:
+  - A: Zacommitować dokładnie te pliki z tą wiadomością, bez pusha. Potem rusza ostatnia część: zgłoszenia w Naprawach.
+  - B: Nie commitować teraz i poprawić wiadomość albo listę plików według uwag właściciela. Następny krok czeka.
+  - Rekomendacja: A, bo całość jest sprawdzona, a zgłoszenia w Naprawach zmienią te same pliki. Przegrywa, gdy właściciel chce najpierw obejrzeć formularze w testowym HA.
+- **Odpowiedź**: „tak comituj”
+- **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
+- **Zapisano w**: —
