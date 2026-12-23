@@ -1,0 +1,55 @@
+1) Agreement of weather sources (time points of the HA weather entity in the span, n=172)
+   T: met.no(HA) - OpenMeteo forecast: mean difference +1.33 °C, mean |difference| 1.39, max |d.| 3.9, r=0.960
+   T: met.no(HA) - OpenMeteo archive: mean difference +0.91 °C, mean |difference| 0.92, max |d.| 2.1, r=0.991
+   T: forecast - archive: mean difference -0.41 °C, mean |difference| 0.76, max |d.| 3.5, r=0.962
+   cloud cover met.no - forecast: mean -15.1 pp, mean |d.| 20.3 pp, r=0.68 (n=172)
+   cloud cover met.no - archive: mean +0.9 pp, mean |d.| 3.1 pp, r=0.98 (n=172)
+   cloud cover forecast - archive: mean +16.0 pp, mean |d.| 19.6 pp, r=0.70 (n=172)
+   wind met.no (HA, km/h per HA?) vs forecast (m/s): means 10.1 vs 2.4; ratio of means 4.19
+
+2) Daily temperature rise (max 09:00-16:00 local minus T at 08:30 local) vs daily shortwave sum
+   2026-11-07: SW sum archive 1.85 kWh/m2, forecast 1.80; rise gabinet +0.64, strefa_dzienna +1.09 °C; valve strefa_dzienna ON 100% (08:30-16:00)
+   2026-11-08: SW sum archive 1.92 kWh/m2, forecast 1.62; rise gabinet +0.69, strefa_dzienna +1.57 °C; valve strefa_dzienna ON 100% (08:30-16:00)
+   2026-11-09: SW sum archive 1.89 kWh/m2, forecast 1.87; rise gabinet +0.87, strefa_dzienna +1.12 °C; valve strefa_dzienna ON 100% (08:30-16:00)
+   2026-11-10: SW sum archive 1.56 kWh/m2, forecast 1.52; rise gabinet +0.44, strefa_dzienna +0.87 °C; valve strefa_dzienna ON 18% (08:30-16:00)
+   2026-11-11: SW sum archive 0.58 kWh/m2, forecast 0.62; rise gabinet +0.04, strefa_dzienna +0.59 °C; valve strefa_dzienna ON 24% (08:30-16:00) [fireplace day, result up to 16:00]
+   2026-11-12: SW sum archive 0.28 kWh/m2, forecast 0.06; rise gabinet +0.11, strefa_dzienna -0.03 °C; valve strefa_dzienna ON 20% (08:30-16:00)
+   2026-11-13: SW sum archive 0.61 kWh/m2, forecast 0.36; rise gabinet +0.18, strefa_dzienna +0.09 °C; valve strefa_dzienna ON 20% (08:30-16:00)
+   gabinet: r(rise, SW archive)=0.94, r(.., SW forecast)=0.91, n=7; slope 0.42 °C per kWh/m2 (archive)
+   strefa_dzienna: r(rise, SW archive)=0.93, r(.., SW forecast)=0.91, n=7; slope 0.74 °C per kWh/m2 (archive)
+
+3) Morning spike in strefa_dzienna (06:50-08:15 local)
+   2026-11-07: amplitude +1.08 °C, peak 07:40, max dT/dt +2.09 °C/h; gabinet max dT/dt +0.54; sun at peak: elev. 7.6°, azimuth 129°; archive DNI 07-08/08-09 local 393/590 W/m2, cloud 39/41%; valve=on
+   2026-11-08: amplitude +0.65 °C, peak 07:44, max dT/dt +1.38 °C/h; gabinet max dT/dt +0.25; sun at peak: elev. 7.8°, azimuth 130°; archive DNI 07-08/08-09 local 420/612 W/m2, cloud 1/2%; valve=on
+   2026-11-09: amplitude +0.78 °C, peak 07:44, max dT/dt +1.26 °C/h; gabinet max dT/dt +0.35; sun at peak: elev. 7.6°, azimuth 130°; archive DNI 07-08/08-09 local 408/606 W/m2, cloud 0/0%; valve=on
+   2026-11-10: amplitude +0.57 °C, peak 07:44, max dT/dt +0.95 °C/h; gabinet max dT/dt +0.30; sun at peak: elev. 7.3°, azimuth 130°; archive DNI 07-08/08-09 local 374/562 W/m2, cloud 0/6%; valve=on
+   2026-11-11: amplitude +0.00 °C, peak 06:50, max dT/dt +0.08 °C/h; gabinet max dT/dt +0.18; sun at peak: elev. 0.2°, azimuth 119°; archive DNI 07-08/08-09 local 44/0 W/m2, cloud 100/100%; valve=off
+   2026-11-12: amplitude +0.00 °C, peak 06:50, max dT/dt +0.02 °C/h; gabinet max dT/dt +0.19; sun at peak: elev. -0.0°, azimuth 119°; archive DNI 07-08/08-09 local 0/0 W/m2, cloud 100/100%; valve=off
+   2026-11-13: amplitude +0.04 °C, peak 08:12, max dT/dt +0.16 °C/h; gabinet max dT/dt +0.23; sun at peak: elev. 9.7°, azimuth 136°; archive DNI 07-08/08-09 local 0/0 W/m2, cloud 100/100%; valve=off
+   sunrise (elev. 0°) local: 2026-11-07 06:41, 2026-11-10 06:47, 2026-11-13 06:53
+
+4) Night 00:00-06:00 local: rate vs outdoor temperature (archive), wind, ON share
+   2026-11-07: Tout -2.3 °C, wind 1.3 m/s | gabinet: -0.069 °C/h, Tin-Tout 26.2, ON 100% | strefa_dzienna: -0.096 °C/h, Tin-Tout 26.4, ON 100%
+   2026-11-08: Tout -3.6 °C, wind 0.8 m/s | gabinet: +0.012 °C/h, Tin-Tout 27.6, ON 100% | strefa_dzienna: -0.050 °C/h, Tin-Tout 27.6, ON 100%
+   2026-11-09: Tout -3.5 °C, wind 2.0 m/s | gabinet: -0.048 °C/h, Tin-Tout 27.4, ON 100% | strefa_dzienna: -0.088 °C/h, Tin-Tout 27.6, ON 100%
+   2026-11-10: Tout -3.1 °C, wind 2.5 m/s | gabinet: -0.025 °C/h, Tin-Tout 27.3, ON 100% | strefa_dzienna: -0.056 °C/h, Tin-Tout 27.2, ON 100%
+   2026-11-11: Tout +0.7 °C, wind 4.5 m/s | gabinet: -0.064 °C/h, Tin-Tout 23.0, ON 21% | strefa_dzienna: -0.063 °C/h, Tin-Tout 23.3, ON 25%
+   2026-11-12: Tout -0.3 °C, wind 3.1 m/s | gabinet: -0.061 °C/h, Tin-Tout 24.8, ON 21% | strefa_dzienna: -0.323 °C/h, Tin-Tout 26.5, ON 0% [after fireplace]
+   2026-11-13: Tout +5.0 °C, wind 3.4 m/s | gabinet: -0.041 °C/h, Tin-Tout 18.7, ON 17% | strefa_dzienna: -0.047 °C/h, Tin-Tout 19.4, ON 26%
+   gabinet: r(rate, Tin-Tout)=+0.32, r(rate, wind)=-0.46, r(rate, ON share)=+0.33; n=6 nights (without nights after fireplace)
+   strefa_dzienna: r(rate, Tin-Tout)=-0.44, r(rate, wind)=+0.33, r(rate, ON share)=-0.44; n=6 nights (without nights after fireplace)
+
+5) Hourly regression of dT/dt (°C/h)
+   [archive] gabinet: n=146 h, R2=0.48; b0=-0.065, b(Tin-Tout)=+0.0009 1/h, b(SW h)=+0.141 and b(SW h-1)=-0.097 °C/h per 100 W/m2, b(valve h-1)=+0.007, b(valve h-2)=+0.007 °C/h per full hour ON
+        without valve: R2=0.48; b(Tin-Tout)=+0.0024, b(SW h)=+0.140, b(SW h-1)=-0.093
+   [archive] strefa_dzienna: n=146 h, R2=0.59; b0=-0.050, b(Tin-Tout)=-0.0000 1/h, b(SW h)=+0.309 and b(SW h-1)=-0.239 °C/h per 100 W/m2, b(valve h-1)=+0.007, b(valve h-2)=-0.011 °C/h per full hour ON
+        without valve: R2=0.59; b(Tin-Tout)=-0.0005, b(SW h)=+0.309, b(SW h-1)=-0.240
+   [forecast] gabinet: n=146 h, R2=0.44; b0=-0.135, b(Tin-Tout)=+0.0043 1/h, b(SW h)=+0.126 and b(SW h-1)=-0.078 °C/h per 100 W/m2, b(valve h-1)=+0.000, b(valve h-2)=-0.004 °C/h per full hour ON
+        without valve: R2=0.43; b(Tin-Tout)=+0.0039, b(SW h)=+0.127, b(SW h-1)=-0.079
+   [forecast] strefa_dzienna: n=146 h, R2=0.56; b0=-0.214, b(Tin-Tout)=+0.0082 1/h, b(SW h)=+0.288 and b(SW h-1)=-0.210 °C/h per 100 W/m2, b(valve h-1)=-0.025, b(valve h-2)=-0.028 °C/h per full hour ON
+        without valve: R2=0.56; b(Tin-Tout)=+0.0034, b(SW h)=+0.295, b(SW h-1)=-0.224
+
+6) Valve ON share per local day vs mean Tout (archive), FULL
+   2026-11-11 (24 h): Tout +1.4 °C; gabinet 11%, strefa_dzienna 18%
+   2026-11-12 (24 h): Tout +3.1 °C; gabinet 15%, strefa_dzienna 15%
+   2026-11-13 (14 h): Tout +4.3 °C; gabinet 10%, strefa_dzienna 25%

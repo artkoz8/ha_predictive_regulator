@@ -1,0 +1,51 @@
+End of data: 2026-11-13 13:11Z
+
+=== gabinet ===  setpoints in data: [23.5]; hvac_action in data: ['idle']
+-- BEFORE (valves stood ON (old configuration); sensors valid after the battery swap): 2026-11-06 10:00 local .. 2026-11-10 07:50 local, coverage 5631 min (93.8 h of 93.8 h)
+   T: mean 24.27  std 0.30  min 23.56 (2026-11-07 06:55 local)  max 24.87 (2026-11-08 15:48 local)
+   T quantiles 5/25/50/75/95%: 23.78 24.03 24.28 24.52 24.76
+   deviation from setpoint: mean +0.77  mean |dev| 0.77
+   outside +/-0.5: 80.5% of time (75.5 h); above +0.5: 80.5%; below -0.5: 0.0%
+   minutes with T <= setpoint-0.1 (thermostat ON threshold): 0 min
+   humidity: mean 47.1%  min 39.7  max 55.3
+-- FULL (current regulator): 2026-11-10 08:45 local .. 2026-11-13 14:11 local, coverage 4637 min (77.3 h of 77.4 h)
+   T: mean 24.07  std 0.41  min 23.42 (2026-11-11 09:13 local)  max 24.85 (2026-11-10 11:33 local)
+   T quantiles 5/25/50/75/95%: 23.53 23.67 24.10 24.37 24.73
+   deviation from setpoint: mean +0.57  mean |dev| 0.57
+   outside +/-0.5: 53.4% of time (41.2 h); above +0.5: 53.4%; below -0.5: 0.0%
+   minutes with T <= setpoint-0.1 (thermostat ON threshold): 0 min
+   humidity: mean 48.9%  min 42.0  max 57.3
+-- FULL without fireplace windows: 2026-11-10 08:45 local .. 2026-11-13 14:11 local, coverage 3437 min (57.3 h of 77.4 h)
+   T: mean 23.98  std 0.40  min 23.42 (2026-11-11 09:13 local)  max 24.85 (2026-11-10 11:33 local)
+   T quantiles 5/25/50/75/95%: 23.51 23.62 23.87 24.29 24.74
+   deviation from setpoint: mean +0.48  mean |dev| 0.48
+   outside +/-0.5: 40.3% of time (23.1 h); above +0.5: 40.3%; below -0.5: 0.0%
+   minutes with T <= setpoint-0.1 (thermostat ON threshold): 0 min
+   humidity: mean 48.9%  min 42.0  max 57.3
+   STAT check (recorder hourly, FULL, 77 h): mean of means 24.07, min 23.42, max 24.85
+
+=== strefa_dzienna ===  setpoints in data: [23.5]; hvac_action in data: ['idle']
+-- BEFORE (valves stood ON (old configuration); sensors valid after the battery swap): 2026-11-06 10:00 local .. 2026-11-10 07:50 local, coverage 5631 min (93.8 h of 93.8 h)
+   T: mean 24.69  std 0.59  min 23.76 (2026-11-07 06:49 local)  max 26.07 (2026-11-08 14:04 local)
+   T quantiles 5/25/50/75/95%: 23.88 24.17 24.62 25.20 25.69
+   deviation from setpoint: mean +1.19  mean |dev| 1.19
+   outside +/-0.5: 86.9% of time (81.6 h); above +0.5: 86.9%; below -0.5: 0.0%
+   minutes with T <= setpoint-0.1 (thermostat ON threshold): 0 min
+   humidity: mean 46.5%  min 40.8  max 52.4
+-- FULL (current regulator): 2026-11-10 08:45 local .. 2026-11-13 14:11 local, coverage 4647 min (77.5 h of 77.4 h)
+   T: mean 24.93  std 1.24  min 23.70 (2026-11-11 09:13 local)  max 29.92 (2026-11-11 20:43 local)
+   T quantiles 5/25/50/75/95%: 23.79 24.26 24.51 25.04 28.13
+   deviation from setpoint: mean +1.43  mean |dev| 1.43
+   outside +/-0.5: 88.7% of time (68.7 h); above +0.5: 88.7%; below -0.5: 0.0%
+   minutes with T <= setpoint-0.1 (thermostat ON threshold): 0 min
+   humidity: mean 46.5%  min 40.3  max 56.3
+-- FULL without fireplace windows: 2026-11-10 08:45 local .. 2026-11-13 14:11 local, coverage 3447 min (57.5 h of 77.4 h)
+   T: mean 24.41  std 0.38  min 23.70 (2026-11-11 09:13 local)  max 25.40 (2026-11-10 12:03 local)
+   T quantiles 5/25/50/75/95%: 23.76 24.22 24.33 24.70 25.05
+   deviation from setpoint: mean +0.91  mean |dev| 0.91
+   outside +/-0.5: 84.7% of time (48.7 h); above +0.5: 84.7%; below -0.5: 0.0%
+   minutes with T <= setpoint-0.1 (thermostat ON threshold): 0 min
+   humidity: mean 47.8%  min 41.6  max 56.3
+   STAT check (recorder hourly, FULL, 77 h): mean of means 24.94, min 23.70, max 29.92
+
+STAT keys: ['sensor.gniazdo_wtyczka_dom_02_power', 'sensor.pochodna_temperatury_gabinet', 'sensor.pochodna_temperatury_w_s_dzienna', 'sensor.sensor_temperatury_i_wilgotnosci_1_humidity', 'sensor.sensor_temperatury_i_wilgotnosci_1_temperature', 'sensor.sensor_temperatury_i_wilgotnosci_2_humidity', 'sensor.sensor_temperatury_i_wilgotnosci_2_temperature']

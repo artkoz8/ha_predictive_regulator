@@ -1,0 +1,50 @@
+{
+ "a8.gabinet.mass.activations": {
+  "desc": "flag activations",
+  "value": 29
+ },
+ "a8.gabinet.mass.dev_median_c": {
+  "desc": "median T - setpoint at activation [degC]",
+  "value": 0.6700000000000017
+ },
+ "a8.gabinet.periodic.activations": {
+  "desc": "flag activations",
+  "value": 9
+ },
+ "a8.gabinet.periodic.dev_median_c": {
+  "desc": "median T - setpoint at activation [degC]",
+  "value": 0.6900000000000013
+ },
+ "a8.gabinet.valve_on_above_band_pct": {
+  "desc": "share of valve ON minutes above the band [%]",
+  "value": 55.02555366269165
+ },
+ "a8.gabinet.valve_on_minutes": {
+  "desc": "valve ON minutes",
+  "value": 587
+ },
+ "a8.strefa_dzienna.mass.activations": {
+  "desc": "flag activations",
+  "value": 2
+ },
+ "a8.strefa_dzienna.mass.dev_median_c": {
+  "desc": "median T - setpoint at activation [degC]",
+  "value": 1.459999999999999
+ },
+ "a8.strefa_dzienna.periodic.activations": {
+  "desc": "flag activations",
+  "value": 26
+ },
+ "a8.strefa_dzienna.periodic.dev_median_c": {
+  "desc": "median T - setpoint at activation [degC]",
+  "value": 0.8300000000000001
+ },
+ "a8.strefa_dzienna.valve_on_above_band_pct": {
+  "desc": "share of valve ON minutes above the band [%]",
+  "value": 85.95890410958904
+ },
+ "a8.strefa_dzienna.valve_on_minutes": {
+  "desc": "valve ON minutes",
+  "value": 876
+ }
+}

@@ -1,0 +1,62 @@
+entity_id,nazwa,strefa_pomieszczenie,rola,jednostka,zrodlo_ustalenia
+sensor.sensor_temperatury_i_wilgotnosci_1_temperature,Temperatura (czujnik 1),gabinet (dom_gabinet),temp. powietrza (źródło dla climate.gabinet),°C,core.entity_registry + core.restore_state; PM-001; helpery_config_entries.json (target_sensor)
+sensor.sensor_temperatury_i_wilgotnosci_2_temperature,Temperatura (czujnik 2),strefa dzienna (dom_pokoj_dzienny),temp. powietrza (źródło dla climate.strefa_dzienna),°C,core.entity_registry + core.restore_state; PM-001; helpery_config_entries.json (target_sensor)
+sensor.sensor_temperatury_i_wilgotnosci_1_humidity,Wilgotność (czujnik 1),gabinet,inne (wilgotność powietrza),%,"core.entity_registry (jq, ha-ro)"
+sensor.sensor_temperatury_i_wilgotnosci_2_humidity,Wilgotność (czujnik 2),strefa dzienna,inne (wilgotność powietrza),%,"core.entity_registry (jq, ha-ro)"
+sensor.sensor_temperatury_i_wilgotnosci_1_battery,Bateria czujnika 1,gabinet,inne (bateria),%,"core.entity_registry (jq, ha-ro)"
+sensor.sensor_temperatury_i_wilgotnosci_2_battery,Bateria czujnika 2,strefa dzienna,inne (bateria),%,"core.entity_registry (jq, ha-ro)"
+climate.gabinet,Gabinet (generic_thermostat),gabinet,"nastawa (atrybut temperature) i hvac_action; grzejnik = switch.virtual_elektrozawor_ogrzewania_gabinet; min 23,0 max 24,0 hot/cold_tol 0,1; min_cycle_duration 30 min",°C,"core.entity_registry (jq, ha-ro); helpery_config_entries.json"
+climate.strefa_dzienna,Strefa dzienna (generic_thermostat),strefa dzienna,"nastawa (atrybut temperature) i hvac_action; grzejnik = switch.virtual_elektrozawor_ogrzewania_s_dzienna; min 23,0 max 24,0 hot/cold_tol 0,1; min_cycle_duration 30 min",°C,"core.entity_registry (jq, ha-ro); helpery_config_entries.json"
+switch.elektrozawory_rozdzielnica_dol_l1,Elektrozawór ogrzewania - gabinet,gabinet,"zawór/przełącznik obiegu (ON = otwarty, przyjęte w PM-001)",on/off,"core.entity_registry (jq, ha-ro); PM-001"
+switch.elektrozawory_rozdzielnica_dol_l2,Elektrozawór ogrzewania - s.dzienna,strefa dzienna,"zawór/przełącznik obiegu (ON = otwarty, przyjęte w PM-001)",on/off,"core.entity_registry (jq, ha-ro); PM-001"
+switch.virtual_elektrozawor_ogrzewania_gabinet,Virtual-Elektrozawór - gabinet,gabinet,inne (wirtualny grzejnik termostatu = input_boolean.rzadanie_otworzenia_zaworu_gabinet),on/off,konfiguracja/switch_template.yaml
+switch.virtual_elektrozawor_ogrzewania_s_dzienna,Virtual-Elektrozawór - s. dzienna,strefa dzienna,inne (wirtualny grzejnik termostatu = input_boolean.rzadanie_otworzenia_zaworu_s_dzienna),on/off,konfiguracja/switch_template.yaml
+input_boolean.rzadanie_otworzenia_zaworu_gabinet,Żądanie otwarcia zaworu - gabinet,gabinet,inne (flaga sterująca: wyjście termostatu; OR w kontrolerze zaworu),on/off,konfiguracja/automations.yaml
+input_boolean.rzadanie_otworzenia_zaworu_s_dzienna,Żądanie otwarcia zaworu - s. dzienna,strefa dzienna,inne (flaga sterująca: wyjście termostatu; OR w kontrolerze zaworu),on/off,konfiguracja/automations.yaml
+input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_gabinet,Ochrona masy podłogi przed wychłodzeniem - gabinet,gabinet,inne (flaga sterująca: wymusza OTWARCIE zaworu na 15 min po warunkach pochodnych),on/off,konfiguracja/automations.yaml
+input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_s_dzienna,Ochrona masy podłogi przed wychłodzeniem - s. dzienna,strefa dzienna,inne (flaga sterująca: wymusza OTWARCIE zaworu na 30 min po warunkach pochodnych),on/off,konfiguracja/automations.yaml
+input_boolean.okresowe_otworzenia_po_postoju_gabinet,Okresowe otwarcie po postoju - gabinet,gabinet,"inne (flaga sterująca: otwarcie po 3,5 h postoju zaworu, na 13 min)",on/off,konfiguracja/automations.yaml
+input_boolean.okresowe_otworzenia_po_postoju_s_dzienna,Okresowe otwarcie po postoju - s. dzienna,strefa dzienna,"inne (flaga sterująca: otwarcie po 1,5 h postoju zaworu, na 30 min)",on/off,konfiguracja/automations.yaml
+input_boolean.otworz_zawor_gabinet,Otwórz zawór - gabinet,gabinet,inne (flaga ręczna; wyłączana przez wyłączoną automatyzację przegrzania),on/off,konfiguracja/automations.yaml
+input_boolean.otworz_zawor_s_dzienna,Otwórz zawór - s. dzienna,strefa dzienna,inne (flaga ręczna),on/off,konfiguracja/automations.yaml
+input_boolean.ochrona_masy_przed_przegrzaniem_podlogi_gabinet,Ochrona masy przed przegrzaniem - gabinet,gabinet,inne (helper; nie czytany przez żadną automatyzację w konfiguracji),on/off,konfiguracja/automations.yaml (brak odwołań)
+input_boolean.ochrona_masy_przed_przegrzaniem_podlogi_s_dzienna,Ochrona masy przed przegrzaniem - s. dzienna,strefa dzienna,inne (helper; nie czytany przez żadną automatyzację w konfiguracji),on/off,konfiguracja/automations.yaml (brak odwołań)
+input_select.stan_energetyczny_gabinet,Stan energetyczny - gabinet,gabinet,"inne (helper stable/depleting/cold_mass; nie znaleziono automatyzacji, która go zapisuje)",enum,core.restore_state; konfiguracja/automations.yaml (brak odwołań)
+input_select.stan_energetyczny_s_dzienna,Stan energetyczny - s. dzienna,strefa dzienna,inne (jak wyżej),enum,core.restore_state; konfiguracja/automations.yaml (brak odwołań)
+sensor.pochodna_temperatury_gabinet,Pochodna temperatury w gabinet (okno 15 min),gabinet,inne (pochodna temp. powietrza),m°C/h,helpery_config_entries.json (derivative)
+sensor.pochodna_temperatury_w_gabinet_3h,Pochodna temperatury w gabinet - 3h,gabinet,"inne (pochodna temp. powietrza, okno 3 h)",m°C/h,helpery_config_entries.json
+sensor.pochodna_temperatury_w_s_dzienna,Pochodna temperatury w s. dzienna (okno 15 min),strefa dzienna,inne (pochodna temp. powietrza),m°C/h,helpery_config_entries.json
+sensor.pochodna_temperatury_w_s_dzienna_3h,Pochodna temperatury w s. dzienna - 3h,strefa dzienna,"inne (pochodna temp. powietrza, okno 3 h)",m°C/h,helpery_config_entries.json
+automation.elektrozawor_gabinet_glowny_kontroler_stanu,Elektrozawór gabinet - główny kontroler stanu,gabinet,inne (automatyzacja; atrybut last_triggered),,konfiguracja/automations.yaml
+automation.elektrozawor_s_dzienna_glowny_kontroler_stanu,Elektrozawór s.dzienna - główny kontroler stanu,strefa dzienna,inne (automatyzacja),,konfiguracja/automations.yaml
+automation.elektrozawor_gabinet_automatyczne_otwieranie_i_zamykanie_wzgledem_pochodnych_temperatury,Gabinet - ochrona masy wg pochodnych,gabinet,inne (automatyzacja),,konfiguracja/automations.yaml
+automation.elektrozawor_s_dzienna_automatyczne_otwieranie_i_zamykanie_wzgledem_pochodnych_temperatury,S. dzienna - ochrona masy wg pochodnych,strefa dzienna,inne (automatyzacja),,konfiguracja/automations.yaml
+automation.elektrozawor_gabinet_automatyczne_okresowe_otwieranie_i_zamykanie,Gabinet - okresowe otwarcie,gabinet,inne (automatyzacja),,konfiguracja/automations.yaml
+automation.elektrozawor_s_dzienna_automatyczne_okresowe_otwieranie_i_zamykanie,S. dzienna - okresowe otwarcie,strefa dzienna,inne (automatyzacja),,konfiguracja/automations.yaml
+automation.predykcyjna_ochrona_przed_przegrzaniem_s_dzienna,Predykcyjna ochrona przed przegrzaniem - s. dzienna,strefa dzienna,"inne (automatyzacja, stan OFF w restore_state)",,core.restore_state
+sensor.czas_otwarcia_w48h_elektrozawor_ogrzewanie_gabinet,"Czas otwarcia gabinet (history_stats, od 00:00)",gabinet,"inne (czas otwarcia zaworu; nazwa „48h”, okno wg konfiguracji: od północy)",h,R; helpery_config_entries.json
+sensor.czas_otwarcia_w_48h_elektrozawor_ogrzewanie_s_dzienna,"Czas otwarcia s. dzienna (history_stats, od 00:00)",strefa dzienna,inne (czas otwarcia zaworu),h,R; helpery_config_entries.json
+sensor.czas_otwarcia_w48_percent_elektrozawor_ogrzewanie_gabinet,Czas otwarcia gabinet [%],gabinet,inne,%,R
+sensor.czas_otwarcia_w_48_percent_elektrozawor_ogrzewanie_s_dzienna,Czas otwarcia s. dzienna [%],strefa dzienna,inne,%,R
+sensor.avg_temperatura_w_gabinecie,AVG temp. 24 h - gabinet,gabinet,"inne (statistics, średnia liniowa z 24 h)",°C,helpery_config_entries.json
+sensor.avg_temperatura_w_s_dziennej,AVG temp. 24 h - s. dzienna,strefa dzienna,inne,°C,helpery_config_entries.json
+sensor.min_temperatura_w_gabinecie,MIN temp. 24 h - gabinet,gabinet,inne,°C,helpery_config_entries.json
+sensor.min_temperatura_w_s_dziennej,MIN temp. 24 h - s. dzienna,strefa dzienna,inne,°C,helpery_config_entries.json
+weather.forecast_dom,Dom (met.no),dom (zewnętrzne),temp. zewnętrzna / pogoda (integracja met; jedyna encja pogodowa; brak fizycznego czujnika temp. zewnętrznej),°C (atrybut temperature),R
+binary_sensor.czujnik_natezenia_swiatla_oraz_obecnosci_presence,Detekcja obecności w gabinecie (Tuya TS0601),gabinet,"obecność (CZUJNIK ODŁĄCZONY, ostatni kontakt 2026-10-24 14:50 wg PM-001)",on/off,R; PM-001
+sensor.czujnik_natezenia_swiatla_oraz_obecnosci_illuminance,Natężenie oświetlenia w gabinecie,gabinet,"nasłonecznienie/światło (NIE JEST POMIAREM: wartość 0 z pamięci Z2M, PM-001 fakt 6)",lx,R; PM-001
+switch.gabinet_oswietlenie_l1,Oświetlenie gabinet - żyrandol 1/2,gabinet,inne (stan światła; pośredni ślad obecności),on/off,R
+sensor.gniazdo_wtyczka_dom_02_power,Gniazdo wtyczka - dom 02 (Moc),dom; fan.rekuperator_gniazdo_wtyczka_dom_02 wskazuje na rekuperator,pobór mocy (rekuperator wg nazwy encji fan; NIE komputer w gabinecie),W,R
+sensor.gniazdo_wtyczka_dom_02_energy,Gniazdo wtyczka - dom 02 (Energia),dom (rekuperator),pobór mocy (licznik),kWh,R
+light.lampka_w_pokoju_dziennym,Lampka w pokoju dziennym,strefa dzienna,inne (stan światła; pośredni ślad obecności),on/off,R
+light.oswietlenie_w_pokoju_dziennym_1_2,Oświetlenie w pokoju dziennym 1/2,strefa dzienna,inne (stan światła; pośredni ślad obecności),on/off,R
+switch.oswietlenie_pokoj_dzienny_l1,Oświetlenie pokój dzienny L1,strefa dzienna,inne (stan światła),on/off,R
+switch.oswietlenie_pokoj_dzienny_l2,Oświetlenie pokój dzienny L2,strefa dzienna,inne (stan światła),on/off,R
+switch.oswietlenie_pokoj_dzienny_l3,Oświetlenie pokój dzienny L3,strefa dzienna,inne (stan światła),on/off,R
+switch.oswietlenie_pokoj_dzienny_l4,Oświetlenie pokój dzienny L4,strefa dzienna,inne (stan światła),on/off,R
+binary_sensor.detektor_obecnosci_w_sieni_occupancy,Obecność w sieni,"sień (parter, niesterowana)","obecność (sąsiednie pomieszczenie, nie strefa dzienna ani gabinet)",on/off,R
+binary_sensor.pir_schody_dol_occupancy,PIR Schody - dół,schody,obecność (sąsiednie; schody),on/off,R
+binary_sensor.pir_schody_gora_occupancy,PIR Schody - góra,schody,obecność (sąsiednie; schody),on/off,R
+sensor.kociol_starty_palnika_pochodna,Kocioł - starty palnika - pochodna,kotłownia,czynnik/kocioł (ręcznie spisywane liczniki; pochodna z input_number),/h,R; PM-001 fakt 10
+input_number.kociol_czas_dzialania_palnika,Kocioł - czas działania palnika (ręczny),kotłownia,czynnik/kocioł (ręcznie spisywane),h,R; PM-001 fakt 10
+input_number.kociol_starty_palnika,Kocioł - starty palnika (ręczny),kotłownia,czynnik/kocioł (ręcznie spisywane),,R; PM-001 fakt 10

@@ -1,0 +1,8 @@
+=== gabinet ===
+  mass: n=29; T - setpoint at activation: min +0.03, median +0.67, max +1.17; derivative 15 min median -90 m°C/h, 3 h median -63 m°C/h
+  periodic: n=9; T - setpoint at activation: min -0.08, median +0.69, max +1.31; derivative 15 min median -67 m°C/h, 3 h median 64 m°C/h
+  valve ON minutes: 587; with T > setpoint+0.5: 323 (55%); within +/-0.5: 264 (45%); below -0.5: 0
+=== strefa_dzienna ===
+  mass: n=2; T - setpoint at activation: min +1.43, median +1.46, max +1.49; derivative 15 min median -300 m°C/h, 3 h median -63 m°C/h
+  periodic: n=26; T - setpoint at activation: min +0.23, median +0.83, max +1.43; derivative 15 min median -0 m°C/h, 3 h median -42 m°C/h
+  valve ON minutes: 876; with T > setpoint+0.5: 753 (86%); within +/-0.5: 123 (14%); below -0.5: 0

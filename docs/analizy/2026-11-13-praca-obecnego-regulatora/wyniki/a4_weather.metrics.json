@@ -1,0 +1,162 @@
+{
+ "a4.gabinet.night_mean_rate_c_per_h": {
+  "desc": "mean night rate [degC/h]",
+  "value": -0.03916252342521855
+ },
+ "a4.gabinet.night_r_rate_dT": {
+  "desc": "r(night rate, Tin-Tout)",
+  "value": 0.32202667621978937
+ },
+ "a4.gabinet.regression_archive.b0": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.06532531340426455
+ },
+ "a4.gabinet.regression_archive.b_dT": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.0008667078414382832
+ },
+ "a4.gabinet.regression_archive.b_sw_h": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.14111867694163394
+ },
+ "a4.gabinet.regression_archive.b_sw_h1": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.09716855259617382
+ },
+ "a4.gabinet.regression_archive.b_valve_h1": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.006848827056556576
+ },
+ "a4.gabinet.regression_archive.b_valve_h2": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.00676352497930355
+ },
+ "a4.gabinet.regression_archive.r2": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.48176556022763184
+ },
+ "a4.gabinet.regression_forecast.b0": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.13460029353417535
+ },
+ "a4.gabinet.regression_forecast.b_dT": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.004277773677958849
+ },
+ "a4.gabinet.regression_forecast.b_sw_h": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.12606179103245166
+ },
+ "a4.gabinet.regression_forecast.b_sw_h1": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.0781411668767579
+ },
+ "a4.gabinet.regression_forecast.b_valve_h1": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.00014812593310410953
+ },
+ "a4.gabinet.regression_forecast.b_valve_h2": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.004295284795880669
+ },
+ "a4.gabinet.regression_forecast.r2": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.43504956335966727
+ },
+ "a4.gabinet.solar_rise_r_archive": {
+  "desc": "r(daily rise, archive SW sum)",
+  "value": 0.942440440528249
+ },
+ "a4.gabinet.solar_rise_slope_c_per_kwh": {
+  "desc": "daily rise per kWh/m2 of archive SW [degC]",
+  "value": 0.4216761580564806
+ },
+ "a4.source.tout_forecast_archive.mean_abs_diff_c": {
+  "desc": "mean |difference| of outdoor temperature [degC]",
+  "value": 0.762326711886305
+ },
+ "a4.source.tout_ha_archive.mean_abs_diff_c": {
+  "desc": "mean |difference| of outdoor temperature [degC]",
+  "value": 0.9200087209302326
+ },
+ "a4.source.tout_ha_forecast.mean_abs_diff_c": {
+  "desc": "mean |difference| of outdoor temperature [degC]",
+  "value": 1.3944588178294572
+ },
+ "a4.strefa_dzienna.morning_spike_mean_amplitude_c": {
+  "desc": "mean morning spike amplitude [degC]",
+  "value": 0.4480041474973509
+ },
+ "a4.strefa_dzienna.night_mean_rate_c_per_h": {
+  "desc": "mean night rate [degC/h]",
+  "value": -0.06651633249725654
+ },
+ "a4.strefa_dzienna.night_r_rate_dT": {
+  "desc": "r(night rate, Tin-Tout)",
+  "value": -0.437540800953514
+ },
+ "a4.strefa_dzienna.regression_archive.b0": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.05029622393912986
+ },
+ "a4.strefa_dzienna.regression_archive.b_dT": {
+  "desc": "hourly regression of dT/dt",
+  "value": -5.894222855538104e-06
+ },
+ "a4.strefa_dzienna.regression_archive.b_sw_h": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.3085988713863732
+ },
+ "a4.strefa_dzienna.regression_archive.b_sw_h1": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.23915833816027576
+ },
+ "a4.strefa_dzienna.regression_archive.b_valve_h1": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.007311074636108914
+ },
+ "a4.strefa_dzienna.regression_archive.b_valve_h2": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.011486488277179945
+ },
+ "a4.strefa_dzienna.regression_archive.r2": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.5852143063075063
+ },
+ "a4.strefa_dzienna.regression_forecast.b0": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.2143787825058164
+ },
+ "a4.strefa_dzienna.regression_forecast.b_dT": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.008193855486825734
+ },
+ "a4.strefa_dzienna.regression_forecast.b_sw_h": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.28824363491371746
+ },
+ "a4.strefa_dzienna.regression_forecast.b_sw_h1": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.20980561993353453
+ },
+ "a4.strefa_dzienna.regression_forecast.b_valve_h1": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.025041321869897815
+ },
+ "a4.strefa_dzienna.regression_forecast.b_valve_h2": {
+  "desc": "hourly regression of dT/dt",
+  "value": -0.02808569454893076
+ },
+ "a4.strefa_dzienna.regression_forecast.r2": {
+  "desc": "hourly regression of dT/dt",
+  "value": 0.5611127676280304
+ },
+ "a4.strefa_dzienna.solar_rise_r_archive": {
+  "desc": "r(daily rise, archive SW sum)",
+  "value": 0.9253963205139007
+ },
+ "a4.strefa_dzienna.solar_rise_slope_c_per_kwh": {
+  "desc": "daily rise per kWh/m2 of archive SW [degC]",
+  "value": 0.7424474496408566
+ }
+}

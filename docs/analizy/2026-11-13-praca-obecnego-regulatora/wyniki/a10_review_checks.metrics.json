@@ -1,0 +1,18 @@
+{
+ "a10.gabinet.fireplace_share_of_out_of_band_pct": {
+  "desc": "share of out-of-band time inside the fireplace windows [%]",
+  "value": 43.977364591754245
+ },
+ "a10.gabinet.noise_std_c_per_h": {
+  "desc": "std of the 10-min difference derivative at night [degC/h]",
+  "value": 0.04570857987478673
+ },
+ "a10.strefa_dzienna.fireplace_share_of_out_of_band_pct": {
+  "desc": "share of out-of-band time inside the fireplace windows [%]",
+  "value": 29.11914583838874
+ },
+ "a10.strefa_dzienna.noise_std_c_per_h": {
+  "desc": "std of the 10-min difference derivative at night [degC/h]",
+  "value": 0.054864551753705214
+ }
+}

@@ -1,0 +1,40 @@
+Period: 2026-11-10 08:45 local .. 2026-11-13 14:11 local (3.23 days)
+
+=== gabinet (switch.elektrozawory_rozdzielnica_dol_l1) ===
+switchings (state changes): 83; openings: 42; per day: 13.0 openings
+ON time share: 12.6%  (ON 9.7 h of 77.4 h); other states: []
+ON length [min] quantiles 5/25/50/75/95: 13.0 14.0 15.0 15.0 15.0  (n=41, min 0.0, max 26.6)
+OFF length [min] quantiles 5/25/50/75/95: 50.0 55.0 65.0 133.9 211.0  (n=41, min 0.0, max 211.0)
+longest OFF: 2026-11-11 16:01 local .. 2026-11-11 19:32 local (3.5 h); 2026-11-11 19:45 local .. 2026-11-11 23:16 local (3.5 h); 2026-11-13 09:20 local .. 2026-11-13 12:51 local (3.5 h)
+  opening cause mass: 29 times, median ON 15.0 min
+  opening cause periodic: 9 times, median ON 14.0 min
+  opening cause no flag (e.g. start/other): 3 times, median ON 0.0 min
+  opening cause manual: 1 times, median ON 26.6 min
+  flag request: 0 activations, total 0.00 h (0.0%), lengths [min]: -
+  flag mass: 29 activations, total 7.25 h (9.4%), lengths [min]: 15
+     gaps between activations [min] q 5/25/50/75/95: 50 55 62 75 290
+     activations per local day: {'2026-11-10': 7, '2026-11-11': 5, '2026-11-12': 13, '2026-11-13': 4}
+     first/last: 2026-11-10 14:33 local / 2026-11-13 05:22 local
+     local hours of activations: [(0, 3), (1, 3), (2, 1), (3, 2), (4, 2), (5, 3), (6, 1), (7, 1), (12, 1), (14, 1), (15, 1), (16, 1), (17, 1), (18, 2), (19, 1), (20, 1), (21, 1), (22, 1), (23, 2)]
+  flag periodic: 9 activations, total 2.03 h (2.6%), lengths [min]: 13 14
+  flag manual: 1 activations, total 0.44 h (0.6%), lengths [min]: 27
+  ON share per local day: 2026-11-10: 13% of 15.2 h; 2026-11-11: 11% of 24.0 h; 2026-11-12: 15% of 24.0 h; 2026-11-13: 10% of 14.2 h
+
+=== strefa_dzienna (switch.elektrozawory_rozdzielnica_dol_l2) ===
+switchings (state changes): 57; openings: 29; per day: 9.0 openings
+ON time share: 18.7%  (ON 14.5 h of 77.4 h); other states: []
+ON length [min] quantiles 5/25/50/75/95: 30.0 30.0 30.0 31.0 31.0  (n=28, min 30.0, max 46.5)
+OFF length [min] quantiles 5/25/50/75/95: 90.0 90.0 90.8 91.0 209.2  (n=28, min 90.0, max 1093.7)
+longest OFF: 2026-11-11 16:19 local .. 2026-11-12 10:32 local (18.2 h); 2026-11-10 08:45 local .. 2026-11-10 13:18 local (4.5 h); 2026-11-10 15:50 local .. 2026-11-10 17:21 local (1.5 h)
+  opening cause periodic: 26 times, median ON 30.5 min
+  opening cause mass: 2 times, median ON 30.0 min
+  opening cause no flag (e.g. start/other): 1 times, median ON 0.5 min
+  flag request: 0 activations, total 0.00 h (0.0%), lengths [min]: -
+  flag mass: 2 activations, total 1.00 h (1.3%), lengths [min]: 30
+     gaps between activations [min] q 5/25/50/75/95: 2684 2684 2684 2684 2684
+     activations per local day: {'2026-11-10': 1, '2026-11-12': 1}
+     first/last: 2026-11-10 13:18 local / 2026-11-12 10:32 local
+     local hours of activations: [(10, 1), (13, 1)]
+  flag periodic: 26 activations, total 13.47 h (17.4%), lengths [min]: 30 31 46
+  flag manual: 2 activations, total 0.45 h (0.6%), lengths [min]: 0 27
+  ON share per local day: 2026-11-10: 20% of 15.2 h; 2026-11-11: 18% of 24.0 h; 2026-11-12: 15% of 24.0 h; 2026-11-13: 25% of 14.2 h

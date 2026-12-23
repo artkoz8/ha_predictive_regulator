@@ -1,0 +1,369 @@
+- id: '1767488808567'
+  alias: Elektrozawór s. dzienna – automatyczne otwieranie i zamykanie, względem pochodnych
+    temperatury
+  description: 'Otwiera elektrozawór jeśli średnia 3h pochodnej < -30, pochodna chwilowa
+    < -50 i temperatura pomieszczenia > ustawionej na termostacie. Czas delay obliczany
+    w zmiennej.
+
+    '
+  triggers:
+  - entity_id:
+    - sensor.pochodna_temperatury_w_s_dzienna_3h
+    - sensor.pochodna_temperatury_w_s_dzienna
+    - sensor.sensor_temperatury_i_wilgotnosci_2_temperature
+    trigger: state
+  conditions:
+  - condition: numeric_state
+    entity_id: sensor.pochodna_temperatury_w_s_dzienna_3h
+    below: -30
+  - condition: numeric_state
+    entity_id: sensor.pochodna_temperatury_w_s_dzienna
+    below: -50
+  - condition: template
+    value_template: "{{ states('sensor.sensor_temperatury_i_wilgotnosci_2_temperature')
+      | float\n   > state_attr('climate.strefa_dzienna', 'temperature') | float }}\n"
+  - condition: state
+    entity_id: switch.elektrozawory_rozdzielnica_dol_l2
+    state: 'off'
+    for:
+      hours: 3
+      minutes: 0
+      seconds: 0
+  - condition: template
+    value_template: '{% set offset = 1.5 %}
+
+      {% set nastawa = state_attr(''climate.strefa_dzienna'', ''temperature'') | float(0)
+      %}
+
+      {% set odczyt = states(''sensor.sensor_temperatury_i_wilgotnosci_2_temperature'')
+      | float(0) %}
+
+
+      {{ odczyt <= (nastawa + offset) }}'
+    alias: Sprawdź czy temperatura przekracza nastawę o offset
+  actions:
+  - target:
+      entity_id: input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_s_dzienna
+    action: input_boolean.turn_on
+    data: {}
+  - delay:
+      hours: 0
+      minutes: 30
+      seconds: 0
+      milliseconds: 0
+  - target:
+      entity_id: input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_s_dzienna
+    action: input_boolean.turn_off
+    data: {}
+  mode: single
+- id: '1767601890753'
+  alias: Elektrozawór s.dzienna – główny kontroler stanu
+  description: 'Otwiera elektrozawór jeśli którakolwiek logika sterująca jest ON,
+    zamyka jeśli wszystkie są OFF
+
+    '
+  triggers:
+  - entity_id:
+    - input_boolean.rzadanie_otworzenia_zaworu_s_dzienna
+    - input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_s_dzienna
+    - input_boolean.okresowe_otworzenia_po_postoju_s_dzienna
+    - input_boolean.otworz_zawor_s_dzienna
+    trigger: state
+  - trigger: state
+    entity_id: switch.elektrozawory_rozdzielnica_dol_l2
+    not_to:
+    - unavailable
+    - unknown
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: /15
+  actions:
+  - variables:
+      otworzyc: "{{\n  is_state('input_boolean.rzadanie_otworzenia_zaworu_s_dzienna',
+        'on')\n  or is_state('input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_s_dzienna',
+        'on')\n  or is_state('input_boolean.okresowe_otworzenia_po_postoju_s_dzienna',
+        'on')\n  or is_state('input_boolean.otworz_zawor_s_dzienna', 'on')\n}}\n"
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ (otworzyc | bool) and not is_state(''switch.elektrozawory_rozdzielnica_dol_l2'', ''on'') }}'
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.elektrozawory_rozdzielnica_dol_l2
+        data: {}
+    - conditions:
+      - condition: template
+        value_template: '{{ not (otworzyc | bool) and not is_state(''switch.elektrozawory_rozdzielnica_dol_l2'', ''off'') }}'
+      sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.elektrozawory_rozdzielnica_dol_l2
+        data: {}
+  mode: restart
+- id: '1767604224038'
+  alias: Elektrozawór s. dzienna – automatyczne okresowe otwieranie i zamykanie
+  description: 'Automatyzacja steruje elektrozaworem rozdzielnicy dolnej L2.
+
+    - Otwiera zawór, jeśli jest wyłączony i minęło co najmniej 1,5 h od ostatniej
+    zmiany stanu, a okresowe otwarcie nie jest już aktywne.
+
+    - Zamknięcie następuje automatycznie po 20 minutach od włączenia okresowego otwarcia.
+
+    '
+  triggers:
+  - alias: Trigger otwierania zaworu
+    id: Trigger otwierania zaworu
+    trigger: template
+    value_template: "{{\n  is_state('switch.elektrozawory_rozdzielnica_dol_l2', 'off')
+      \n  and is_state('input_boolean.okresowe_otworzenia_po_postoju_s_dzienna', 'off')
+      \n  and (as_timestamp(now()) - as_timestamp(states.switch.elektrozawory_rozdzielnica_dol_l2.last_changed)
+      > 5400) \n  and (as_timestamp(now()) - as_timestamp(states.input_boolean.okresowe_otworzenia_po_postoju_s_dzienna.last_changed)
+      > 5400)\n}}"
+  - alias: Trigger zamknięcia zaworu
+    id: Trigger zamknięcia zaworu
+    trigger: template
+    value_template: "{{\n  is_state('input_boolean.okresowe_otworzenia_po_postoju_s_dzienna',
+      'on')\n  and (as_timestamp(now()) - as_timestamp(states.input_boolean.okresowe_otworzenia_po_postoju_s_dzienna.last_changed)
+      > 1800)\n}}"
+  conditions: []
+  actions:
+  - alias: Rządaj okresowego otworzenia zaworu
+    if:
+    - condition: and
+      conditions:
+      - condition: trigger
+        id:
+        - Trigger otwierania zaworu
+      - condition: template
+        value_template: '{% set offset = 1.5 %}
+
+          {% set nastawa = state_attr(''climate.strefa_dzienna'', ''temperature'')
+          | float(0) %}
+
+          {% set odczyt = states(''sensor.sensor_temperatury_i_wilgotnosci_2_temperature'')
+          | float(0) %}
+
+
+          {{ odczyt <= (nastawa + offset) }}'
+    then:
+    - action: input_boolean.turn_on
+      metadata: {}
+      data: {}
+      target:
+        entity_id: input_boolean.okresowe_otworzenia_po_postoju_s_dzienna
+  - alias: Zamknij zawor
+    if:
+    - condition: trigger
+      id:
+      - Trigger zamknięcia zaworu
+    then:
+    - action: input_boolean.turn_off
+      metadata: {}
+      data: {}
+      target:
+        entity_id: input_boolean.okresowe_otworzenia_po_postoju_s_dzienna
+  mode: restart
+- id: '1767619064494'
+  alias: Elektrozawór gabinet – główny kontroler stanu
+  description: 'Otwiera elektrozawór jeśli którakolwiek logika sterująca jest ON,
+    zamyka jeśli wszystkie są OFF
+
+    '
+  triggers:
+  - entity_id:
+    - input_boolean.rzadanie_otworzenia_zaworu_gabinet
+    - input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_gabinet
+    - input_boolean.okresowe_otworzenia_po_postoju_gabinet
+    - input_boolean.otworz_zawor_gabinet
+    trigger: state
+  - trigger: state
+    entity_id: switch.elektrozawory_rozdzielnica_dol_l1
+    not_to:
+    - unavailable
+    - unknown
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: /15
+  conditions: []
+  actions:
+  - variables:
+      otworzyc: "{{\n  is_state('input_boolean.rzadanie_otworzenia_zaworu_gabinet',
+        'on')\n  or is_state('input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_gabinet',
+        'on')\n  or is_state('input_boolean.okresowe_otworzenia_po_postoju_gabinet',
+        'on')\n  or is_state('input_boolean.otworz_zawor_gabinet', 'on')\n}}\n"
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ (otworzyc | bool) and not is_state(''switch.elektrozawory_rozdzielnica_dol_l1'', ''on'') }}'
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.elektrozawory_rozdzielnica_dol_l1
+        data: {}
+    - conditions:
+      - condition: template
+        value_template: '{{ not (otworzyc | bool) and not is_state(''switch.elektrozawory_rozdzielnica_dol_l1'', ''off'') }}'
+      sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.elektrozawory_rozdzielnica_dol_l1
+        data: {}
+  mode: restart
+- id: '1767619702569'
+  alias: Elektrozawór gabinet – automatyczne otwieranie i zamykanie, względem pochodnych
+    temperatury
+  description: 'Otwiera elektrozawór jeśli średnia 3h pochodnej < -30, pochodna chwilowa
+    < -50 i temperatura pomieszczenia > ustawionej na termostacie. Czas delay obliczany
+    w zmiennej.
+
+    '
+  triggers:
+  - entity_id:
+    - sensor.pochodna_temperatury_w_gabinet_3h
+    - sensor.pochodna_temperatury_gabinet
+    - sensor.sensor_temperatury_i_wilgotnosci_1_temperature
+    trigger: state
+  conditions:
+  - condition: numeric_state
+    entity_id: sensor.pochodna_temperatury_w_gabinet_3h
+    below: -30
+  - condition: numeric_state
+    entity_id: sensor.pochodna_temperatury_gabinet
+    below: -50
+  - condition: template
+    value_template: "{{ states('sensor.sensor_temperatury_i_wilgotnosci_1_temperature')
+      | float\n   > state_attr('climate.gabinet', 'temperature') | float }}\n"
+  - condition: state
+    entity_id: switch.elektrozawory_rozdzielnica_dol_l1
+    state: 'off'
+    for:
+      hours: 0
+      minutes: 45
+      seconds: 0
+  actions:
+  - target:
+      entity_id: input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_gabinet
+    action: input_boolean.turn_on
+    data: {}
+  - delay:
+      hours: 0
+      minutes: 15
+      seconds: 0
+      milliseconds: 0
+  - target:
+      entity_id: input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_gabinet
+    action: input_boolean.turn_off
+    data: {}
+  mode: single
+- id: '1767619995827'
+  alias: Elektrozawór gabinet – automatyczne okresowe otwieranie i zamykanie
+  description: 'Automatyzacja steruje elektrozaworem rozdzielnicy dolnej L1.
+
+    - Otwiera zawór, jeśli jest wyłączony i minęło co najmniej 1,5 h od ostatniej
+    zmiany stanu, a okresowe otwarcie nie jest już aktywne.
+
+    - Zamknięcie następuje automatycznie po 20 minutach od włączenia okresowego otwarcia.
+
+    '
+  triggers:
+  - alias: Trigger otwierania zaworu
+    id: Trigger otwierania zaworu
+    trigger: template
+    value_template: "{{\n  is_state('switch.elektrozawory_rozdzielnica_dol_l1', 'off')
+      \n  and is_state('input_boolean.okresowe_otworzenia_po_postoju_gabinet', 'off')
+      \n  and (as_timestamp(now()) - as_timestamp(states.switch.elektrozawory_rozdzielnica_dol_l1.last_changed)
+      > 12600) \n  and (as_timestamp(now()) - as_timestamp(states.input_boolean.okresowe_otworzenia_po_postoju_gabinet.last_changed)
+      > 12600)\n}}"
+  - alias: Trigger zamknięcia zaworu
+    id: Trigger zamknięcia zaworu
+    trigger: template
+    value_template: "{{\n  is_state('input_boolean.okresowe_otworzenia_po_postoju_gabinet',
+      'on')\n  and (as_timestamp(now()) - as_timestamp(states.input_boolean.okresowe_otworzenia_po_postoju_gabinet.last_changed)
+      > 780)\n}}"
+  conditions: []
+  actions:
+  - if:
+    - condition: trigger
+      id:
+      - Trigger otwierania zaworu
+    then:
+    - action: input_boolean.turn_on
+      metadata: {}
+      data: {}
+      target:
+        entity_id: input_boolean.okresowe_otworzenia_po_postoju_gabinet
+    alias: Rządaj okresowego otworzenia zaworu
+  - alias: Zamknij zawor
+    if:
+    - condition: trigger
+      id:
+      - Trigger zamknięcia zaworu
+    then:
+    - action: input_boolean.turn_off
+      metadata: {}
+      data: {}
+      target:
+        entity_id: input_boolean.okresowe_otworzenia_po_postoju_gabinet
+  mode: restart
+- id: '1768642329566'
+  alias: Predykcyjna ochrona przed przegrzaniem - s. dzienna
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.pochodna_temperatury_w_s_dzienna
+    - sensor.pochodna_temperatury_w_s_dzienna_3h
+  conditions:
+  - condition: and
+    conditions:
+    - condition: numeric_state
+      entity_id: sensor.pochodna_temperatury_w_s_dzienna
+      above: 600
+    - condition: numeric_state
+      entity_id: sensor.pochodna_temperatury_w_s_dzienna_3h
+      above: 300
+    enabled: false
+  - condition: template
+    value_template: "{{ \n  states('sensor.pochodna_temperatury_w_s_dzienna') | float
+      > 400.0\n  and states('sensor.pochodna_temperatury_w_s_dzienna_3h') | float
+      > 300.0\n}}"
+    enabled: true
+  actions:
+  - action: input_boolean.turn_off
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - input_boolean.otworz_zawor_s_dzienna
+      - input_boolean.otworz_zawor_gabinet
+  - delay:
+      hours: 2
+      minutes: 30
+      seconds: 0
+      milliseconds: 0
+  - wait_for_trigger:
+    - trigger: template
+      value_template: "{{\n  states('sensor.pochodna_temperatury_w_s_dzienna') | float
+        < -100.0 \n  and states('sensor.pochodna_temperatury_w_s_dzienna_3h') | float
+        < -60.0 \n}}"
+      for:
+        hours: 0
+        minutes: 30
+        seconds: 0
+    continue_on_timeout: true
+    timeout:
+      hours: 2
+      minutes: 30
+      seconds: 0
+      milliseconds: 0
+  - action: input_boolean.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id:
+      - input_boolean.otworz_zawor_s_dzienna
+      - input_boolean.otworz_zawor_gabinet
+  mode: single

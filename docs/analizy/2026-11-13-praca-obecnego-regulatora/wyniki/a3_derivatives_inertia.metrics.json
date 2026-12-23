@@ -1,0 +1,186 @@
+{
+ "a3.gabinet.der15_below_threshold_pct": {
+  "desc": "share of 15-min derivative readings below the mass-protection threshold [%]",
+  "value": 37.8494623655914
+ },
+ "a3.gabinet.der3h_below_threshold_pct": {
+  "desc": "share of 3-h derivative readings below the mass-protection threshold [%]",
+  "value": 41.50537634408602
+ },
+ "a3.gabinet.epoch_day.lag_max_median_min": {
+  "desc": "median lag of the T maximum after opening [min]",
+  "value": 2.0
+ },
+ "a3.gabinet.epoch_day.lag_min_median_min": {
+  "desc": "median lag of the T minimum after opening [min]",
+  "value": 90.0
+ },
+ "a3.gabinet.epoch_day.lag_onset_median_min": {
+  "desc": "median lag of response onset [min]",
+  "value": 22.0
+ },
+ "a3.gabinet.epoch_day.openings": {
+  "desc": "openings in the epoch average",
+  "value": 28
+ },
+ "a3.gabinet.epoch_night.lag_max_median_min": {
+  "desc": "median lag of the T maximum after opening [min]",
+  "value": 0.0
+ },
+ "a3.gabinet.epoch_night.lag_min_median_min": {
+  "desc": "median lag of the T minimum after opening [min]",
+  "value": 90.0
+ },
+ "a3.gabinet.epoch_night.lag_onset_median_min": {
+  "desc": "median lag of response onset [min]",
+  "value": 28.0
+ },
+ "a3.gabinet.epoch_night.openings": {
+  "desc": "openings in the epoch average",
+  "value": 16
+ },
+ "a3.gabinet.night_rate.2026-11-07": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.06923995898619088
+ },
+ "a3.gabinet.night_rate.2026-11-08": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": 0.012304060775108164
+ },
+ "a3.gabinet.night_rate.2026-11-09": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.048196705734257314
+ },
+ "a3.gabinet.night_rate.2026-11-10": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.02519219968410979
+ },
+ "a3.gabinet.night_rate.2026-11-11": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.06352700793178039
+ },
+ "a3.gabinet.night_rate.2026-11-12": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.061227438902509965
+ },
+ "a3.gabinet.night_rate.2026-11-13": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.04112332899008111
+ },
+ "a3.gabinet.night_slope_off.mean": {
+  "desc": "mean dT/dt at night, valve OFF [degC/h]",
+  "value": -0.06315795219988747
+ },
+ "a3.gabinet.night_slope_off.median": {
+  "desc": "median dT/dt at night, valve OFF [degC/h]",
+  "value": -0.05504668546267198
+ },
+ "a3.gabinet.night_slope_off_settled.mean": {
+  "desc": "mean dT/dt at night, valve OFF >=45 min [degC/h]",
+  "value": -0.0608730956663858
+ },
+ "a3.gabinet.night_slope_off_settled.median": {
+  "desc": "median dT/dt at night, valve OFF >=45 min [degC/h]",
+  "value": -0.05386162049404228
+ },
+ "a3.gabinet.night_slope_on.mean": {
+  "desc": "mean dT/dt at night, valve ON [degC/h]",
+  "value": -0.06589672039565296
+ },
+ "a3.gabinet.night_slope_on.median": {
+  "desc": "median dT/dt at night, valve ON [degC/h]",
+  "value": -0.06465096034318021
+ },
+ "a3.strefa_dzienna.der15_below_threshold_pct": {
+  "desc": "share of 15-min derivative readings below the mass-protection threshold [%]",
+  "value": 49.26829268292683
+ },
+ "a3.strefa_dzienna.der3h_below_threshold_pct": {
+  "desc": "share of 3-h derivative readings below the mass-protection threshold [%]",
+  "value": 51.55482815057283
+ },
+ "a3.strefa_dzienna.epoch_day.lag_max_median_min": {
+  "desc": "median lag of the T maximum after opening [min]",
+  "value": 4.0
+ },
+ "a3.strefa_dzienna.epoch_day.lag_min_median_min": {
+  "desc": "median lag of the T minimum after opening [min]",
+  "value": 84.5
+ },
+ "a3.strefa_dzienna.epoch_day.lag_onset_median_min": {
+  "desc": "median lag of response onset [min]",
+  "value": 46.0
+ },
+ "a3.strefa_dzienna.epoch_day.openings": {
+  "desc": "openings in the epoch average",
+  "value": 24
+ },
+ "a3.strefa_dzienna.epoch_night.lag_max_median_min": {
+  "desc": "median lag of the T maximum after opening [min]",
+  "value": 0.0
+ },
+ "a3.strefa_dzienna.epoch_night.lag_min_median_min": {
+  "desc": "median lag of the T minimum after opening [min]",
+  "value": 89.0
+ },
+ "a3.strefa_dzienna.epoch_night.lag_onset_median_min": {
+  "desc": "median lag of response onset [min]",
+  "value": 90.5
+ },
+ "a3.strefa_dzienna.epoch_night.openings": {
+  "desc": "openings in the epoch average",
+  "value": 11
+ },
+ "a3.strefa_dzienna.night_rate.2026-11-07": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.0963154689033434
+ },
+ "a3.strefa_dzienna.night_rate.2026-11-08": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.05017113624271691
+ },
+ "a3.strefa_dzienna.night_rate.2026-11-09": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.08759202454923798
+ },
+ "a3.strefa_dzienna.night_rate.2026-11-10": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.05560333479925146
+ },
+ "a3.strefa_dzienna.night_rate.2026-11-11": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.06284542407126924
+ },
+ "a3.strefa_dzienna.night_rate.2026-11-12": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.3231969275811392
+ },
+ "a3.strefa_dzienna.night_rate.2026-11-13": {
+  "desc": "night-window mean rate [degC/h]",
+  "value": -0.04657060641772024
+ },
+ "a3.strefa_dzienna.night_slope_off.mean": {
+  "desc": "mean dT/dt at night, valve OFF [degC/h]",
+  "value": -0.048701204826182426
+ },
+ "a3.strefa_dzienna.night_slope_off.median": {
+  "desc": "median dT/dt at night, valve OFF [degC/h]",
+  "value": -0.0544755602901203
+ },
+ "a3.strefa_dzienna.night_slope_off_settled.mean": {
+  "desc": "mean dT/dt at night, valve OFF >=45 min [degC/h]",
+  "value": -0.03892710989926339
+ },
+ "a3.strefa_dzienna.night_slope_off_settled.median": {
+  "desc": "median dT/dt at night, valve OFF >=45 min [degC/h]",
+  "value": -0.052094193548385175
+ },
+ "a3.strefa_dzienna.night_slope_on.mean": {
+  "desc": "mean dT/dt at night, valve ON [degC/h]",
+  "value": -0.059607344987410674
+ },
+ "a3.strefa_dzienna.night_slope_on.median": {
+  "desc": "median dT/dt at night, valve ON [degC/h]",
+  "value": -0.05644584097529774
+ }
+}

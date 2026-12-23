@@ -1,0 +1,50 @@
+{
+ "a9.gabinet.hum.interval_median_s": {
+  "desc": "median interval between records [s]",
+  "value": 300.0
+ },
+ "a9.gabinet.hum.records": {
+  "desc": "numeric records in the analysed span",
+  "value": 1485
+ },
+ "a9.gabinet.hum.unavailable": {
+  "desc": "unavailable/unknown markers",
+  "value": 0
+ },
+ "a9.gabinet.temp.interval_median_s": {
+  "desc": "median interval between records [s]",
+  "value": 300.0
+ },
+ "a9.gabinet.temp.records": {
+  "desc": "numeric records in the analysed span",
+  "value": 1079
+ },
+ "a9.gabinet.temp.unavailable": {
+  "desc": "unavailable/unknown markers",
+  "value": 0
+ },
+ "a9.strefa_dzienna.hum.interval_median_s": {
+  "desc": "median interval between records [s]",
+  "value": 300.0
+ },
+ "a9.strefa_dzienna.hum.records": {
+  "desc": "numeric records in the analysed span",
+  "value": 1388
+ },
+ "a9.strefa_dzienna.hum.unavailable": {
+  "desc": "unavailable/unknown markers",
+  "value": 0
+ },
+ "a9.strefa_dzienna.temp.interval_median_s": {
+  "desc": "median interval between records [s]",
+  "value": 300.0
+ },
+ "a9.strefa_dzienna.temp.records": {
+  "desc": "numeric records in the analysed span",
+  "value": 1390
+ },
+ "a9.strefa_dzienna.temp.unavailable": {
+  "desc": "unavailable/unknown markers",
+  "value": 0
+ }
+}

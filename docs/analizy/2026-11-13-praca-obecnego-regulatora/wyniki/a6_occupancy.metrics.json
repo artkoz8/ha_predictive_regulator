@@ -1,0 +1,30 @@
+{
+ "a6.gabinet.airing_events": {
+  "desc": "airing-like events",
+  "value": 4
+ },
+ "a6.gabinet.warming_episode_minutes": {
+  "desc": "total minutes of those episodes",
+  "value": 126
+ },
+ "a6.gabinet.warming_episodes": {
+  "desc": "warming episodes without sun/heating/fireplace",
+  "value": 3
+ },
+ "a6.presence.schody_dol.events": {
+  "desc": "presence on events",
+  "value": 1187
+ },
+ "a6.presence.schody_gora.events": {
+  "desc": "presence on events",
+  "value": 944
+ },
+ "a6.presence.sien.events": {
+  "desc": "presence on events",
+  "value": 546
+ },
+ "a6.strefa_dzienna.airing_events": {
+  "desc": "airing-like events",
+  "value": 1
+ }
+}

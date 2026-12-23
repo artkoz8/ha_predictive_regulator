@@ -1,0 +1,194 @@
+{
+ "a1.gabinet.before.above_band_pct": {
+  "desc": "time above the band [%]",
+  "value": 80.46528147753507
+ },
+ "a1.gabinet.before.below_band_pct": {
+  "desc": "time below the band [%]",
+  "value": 0.0
+ },
+ "a1.gabinet.before.coverage_h": {
+  "desc": "grid coverage [h]",
+  "value": 93.85
+ },
+ "a1.gabinet.before.mean_c": {
+  "desc": "mean air temperature [degC]",
+  "value": 24.271720811961277
+ },
+ "a1.gabinet.before.mean_dev_c": {
+  "desc": "mean deviation from setpoint [degC]",
+  "value": 0.7717208119612763
+ },
+ "a1.gabinet.before.out_of_band_h": {
+  "desc": "time outside the band [h]",
+  "value": 75.51666666666667
+ },
+ "a1.gabinet.before.out_of_band_pct": {
+  "desc": "time outside the band [%]",
+  "value": 80.46528147753507
+ },
+ "a1.gabinet.before.std_c": {
+  "desc": "std of air temperature [degC]",
+  "value": 0.3049924800497463
+ },
+ "a1.gabinet.full.above_band_pct": {
+  "desc": "time above the band [%]",
+  "value": 53.353461289626914
+ },
+ "a1.gabinet.full.below_band_pct": {
+  "desc": "time below the band [%]",
+  "value": 0.0
+ },
+ "a1.gabinet.full.coverage_h": {
+  "desc": "grid coverage [h]",
+  "value": 77.28333333333333
+ },
+ "a1.gabinet.full.mean_c": {
+  "desc": "mean air temperature [degC]",
+  "value": 24.071438777057534
+ },
+ "a1.gabinet.full.mean_dev_c": {
+  "desc": "mean deviation from setpoint [degC]",
+  "value": 0.5714387770575349
+ },
+ "a1.gabinet.full.out_of_band_h": {
+  "desc": "time outside the band [h]",
+  "value": 41.233333333333334
+ },
+ "a1.gabinet.full.out_of_band_pct": {
+  "desc": "time outside the band [%]",
+  "value": 53.353461289626914
+ },
+ "a1.gabinet.full.std_c": {
+  "desc": "std of air temperature [degC]",
+  "value": 0.40852908679315525
+ },
+ "a1.gabinet.full_no_fireplace.above_band_pct": {
+  "desc": "time above the band [%]",
+  "value": 40.32586558044807
+ },
+ "a1.gabinet.full_no_fireplace.below_band_pct": {
+  "desc": "time below the band [%]",
+  "value": 0.0
+ },
+ "a1.gabinet.full_no_fireplace.coverage_h": {
+  "desc": "grid coverage [h]",
+  "value": 57.28333333333333
+ },
+ "a1.gabinet.full_no_fireplace.mean_c": {
+  "desc": "mean air temperature [degC]",
+  "value": 23.975752903555914
+ },
+ "a1.gabinet.full_no_fireplace.mean_dev_c": {
+  "desc": "mean deviation from setpoint [degC]",
+  "value": 0.4757529035559139
+ },
+ "a1.gabinet.full_no_fireplace.out_of_band_h": {
+  "desc": "time outside the band [h]",
+  "value": 23.1
+ },
+ "a1.gabinet.full_no_fireplace.out_of_band_pct": {
+  "desc": "time outside the band [%]",
+  "value": 40.32586558044807
+ },
+ "a1.gabinet.full_no_fireplace.std_c": {
+  "desc": "std of air temperature [degC]",
+  "value": 0.4010069489568193
+ },
+ "a1.strefa_dzienna.before.above_band_pct": {
+  "desc": "time above the band [%]",
+  "value": 86.9117385899485
+ },
+ "a1.strefa_dzienna.before.below_band_pct": {
+  "desc": "time below the band [%]",
+  "value": 0.0
+ },
+ "a1.strefa_dzienna.before.coverage_h": {
+  "desc": "grid coverage [h]",
+  "value": 93.85
+ },
+ "a1.strefa_dzienna.before.mean_c": {
+  "desc": "mean air temperature [degC]",
+  "value": 24.694574240392004
+ },
+ "a1.strefa_dzienna.before.mean_dev_c": {
+  "desc": "mean deviation from setpoint [degC]",
+  "value": 1.1945742403920034
+ },
+ "a1.strefa_dzienna.before.out_of_band_h": {
+  "desc": "time outside the band [h]",
+  "value": 81.56666666666666
+ },
+ "a1.strefa_dzienna.before.out_of_band_pct": {
+  "desc": "time outside the band [%]",
+  "value": 86.9117385899485
+ },
+ "a1.strefa_dzienna.before.std_c": {
+  "desc": "std of air temperature [degC]",
+  "value": 0.5928952112732425
+ },
+ "a1.strefa_dzienna.full.above_band_pct": {
+  "desc": "time above the band [%]",
+  "value": 88.68086937809339
+ },
+ "a1.strefa_dzienna.full.below_band_pct": {
+  "desc": "time below the band [%]",
+  "value": 0.0
+ },
+ "a1.strefa_dzienna.full.coverage_h": {
+  "desc": "grid coverage [h]",
+  "value": 77.45
+ },
+ "a1.strefa_dzienna.full.mean_c": {
+  "desc": "mean air temperature [degC]",
+  "value": 24.934464139652132
+ },
+ "a1.strefa_dzienna.full.mean_dev_c": {
+  "desc": "mean deviation from setpoint [degC]",
+  "value": 1.4344641396521294
+ },
+ "a1.strefa_dzienna.full.out_of_band_h": {
+  "desc": "time outside the band [h]",
+  "value": 68.68333333333334
+ },
+ "a1.strefa_dzienna.full.out_of_band_pct": {
+  "desc": "time outside the band [%]",
+  "value": 88.68086937809339
+ },
+ "a1.strefa_dzienna.full.std_c": {
+  "desc": "std of air temperature [degC]",
+  "value": 1.2412850738695589
+ },
+ "a1.strefa_dzienna.full_no_fireplace.above_band_pct": {
+  "desc": "time above the band [%]",
+  "value": 84.74035393095446
+ },
+ "a1.strefa_dzienna.full_no_fireplace.below_band_pct": {
+  "desc": "time below the band [%]",
+  "value": 0.0
+ },
+ "a1.strefa_dzienna.full_no_fireplace.coverage_h": {
+  "desc": "grid coverage [h]",
+  "value": 57.45
+ },
+ "a1.strefa_dzienna.full_no_fireplace.mean_c": {
+  "desc": "mean air temperature [degC]",
+  "value": 24.41165793739776
+ },
+ "a1.strefa_dzienna.full_no_fireplace.mean_dev_c": {
+  "desc": "mean deviation from setpoint [degC]",
+  "value": 0.9116579373977569
+ },
+ "a1.strefa_dzienna.full_no_fireplace.out_of_band_h": {
+  "desc": "time outside the band [h]",
+  "value": 48.68333333333333
+ },
+ "a1.strefa_dzienna.full_no_fireplace.out_of_band_pct": {
+  "desc": "time outside the band [%]",
+  "value": 84.74035393095446
+ },
+ "a1.strefa_dzienna.full_no_fireplace.std_c": {
+  "desc": "std of air temperature [degC]",
+  "value": 0.3788149712447942
+ }
+}

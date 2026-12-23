@@ -1,0 +1,4 @@
+gabinet temp: n=1079 records; interval [s] q 5/25/50/75/95: 299 300 300 600 1499, max 4198; most frequent changes: [(0.02, 512), (0.01, 277), (0.03, 177), (0.04, 62), (0.05, 28)]; smallest non-zero change: 0.01; unavailable/unknown: none
+gabinet hum: n=1485 records; interval [s] q 5/25/50/75/95: 299 300 300 599 900, max 6298; most frequent changes: [(0.1, 793), (0.2, 348), (0.3, 139), (0.4, 66), (0.5, 48)]; smallest non-zero change: 0.1; unavailable/unknown: none
+strefa_dzienna temp: n=1390 records; interval [s] q 5/25/50/75/95: 154 300 300 600 900, max 2400; most frequent changes: [(0.02, 575), (0.01, 284), (0.03, 224), (0.04, 107), (0.05, 67)]; smallest non-zero change: 0.01; unavailable/unknown: none
+strefa_dzienna hum: n=1388 records; interval [s] q 5/25/50/75/95: 300 300 300 600 900, max 2999; most frequent changes: [(0.1, 757), (0.2, 296), (0.3, 114), (0.4, 72), (0.5, 47)]; smallest non-zero change: 0.1; unavailable/unknown: none

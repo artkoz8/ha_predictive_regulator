@@ -1,0 +1,196 @@
+{
+  "description": "Thermal analysis of the current regulator, November 2026. Values taken from encje.csv, konfiguracja-regulatora.yaml and the analyst's results.",
+  "files": {
+    "history": "historia_ha.txt.gz",
+    "weather_forecast": "pogoda.csv",
+    "weather_archive": "pogoda_archive.csv",
+    "regulator_config": "konfiguracja-regulatora.yaml"
+  },
+  "time": {
+    "timezone": "Europe/Warsaw"
+  },
+  "weather": {
+    "latitude": 52.07,
+    "longitude": 22.29,
+    "forecast_past_days": 21,
+    "archive_start": "2026-10-20",
+    "hourly": ["temperature_2m", "relative_humidity_2m", "dew_point_2m", "cloud_cover", "cloud_cover_low",
+               "shortwave_radiation", "direct_radiation", "diffuse_radiation", "direct_normal_irradiance",
+               "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "surface_pressure"]
+  },
+  "periods": {
+    "before": {"start": "2026-11-06T09:00:00Z", "end": "2026-11-10T06:50:00Z",
+               "label": "valves stood ON (old configuration); sensors valid after the battery swap"},
+    "full": {"start": "2026-11-10T07:45:00Z", "end": null,
+             "label": "current regulator chain; end null = last reading of the first zone"}
+  },
+  "control": {
+    "band_c": 0.5,
+    "cold_tolerance_c": 0.1
+  },
+  "zones": {
+    "gabinet": {
+      "temperature": "sensor.sensor_temperatury_i_wilgotnosci_1_temperature",
+      "humidity": "sensor.sensor_temperatury_i_wilgotnosci_1_humidity",
+      "valve": "switch.elektrozawory_rozdzielnica_dol_l1",
+      "climate": "climate.gabinet",
+      "derivative_15min": "sensor.pochodna_temperatury_gabinet",
+      "derivative_3h": "sensor.pochodna_temperatury_w_gabinet_3h",
+      "flag_mass_protection": "input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_gabinet",
+      "flag_periodic": "input_boolean.okresowe_otworzenia_po_postoju_gabinet",
+      "flag_request": "input_boolean.rzadanie_otworzenia_zaworu_gabinet",
+      "flag_manual": "input_boolean.otworz_zawor_gabinet",
+      "mass_protection_derivative_15min_below": -50,
+      "mass_protection_derivative_3h_below": -30
+    },
+    "strefa_dzienna": {
+      "temperature": "sensor.sensor_temperatury_i_wilgotnosci_2_temperature",
+      "humidity": "sensor.sensor_temperatury_i_wilgotnosci_2_humidity",
+      "valve": "switch.elektrozawory_rozdzielnica_dol_l2",
+      "climate": "climate.strefa_dzienna",
+      "derivative_15min": "sensor.pochodna_temperatury_w_s_dzienna",
+      "derivative_3h": "sensor.pochodna_temperatury_w_s_dzienna_3h",
+      "flag_mass_protection": "input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_s_dzienna",
+      "flag_periodic": "input_boolean.okresowe_otworzenia_po_postoju_s_dzienna",
+      "flag_request": "input_boolean.rzadanie_otworzenia_zaworu_s_dzienna",
+      "flag_manual": "input_boolean.otworz_zawor_s_dzienna",
+      "mass_protection_derivative_15min_below": -50,
+      "mass_protection_derivative_3h_below": -30,
+      "periodic_opening_max_above_setpoint_c": 1.5
+    }
+  },
+  "roles": {
+    "fireplace_zone": "strefa_dzienna",
+    "occupancy_zone": "gabinet",
+    "reference_zone": "strefa_dzienna",
+    "morning_zone": "strefa_dzienna",
+    "daytime_valve_zone": "strefa_dzienna"
+  },
+  "weather_entity": "weather.forecast_dom",
+  "presence_sensors": {
+    "schody_dol": "binary_sensor.pir_schody_dol_occupancy",
+    "schody_gora": "binary_sensor.pir_schody_gora_occupancy",
+    "sien": "binary_sensor.detektor_obecnosci_w_sieni_occupancy"
+  },
+  "other_signals": {
+    "occupancy_zone_light": "switch.gabinet_oswietlenie_l1",
+    "power_plug": "sensor.gniazdo_wtyczka_dom_02_power",
+    "occupancy_zone_presence": "binary_sensor.czujnik_natezenia_swiatla_oraz_obecnosci_presence"
+  },
+  "events": {
+    "fireplace_windows": [
+      {"start": "2026-11-11T16:00:00Z", "end": "2026-11-12T12:00:00Z", "label": "fireplace, from a5 detection"}
+    ],
+    "fireplace_exclusion_margin_before_h": 3
+  },
+  "analysis": {
+    "night_hours_local": {"from": 17, "to": 7},
+    "night_window_local": ["00:00", "06:00"],
+    "night_min_minutes": 300,
+    "valve_epoch_lags_min": [-30, 150, 10],
+    "valve_off_settled_min": 45,
+    "solar_day": {"base": "08:30", "from": "09:00", "to": "16:00"},
+    "morning_spike": {"base": "06:50", "end": "08:15", "other_zones_end": "09:00", "weather_hours_local": [7, 8]},
+    "fireplace_detection": {
+      "slope_above_c_per_h": 1.0,
+      "shortwave_below_w_m2": 20,
+      "merge_gap_min": 30,
+      "onset_slope_c_per_h": 0.3,
+      "sunny_shortwave_from_w_m2": 100,
+      "other_zone_slope_c_per_h": 0.5,
+      "other_zone_response_c_per_h": 0.2,
+      "baseline_window": {"start": "2026-11-12T17:00:00Z", "end": "2026-11-13T11:00:00Z"},
+      "recovery_thresholds_c": [26.0, 25.0, 24.5]
+    },
+    "occupancy": {
+      "episode_slope_above_c_per_h": 0.08,
+      "episode_min_minutes": 30,
+      "shortwave_below_w_m2": 30,
+      "humidity_excess_change_hours_local": [6, 9, 13],
+      "airing_rh_drop_pp": 2.0,
+      "airing_window_min": 15,
+      "airing_slope_below_c_per_h": -0.2
+    },
+    "long_term": {
+      "stale_hours_per_day": 12,
+      "jump_c": 1.0,
+      "shortwave_below_w_m2": 20,
+      "min_days": 5
+    }
+  },
+  "review_checks": {
+    "fireplace_onset": {
+      "raw_window": ["2026-11-11 16:40", "2026-11-11 18:30"],
+      "reference_time": "2026-11-11 17:00",
+      "occupancy_baseline_until": "2026-11-11 17:35",
+      "slope_grid": ["2026-11-11 15:00", "2026-11-11 21:00"],
+      "raw_thresholds_c": [0.05, 0.10, 0.20],
+      "slope_half_windows_min": [5, 10, 15],
+      "slope_thresholds_c_per_h": [0.2, 0.3, 0.5]
+    },
+    "presence_window": ["2026-11-08 06:00", "2026-11-08 09:00"],
+    "decay": {
+      "from": "2026-11-11 20:00",
+      "peak_search_readings": 200,
+      "baseline_c": 24.37,
+      "thresholds_c": [27.0, 26.0, 25.0, 24.5]
+    },
+    "noise": {"nights": ["2026-11-11", "2026-11-13"], "difference_min": 10},
+    "cause_window": ["2026-11-11 19:00", "2026-11-12 09:00"]
+  },
+  "export": {
+    "start": "2026-11-01T00:00:00Z",
+    "end": null,
+    "statistics_start": "2026-10-01T00:00:00Z",
+    "state_entities": [
+      "sensor.sensor_temperatury_i_wilgotnosci_1_temperature",
+      "sensor.sensor_temperatury_i_wilgotnosci_2_temperature",
+      "sensor.sensor_temperatury_i_wilgotnosci_1_humidity",
+      "sensor.sensor_temperatury_i_wilgotnosci_2_humidity",
+      "switch.elektrozawory_rozdzielnica_dol_l1",
+      "switch.elektrozawory_rozdzielnica_dol_l2",
+      "switch.virtual_elektrozawor_ogrzewania_gabinet",
+      "switch.virtual_elektrozawor_ogrzewania_s_dzienna",
+      "input_boolean.rzadanie_otworzenia_zaworu_gabinet",
+      "input_boolean.rzadanie_otworzenia_zaworu_s_dzienna",
+      "input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_gabinet",
+      "input_boolean.ochrona_masy_przed_wyziebieniem_podlogi_s_dzienna",
+      "input_boolean.okresowe_otworzenia_po_postoju_gabinet",
+      "input_boolean.okresowe_otworzenia_po_postoju_s_dzienna",
+      "input_boolean.otworz_zawor_gabinet",
+      "input_boolean.otworz_zawor_s_dzienna",
+      "sensor.pochodna_temperatury_gabinet",
+      "sensor.pochodna_temperatury_w_gabinet_3h",
+      "sensor.pochodna_temperatury_w_s_dzienna",
+      "sensor.pochodna_temperatury_w_s_dzienna_3h",
+      "switch.gabinet_oswietlenie_l1",
+      "sensor.gniazdo_wtyczka_dom_02_power",
+      "light.lampka_w_pokoju_dziennym",
+      "light.oswietlenie_w_pokoju_dziennym_1_2",
+      "switch.oswietlenie_pokoj_dzienny_l1",
+      "switch.oswietlenie_pokoj_dzienny_l2",
+      "switch.oswietlenie_pokoj_dzienny_l3",
+      "switch.oswietlenie_pokoj_dzienny_l4",
+      "binary_sensor.detektor_obecnosci_w_sieni_occupancy",
+      "binary_sensor.pir_schody_dol_occupancy",
+      "binary_sensor.pir_schody_gora_occupancy",
+      "input_number.kociol_czas_dzialania_palnika",
+      "input_number.kociol_starty_palnika",
+      "input_select.stan_energetyczny_gabinet",
+      "input_select.stan_energetyczny_s_dzienna"
+    ],
+    "attribute_entities": ["climate.gabinet", "climate.strefa_dzienna", "weather.forecast_dom"],
+    "attributes": ["temperature", "current_temperature", "hvac_action", "cloud_coverage", "wind_speed", "humidity"],
+    "statistic_ids": [
+      "sensor.sensor_temperatury_i_wilgotnosci_1_humidity",
+      "sensor.pochodna_temperatury_w_s_dzienna",
+      "sensor.gniazdo_wtyczka_dom_02_power",
+      "sensor.sensor_temperatury_i_wilgotnosci_1_temperature",
+      "sensor.pochodna_temperatury_gabinet",
+      "sensor.sensor_temperatury_i_wilgotnosci_2_humidity",
+      "sensor.sensor_temperatury_i_wilgotnosci_2_temperature"
+    ],
+    "statistics_round_decimals": 3,
+    "file_name": "historia_ha.txt.gz"
+  }
+}

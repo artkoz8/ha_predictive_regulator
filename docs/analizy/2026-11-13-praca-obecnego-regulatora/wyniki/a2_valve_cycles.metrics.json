@@ -1,0 +1,134 @@
+{
+ "a2.gabinet.cause.manual": {
+  "desc": "openings by cause",
+  "value": 1
+ },
+ "a2.gabinet.cause.mass": {
+  "desc": "openings by cause",
+  "value": 29
+ },
+ "a2.gabinet.cause.no": {
+  "desc": "openings by cause",
+  "value": 3
+ },
+ "a2.gabinet.cause.periodic": {
+  "desc": "openings by cause",
+  "value": 9
+ },
+ "a2.gabinet.flag.manual.count": {
+  "desc": "flag activations",
+  "value": 1
+ },
+ "a2.gabinet.flag.manual.hours": {
+  "desc": "flag ON time [h]",
+  "value": 0.44277777777777777
+ },
+ "a2.gabinet.flag.mass.count": {
+  "desc": "flag activations",
+  "value": 29
+ },
+ "a2.gabinet.flag.mass.hours": {
+  "desc": "flag ON time [h]",
+  "value": 7.25
+ },
+ "a2.gabinet.flag.periodic.count": {
+  "desc": "flag activations",
+  "value": 9
+ },
+ "a2.gabinet.flag.periodic.hours": {
+  "desc": "flag ON time [h]",
+  "value": 2.033333333333333
+ },
+ "a2.gabinet.flag.request.count": {
+  "desc": "flag activations",
+  "value": 0
+ },
+ "a2.gabinet.flag.request.hours": {
+  "desc": "flag ON time [h]",
+  "value": 0.0
+ },
+ "a2.gabinet.off_median_min": {
+  "desc": "median OFF length [min]",
+  "value": 64.98333333333333
+ },
+ "a2.gabinet.on_median_min": {
+  "desc": "median ON length [min]",
+  "value": 15.0
+ },
+ "a2.gabinet.on_share_pct": {
+  "desc": "valve ON time share [%]",
+  "value": 12.569491768587927
+ },
+ "a2.gabinet.openings": {
+  "desc": "valve openings",
+  "value": 42
+ },
+ "a2.gabinet.openings_per_day": {
+  "desc": "valve openings per day",
+  "value": 13.015315089128798
+ },
+ "a2.strefa_dzienna.cause.mass": {
+  "desc": "openings by cause",
+  "value": 2
+ },
+ "a2.strefa_dzienna.cause.no": {
+  "desc": "openings by cause",
+  "value": 1
+ },
+ "a2.strefa_dzienna.cause.periodic": {
+  "desc": "openings by cause",
+  "value": 26
+ },
+ "a2.strefa_dzienna.flag.manual.count": {
+  "desc": "flag activations",
+  "value": 2
+ },
+ "a2.strefa_dzienna.flag.manual.hours": {
+  "desc": "flag ON time [h]",
+  "value": 0.44805555555555554
+ },
+ "a2.strefa_dzienna.flag.mass.count": {
+  "desc": "flag activations",
+  "value": 2
+ },
+ "a2.strefa_dzienna.flag.mass.hours": {
+  "desc": "flag ON time [h]",
+  "value": 1.0
+ },
+ "a2.strefa_dzienna.flag.periodic.count": {
+  "desc": "flag activations",
+  "value": 26
+ },
+ "a2.strefa_dzienna.flag.periodic.hours": {
+  "desc": "flag ON time [h]",
+  "value": 13.474722222222223
+ },
+ "a2.strefa_dzienna.flag.request.count": {
+  "desc": "flag activations",
+  "value": 0
+ },
+ "a2.strefa_dzienna.flag.request.hours": {
+  "desc": "flag ON time [h]",
+  "value": 0.0
+ },
+ "a2.strefa_dzienna.off_median_min": {
+  "desc": "median OFF length [min]",
+  "value": 90.84166666666667
+ },
+ "a2.strefa_dzienna.on_median_min": {
+  "desc": "median ON length [min]",
+  "value": 30.016666666666666
+ },
+ "a2.strefa_dzienna.on_share_pct": {
+  "desc": "valve ON time share [%]",
+  "value": 18.701983429575698
+ },
+ "a2.strefa_dzienna.openings": {
+  "desc": "valve openings",
+  "value": 29
+ },
+ "a2.strefa_dzienna.openings_per_day": {
+  "desc": "valve openings per day",
+  "value": 8.986765180588932
+ }
+}

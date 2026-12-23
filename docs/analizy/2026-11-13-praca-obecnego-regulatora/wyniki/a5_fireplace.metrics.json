@@ -1,0 +1,42 @@
+{
+ "a5.gabinet.rise_c": {
+  "desc": "other zone rise during the main event [degC]",
+  "value": 1.2461388888888898
+ },
+ "a5.strefa_dzienna.candidate_episodes": {
+  "desc": "detected non-solar warming episodes",
+  "value": 2
+ },
+ "a5.strefa_dzienna.decay_time_constant_h": {
+  "desc": "decay time constant [h]",
+  "value": 5.991214760316557
+ },
+ "a5.strefa_dzienna.hours_to_24.5": {
+  "desc": "hours from peak back below 24.5 degC",
+  "value": 28.0
+ },
+ "a5.strefa_dzienna.hours_to_25.0": {
+  "desc": "hours from peak back below 25.0 degC",
+  "value": 13.8
+ },
+ "a5.strefa_dzienna.hours_to_26.0": {
+  "desc": "hours from peak back below 26.0 degC",
+  "value": 6.533333333333333
+ },
+ "a5.strefa_dzienna.max_slope_c_per_h": {
+  "desc": "main event max dT/dt [degC/h]",
+  "value": 3.5720143631592856
+ },
+ "a5.strefa_dzienna.onset": {
+  "desc": "main event onset (local)",
+  "value": "2026-11-11 17:10 local"
+ },
+ "a5.strefa_dzienna.peak_c": {
+  "desc": "main event peak temperature [degC]",
+  "value": 29.9185
+ },
+ "a5.strefa_dzienna.rise_c": {
+  "desc": "main event rise [degC]",
+  "value": 5.6847876254180605
+ }
+}

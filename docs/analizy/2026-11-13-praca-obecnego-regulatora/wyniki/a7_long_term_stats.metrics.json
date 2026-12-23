@@ -1,0 +1,26 @@
+{
+ "a7.gabinet.days_used": {
+  "desc": "days usable for the daily regression",
+  "value": 4
+ },
+ "a7.gabinet.jump_hours": {
+  "desc": "hours with a non-solar jump",
+  "value": 0
+ },
+ "a7.gabinet.stale_days": {
+  "desc": "days with stale readings",
+  "value": 36
+ },
+ "a7.strefa_dzienna.days_used": {
+  "desc": "days usable for the daily regression",
+  "value": 4
+ },
+ "a7.strefa_dzienna.jump_hours": {
+  "desc": "hours with a non-solar jump",
+  "value": 8
+ },
+ "a7.strefa_dzienna.stale_days": {
+  "desc": "days with stale readings",
+  "value": 33
+ }
+}
