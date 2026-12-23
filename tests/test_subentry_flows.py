@@ -45,6 +45,7 @@ from custom_components.predictive_regulator.models import (
     ExclusionReason,
     ItemKind,
     OpenState,
+    Reference,
     Room,
     Zone,
 )
@@ -712,8 +713,9 @@ async def test_removing_a_circuit_leaves_its_zone_out_of_the_model(
     model = _model(entry)
     assert model.circuits == (Circuit(upper_id, "Upper floor"),)
     assert model.zones == ()
+    reason = ExclusionReason.MISSING_CIRCUIT
     assert model.exclusions == (
-        Exclusion(zone_id, ItemKind.ZONE, ExclusionReason.MISSING_CIRCUIT),
+        Exclusion(zone_id, ItemKind.ZONE, reason, (Reference(reason),)),
     )
     form = await _start(hass, entry, SUBENTRY_ZONE, zone_id)
     _assert_form(form, "reconfigure", {CONF_CIRCUIT_ID: "missing_circuit"})
@@ -1293,8 +1295,9 @@ async def test_stored_uuid_is_not_an_entity_id(
     await hass.async_block_till_done()
 
     assert _model(entry).devices == ()
+    reason = ExclusionReason.MISSING_ENTITY
     assert _model(entry).exclusions == (
-        Exclusion(device_id, ItemKind.DEVICE, ExclusionReason.MISSING_ENTITY),
+        Exclusion(device_id, ItemKind.DEVICE, reason, (Reference(reason, uuid),)),
     )
 
 
@@ -1313,8 +1316,11 @@ async def test_registry_change_reaches_the_model_with_the_next_reload(
     await hass.async_block_till_done()
 
     assert _model(entry).devices == ()
+    reason = ExclusionReason.ENTITY_DISABLED
     assert _model(entry).exclusions == (
-        Exclusion(device_id, ItemKind.DEVICE, ExclusionReason.ENTITY_DISABLED),
+        Exclusion(
+            device_id, ItemKind.DEVICE, reason, (Reference(reason, "switch.valve"),)
+        ),
     )
 
 
@@ -1709,7 +1715,9 @@ async def test_change_of_a_room_keeps_a_device_left_out_of_the_model(
     stored = _data(_item(entry, SUBENTRY_ROOM, "Lounge"))
     assert stored[CONF_DEVICE_IDS] == [valve_id]
     assert _model(entry).rooms == (Room(room_id, "Lounge", day_id, ()),)
-    assert Exclusion(room_id, ItemKind.ROOM, ExclusionReason.MISSING_DEVICE) in (
+    reason = ExclusionReason.MISSING_DEVICE
+    left_out = Reference(reason, "Valve")
+    assert Exclusion(room_id, ItemKind.ROOM, reason, (left_out,)) in (
         _model(entry).exclusions
     )
     # Its zone rule holds while it is disabled.
@@ -2005,8 +2013,10 @@ async def test_coupling_of_a_removed_zone_stays_out_of_the_model(
     new_night_id = await _add_zone(hass, entry, "Night", circuit_id)
 
     assert _model(entry).couplings == ()
+    # The new zone has the old name, but the coupling does not refer to it.
+    reason = ExclusionReason.MISSING_ZONE
     assert _model(entry).exclusions == (
-        Exclusion(coupling_id, ItemKind.COUPLING, ExclusionReason.MISSING_ZONE),
+        Exclusion(coupling_id, ItemKind.COUPLING, reason, (Reference(reason),)),
     )
     form = await _start(hass, entry, SUBENTRY_COUPLING, coupling_id)
     assert list(_suggested_values(form).values()) == [day_id]

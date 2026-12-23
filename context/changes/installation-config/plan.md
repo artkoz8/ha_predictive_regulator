@@ -749,31 +749,31 @@ Brak. Integracja nie jest instalowana na produkcji (minimum HA 2026.12.0, produk
 
 #### Automated
 
-- [x] 5.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
-- [x] 5.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
-- [x] 5.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
-- [x] 5.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 5.5 Reguły N1, N3, N6 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- [x] 5.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"` — b67653f
+- [x] 5.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests` — b67653f
+- [x] 5.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest` — b67653f
+- [x] 5.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — b67653f
+- [x] 5.5 Reguły N1, N3, N6 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji) — b67653f
 
 #### Manual
 
-- [x] 5.6 W testowym HA da się dodać dwie strefy, trzy pomieszczenia (dwa w jednej strefie ze wspólnym przełącznikiem) i sprzężenie między strefami
-- [x] 5.7 Formularze odrzucają z komunikatem: przełącznik przypisany pomieszczeniu innej strefy, sprzężenie strefy z nią samą i drugie sprzężenie tej samej pary w odwrotnej kolejności
-- [x] 5.8 Dziennik nie ma błędów, a lista encji nie ma żadnej encji `predictive_regulator`
+- [x] 5.6 W testowym HA da się dodać dwie strefy, trzy pomieszczenia (dwa w jednej strefie ze wspólnym przełącznikiem) i sprzężenie między strefami — b67653f
+- [x] 5.7 Formularze odrzucają z komunikatem: przełącznik przypisany pomieszczeniu innej strefy, sprzężenie strefy z nią samą i drugie sprzężenie tej samej pary w odwrotnej kolejności — b67653f
+- [x] 5.8 Dziennik nie ma błędów, a lista encji nie ma żadnej encji `predictive_regulator` — b67653f
 
 ### Phase 6: Martwe odwołania i zgłoszenia w Naprawach
 
 #### Automated
 
-- [ ] 6.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
-- [ ] 6.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
-- [ ] 6.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
-- [ ] 6.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 6.5 Spójna pełna konfiguracja nie daje żadnego zgłoszenia ani encji (test)
-- [ ] 6.6 Reguła N2 przypięta testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- [x] 6.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
+- [x] 6.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
+- [x] 6.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
+- [x] 6.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 6.5 Spójna pełna konfiguracja nie daje żadnego zgłoszenia ani encji (test)
+- [x] 6.6 Reguła N2 przypięta testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 6.7 W testowym HA usunięcie strefy z pomieszczeniem daje w Naprawach zgłoszenie z nazwą pomieszczenia; pozostała konfiguracja działa, a dziennik nie ma błędów
-- [ ] 6.8 Usunięcie encji pomocniczej wskazanej przez urządzenie i przeładowanie integracji daje zgłoszenie z nazwą urządzenia; przywrócenie encji i przeładowanie usuwa zgłoszenie
-- [ ] 6.9 Restart testowego HA ze spójną konfiguracją: wpis załadowany, model zbudowany, brak zgłoszeń integracji
+- [x] 6.7 W testowym HA usunięcie strefy z pomieszczeniem daje w Naprawach zgłoszenie z nazwą pomieszczenia; pozostała konfiguracja działa, a dziennik nie ma błędów
+- [x] 6.8 Usunięcie encji pomocniczej wskazanej przez urządzenie i przeładowanie integracji daje zgłoszenie z nazwą urządzenia; przywrócenie encji i przeładowanie usuwa zgłoszenie
+- [x] 6.9 Restart testowego HA ze spójną konfiguracją: wpis załadowany, model zbudowany, brak zgłoszeń integracji

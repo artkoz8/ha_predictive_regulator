@@ -2,15 +2,15 @@
 # Orkiestrator: installation-config
 
 - **Krok**: commit
-- **Status**: czeka na właściciela: P10
+- **Status**: czeka na właściciela: P11
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 6 z 6 · poprawki: — · bramki: — · zostało: implement p6, impl-review, gates, pre-mr, gotowe
+- **Postęp**: faza 6 z 6 · poprawki: — · bramki: — · zostało: impl-review, gates, pre-mr, gotowe
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: — (repo nie ma zdalnego; praca na lokalnej `main`)
-- **Drzewo przy zapisie**: bb65b5e1eabffc87fbe9812ca7f34c978314589b
-- **HEAD przy zapisie**: 1d970ce6de31e124b74ea800de4a2e5b52454c7b
-- **Drzewo przed fazą**: 29922cc35f52639700ebf4ec8bd486239e850aa7
+- **Drzewo przy zapisie**: 833403226dfd95431e31c79c6905ddc16669a071
+- **HEAD przy zapisie**: b67653fd49545e65e81435aa32c7f3686abdd79b
+- **Drzewo przed fazą**: bb65b5e1eabffc87fbe9812ca7f34c978314589b
 - **Opis MR zapisany**: —
 
 ## Historia
@@ -60,3 +60,9 @@
 | 2026-12-22 23:17 | implement p5 | rozpoczęty | bb65b5e1 | 1d970ce | Test ręczny 5.6–5.8 i usunięta strefa w panelu testowego HA (`ha-dev` zrestartowany), osobny tester |
 | 2026-12-22 23:30 | implement p5 | ukończony | bb65b5e1 | 1d970ce | Kroki ręczne 5.6–5.8 zaliczone, dowód: evidence/manual-panel-test-phase5-2026-12-22.md |
 | 2026-12-22 23:30 | commit | czeka na właściciela: P10 | bb65b5e1 | 1d970ce | Pomieszczenia i sprzężenia |
+| 2026-12-22 23:54 | commit | ukończony | bb65b5e1 | b67653fd | Pomieszczenia i sprzężenia |
+| 2026-12-22 23:54 | implement p6 | rozpoczęty | bb65b5e1 | b67653fd | Martwe odwołania i zgłoszenia w Naprawach |
+| 2026-12-23 00:06 | wyzwalacze p6 | ukończony | 83340322 | b67653f | Skrypt: 0 trafień; zgłoszenia w Naprawach wynikają z planu i mają odpowiednik (zgłoszenie wersji HA) |
+| 2026-12-23 00:06 | implement p6 | rozpoczęty | 83340322 | b67653f | Wiersze 6.1–6.6 odhaczone, kontrole powtórzone w sesji. Test ręczny 6.7–6.9 w panelu (`ha-dev` zrestartowany), osobny tester |
+| 2026-12-23 00:18 | implement p6 | ukończony | 83340322 | b67653f | Kroki ręczne 6.7–6.9 zaliczone, dowód: evidence/manual-panel-test-phase6-2026-12-23.md |
+| 2026-12-23 00:18 | commit | czeka na właściciela: P11 | 83340322 | b67653f | Zgłoszenia w Naprawach |

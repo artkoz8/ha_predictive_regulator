@@ -45,6 +45,7 @@ from .models import (
     InstallationModel,
     ItemKind,
     OpenState,
+    Reference,
     RegulatorSettings,
     Room,
     Zone,
@@ -444,45 +445,139 @@ def coupling_data(values: CouplingValues) -> dict[str, object]:
     return {CONF_ZONE_A: values.zone_a, CONF_ZONE_B: values.zone_b}
 
 
+# --- The references the model leaves out -------------------------------------------
+
+
+def _titles(subentries: Sequence[SubentryRecord], subentry_type: str) -> dict[str, str]:
+    """Return the title of every stored item of a type, left out or not."""
+    return {
+        record.subentry_id: record.title
+        for record in subentries
+        if record.subentry_type == subentry_type
+    }
+
+
+def _referred(
+    data: Mapping[str, object], key: str, titles: Mapping[str, str]
+) -> str | None:
+    """Return the title of the item referred to under the key, None if it is gone."""
+    item_id = data.get(key)
+    return titles.get(item_id) if isinstance(item_id, str) else None
+
+
+def _device_references(
+    reason: ExclusionReason,
+    data: Mapping[str, object],
+    claimed: Mapping[str, str],
+) -> tuple[Reference, ...]:
+    """Return the entity a left out device refers to, and who has it already.
+
+    claimed maps an entity_id to the title of the device that has it.
+    """
+    entity_id = data.get(CONF_ENTITY_ID)
+    if reason is ExclusionReason.INVALID_DATA or not isinstance(entity_id, str):
+        return ()
+    holders = (
+        (claimed[entity_id],) if reason is ExclusionReason.DUPLICATE_ENTITY else ()
+    )
+    return (Reference(reason, entity_id, holders),)
+
+
+def _coupling_references(
+    reason: ExclusionReason,
+    data: Mapping[str, object],
+    zone_ids: Collection[str],
+    zone_titles: Mapping[str, str],
+    claimed: Mapping[CouplingValues, str],
+) -> tuple[Reference, ...]:
+    """Return the zones, or the other coupling, that keep a coupling out.
+
+    claimed maps a pair of zones to the title of the coupling that has it.
+    """
+    zone_a = data.get(CONF_ZONE_A)
+    zone_b = data.get(CONF_ZONE_B)
+    if not isinstance(zone_a, str) or not isinstance(zone_b, str):
+        return ()
+    if reason is ExclusionReason.DUPLICATE_COUPLING:
+        return (Reference(reason, holders=(claimed[coupling_pair(zone_a, zone_b)],)),)
+    if reason is ExclusionReason.SAME_ZONE:
+        return (Reference(reason, zone_titles.get(zone_a)),)
+    return tuple(
+        Reference(reason, zone_titles.get(zone_id))
+        for zone_id in _each_once((zone_a, zone_b))
+        if zone_id not in zone_ids
+    )
+
+
 def _build_rooms(
     subentries: Sequence[SubentryRecord],
     zone_ids: Collection[str],
     device_kinds: Mapping[str, DeviceKind],
     exclusions: list[Exclusion],
-) -> tuple[Room, ...]:
+) -> tuple[tuple[Room, ...], dict[str, list[str]]]:
     """Return the rooms, without the references they cannot have.
 
     Of two rooms that cannot share a device, the first in the order of the
     subentries keeps it. A room with references left out stays and gets one
-    exclusion, with the reason of the first of them.
+    exclusion that lists all of them. The second value maps a zone to the devices
+    left out of its rooms.
     """
     rooms: list[Room] = []
     zones_of_device: dict[str, set[str]] = {}
+    left_out: dict[str, list[str]] = {}
+    zone_titles = _titles(subentries, SUBENTRY_ZONE)
+    device_titles = _titles(subentries, SUBENTRY_DEVICE)
     for record in subentries:
         if record.subentry_type != SUBENTRY_ROOM:
             continue
         values = read_room(record.data, zone_ids)
         if isinstance(values, ExclusionReason):
-            exclusions.append(Exclusion(record.subentry_id, ItemKind.ROOM, values))
+            references = (
+                (Reference(values, _referred(record.data, CONF_ZONE_ID, zone_titles)),)
+                if values is ExclusionReason.MISSING_ZONE
+                else ()
+            )
+            exclusions.append(
+                Exclusion(record.subentry_id, ItemKind.ROOM, values, references)
+            )
             continue
         kept: list[str] = []
-        dropped: list[ExclusionReason] = []
+        dropped: list[Reference] = []
         for device_id in values.device_ids:
             reason = room_device_reason(
                 device_id, values.zone_id, zone_ids, device_kinds, zones_of_device
             )
             if reason is None:
                 kept.append(device_id)
-            else:
-                dropped.append(reason)
+                continue
+            # A switch is held by the rooms of other zones, a sensor by any room.
+            # No room of the model holds a device the model does not have.
+            holders = tuple(
+                room.name
+                for room in rooms
+                if device_id in room.device_ids
+                and (
+                    reason is ExclusionReason.SENSOR_IN_OTHER_ROOM
+                    or room.zone_id != values.zone_id
+                )
+            )
+            dropped.append(Reference(reason, device_titles.get(device_id), holders))
+            left_out.setdefault(values.zone_id, []).append(device_id)
         if dropped:
-            exclusions.append(Exclusion(record.subentry_id, ItemKind.ROOM, dropped[0]))
+            exclusions.append(
+                Exclusion(
+                    record.subentry_id,
+                    ItemKind.ROOM,
+                    dropped[0].reason,
+                    tuple(dropped),
+                )
+            )
         for device_id in kept:
             zones_of_device.setdefault(device_id, set()).add(values.zone_id)
         rooms.append(
             Room(record.subentry_id, record.title, values.zone_id, tuple(kept))
         )
-    return tuple(rooms)
+    return tuple(rooms), left_out
 
 
 def _build_couplings(
@@ -492,21 +587,30 @@ def _build_couplings(
 ) -> tuple[Coupling, ...]:
     """Return the couplings; of two with the same zones the first one stays."""
     couplings: list[Coupling] = []
-    claimed: set[CouplingValues] = set()
+    claimed: dict[CouplingValues, str] = {}
+    zone_titles = _titles(subentries, SUBENTRY_ZONE)
     for record in subentries:
         if record.subentry_type != SUBENTRY_COUPLING:
             continue
         values = read_coupling(record.data, zone_ids, claimed)
         if isinstance(values, ExclusionReason):
-            exclusions.append(Exclusion(record.subentry_id, ItemKind.COUPLING, values))
+            references = _coupling_references(
+                values, record.data, zone_ids, zone_titles, claimed
+            )
+            exclusions.append(
+                Exclusion(record.subentry_id, ItemKind.COUPLING, values, references)
+            )
             continue
-        claimed.add(values)
+        claimed[values] = record.title
         couplings.append(Coupling(record.subentry_id, values.zone_a, values.zone_b))
     return tuple(couplings)
 
 
 def _with_devices(
-    zone: Zone, rooms: Sequence[Room], device_kinds: Mapping[str, DeviceKind]
+    zone: Zone,
+    rooms: Sequence[Room],
+    device_kinds: Mapping[str, DeviceKind],
+    left_out: Sequence[str],
 ) -> Zone:
     """Return the zone with the devices of its rooms, each once."""
     device_ids = _each_once(
@@ -524,6 +628,10 @@ def _with_devices(
         switch_ids=_of_kind(DeviceKind.VALVE_SWITCH),
         temperature_sensor_ids=_of_kind(DeviceKind.TEMPERATURE_SENSOR),
         humidity_sensor_ids=_of_kind(DeviceKind.HUMIDITY_SENSOR),
+        # A sensor left out of one room may still come from another of the zone.
+        excluded_device_ids=_each_once(
+            item for item in left_out if item not in device_ids
+        ),
     )
 
 
@@ -561,22 +669,33 @@ def build_model(
 
     zones: list[Zone] = []
     devices: list[Device] = []
-    claimed: set[str] = set()
+    references: tuple[Reference, ...]
+    # entity_id to the title of the device that has it.
+    claimed: dict[str, str] = {}
     for record in subentries:
         if record.subentry_type == SUBENTRY_ZONE:
             zone = read_zone(record.data, circuit_ids)
             if isinstance(zone, ExclusionReason):
-                exclusions.append(Exclusion(record.subentry_id, ItemKind.ZONE, zone))
+                # Circuits are never left out, so a missing one was removed.
+                references = (
+                    (Reference(zone),)
+                    if zone is ExclusionReason.MISSING_CIRCUIT
+                    else ()
+                )
+                exclusions.append(
+                    Exclusion(record.subentry_id, ItemKind.ZONE, zone, references)
+                )
                 continue
             zones.append(Zone(record.subentry_id, record.title, zone.circuit_id))
         elif record.subentry_type == SUBENTRY_DEVICE:
             device = read_device(record.data, registry_view, claimed)
             if isinstance(device, ExclusionReason):
+                references = _device_references(device, record.data, claimed)
                 exclusions.append(
-                    Exclusion(record.subentry_id, ItemKind.DEVICE, device)
+                    Exclusion(record.subentry_id, ItemKind.DEVICE, device, references)
                 )
                 continue
-            claimed.add(device.entity_id)
+            claimed[device.entity_id] = record.title
             devices.append(
                 Device(
                     subentry_id=record.subentry_id,
@@ -589,13 +708,16 @@ def build_model(
 
     zone_ids = {zone.subentry_id for zone in zones}
     device_kinds = {device.subentry_id: device.kind for device in devices}
-    rooms = _build_rooms(subentries, zone_ids, device_kinds, exclusions)
+    rooms, left_out = _build_rooms(subentries, zone_ids, device_kinds, exclusions)
     couplings = _build_couplings(subentries, zone_ids, exclusions)
 
     return InstallationModel(
         settings=settings,
         circuits=circuits,
-        zones=tuple(_with_devices(zone, rooms, device_kinds) for zone in zones),
+        zones=tuple(
+            _with_devices(zone, rooms, device_kinds, left_out.get(zone.subentry_id, []))
+            for zone in zones
+        ),
         rooms=rooms,
         devices=tuple(devices),
         couplings=couplings,

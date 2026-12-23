@@ -37,6 +37,10 @@ class Zone:
 
     Its devices are those of all its rooms, each listed once, in the order of the
     rooms. The tuples hold subentry_ids of devices.
+
+    excluded_device_ids are the devices its rooms refer to but the zone does not
+    get, also devices that no longer exist. It tells a zone that lost its switches
+    from one that never had any.
     """
 
     subentry_id: str
@@ -45,6 +49,7 @@ class Zone:
     switch_ids: tuple[str, ...] = ()
     temperature_sensor_ids: tuple[str, ...] = ()
     humidity_sensor_ids: tuple[str, ...] = ()
+    excluded_device_ids: tuple[str, ...] = ()
 
     @property
     def controlled(self) -> bool:
@@ -151,6 +156,19 @@ SETTINGS_ITEM_ID: Final = "settings"
 
 
 @dataclass(frozen=True, slots=True)
+class Reference:
+    """A reference of an item that the model cannot use, with what names it."""
+
+    reason: ExclusionReason
+    # What is referred to: the title of an item, or the entity_id of a device.
+    # None when nothing names it: the item was removed, or the reason names only
+    # the holders.
+    name: str | None = None
+    # Titles of the items that have it already, when the reason is a conflict.
+    holders: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Exclusion:
     """A configured item left out of the model, with the reason.
 
@@ -161,6 +179,10 @@ class Exclusion:
     item_id: str
     kind: ItemKind
     reason: ExclusionReason
+    # The references behind the reason; none for invalid data or settings. A room
+    # can lose several devices for different reasons: all of them are listed, and
+    # reason is the one of the first.
+    references: tuple[Reference, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

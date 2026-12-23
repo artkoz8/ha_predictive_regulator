@@ -35,6 +35,8 @@ from custom_components.predictive_regulator.const import (
     ERROR_DUPLICATE_NAME,
     ERROR_NAME_REQUIRED,
     ERROR_OPEN_STATE_REQUIRED,
+    ISSUE_REMOVED_SUFFIX,
+    ISSUE_SEVERAL_DEVICES,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     OPTIONS_ERRORS,
@@ -221,6 +223,7 @@ def test_translations_have_required_keys() -> None:
     assert all(isinstance(text, str) and text for text in errors.values())
 
     _assert_subentry_texts(translations)
+    _assert_item_issue_texts(translations)
 
     # The action: a name and a description, also of its field, and every error.
     action = _table(_table(translations, "services"), SERVICE_SET_SETPOINT)
@@ -242,6 +245,20 @@ def _assert_texts(table: dict[str, object], keys: set[str]) -> None:
     """The table holds a non-empty text for exactly these keys."""
     assert set(table) == keys
     assert all(isinstance(text, str) and text for text in table.values())
+
+
+def _assert_item_issue_texts(translations: dict[str, object]) -> None:
+    """Every exclusion reason has an issue, also where an item has no name."""
+    issues = _table(translations, "issues")
+    expected = {reason.value for reason in ExclusionReason}
+    expected |= {
+        f"{reason.value}{ISSUE_REMOVED_SUFFIX}"
+        for reason in (ExclusionReason.MISSING_ZONE, ExclusionReason.MISSING_DEVICE)
+    }
+    expected |= {ISSUE_SEVERAL_DEVICES, ISSUE_UNSUPPORTED_HA_VERSION}
+    assert set(issues) == expected
+    for key in issues:
+        _assert_texts(_table(issues, key), {"title", "description"})
 
 
 def _assert_subentry_texts(translations: dict[str, object]) -> None:

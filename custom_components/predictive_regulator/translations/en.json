@@ -250,6 +250,70 @@
     "unsupported_ha_version": {
       "title": "Predictive Regulator needs a newer Home Assistant",
       "description": "Predictive Regulator requires Home Assistant {required_version} or newer, but this is Home Assistant {current_version}. The integration does not start. Update Home Assistant and restart it."
+    },
+    "invalid_settings": {
+      "title": "Regulator settings are invalid",
+      "description": "A stored regulator setting is not a valid value, so the regulator uses the default settings: a setpoint of 23.5 °C and a comfort correction from -1.0 to +1.0 °C. Select Configure on the integration page, check the values and submit."
+    },
+    "invalid_data": {
+      "title": "\"{name}\" has damaged data",
+      "description": "The stored data of the {kind} \"{name}\" is incomplete or invalid, so the regulator does not use it. Delete it on the integration page and add it again."
+    },
+    "missing_circuit": {
+      "title": "Zone \"{name}\" has no heating circuit",
+      "description": "The heating circuit of the zone \"{name}\" was removed, so the regulator does not use the zone, its rooms or its thermal couplings. Select Reconfigure on the zone and choose a heating circuit. If there is none, add one first."
+    },
+    "missing_zone": {
+      "title": "\"{name}\" is not used: its zone is not available",
+      "description": "The regulator does not use \"{name}\", because it does not use these zones either: {missing}. Fix the repair issues of those zones, and this one disappears."
+    },
+    "missing_zone_removed": {
+      "title": "\"{name}\" is not used: its zone was removed",
+      "description": "A zone of \"{name}\" was removed, so the regulator does not use \"{name}\". Select Reconfigure on it and choose an existing zone, or delete it."
+    },
+    "missing_device": {
+      "title": "Room \"{name}\" is missing devices",
+      "description": "The room \"{name}\" works without these devices, which the regulator does not use: {missing}. Fix the repair issue of each of them, and this one disappears."
+    },
+    "missing_device_removed": {
+      "title": "Room \"{name}\" is missing devices",
+      "description": "The room \"{name}\" refers to devices that were removed, and works without them (number of devices: {count}). Select Reconfigure on the room, check its list of devices and submit."
+    },
+    "several_devices": {
+      "title": "Room \"{name}\" is missing devices",
+      "description": "The room \"{name}\" works without some of its devices, for more than one reason (number of devices: {count}). These still exist: {missing}. Brackets after a device name the room that uses it already: take the device off one of the two rooms. A device without brackets has a repair issue of its own. A removed device is not listed: select Reconfigure on the room, check its list of devices and submit."
+    },
+    "switch_in_other_zone": {
+      "title": "Room \"{name}\" is missing a valve switch",
+      "description": "The room \"{name}\" works without these valve switches: {missing}. Rooms of another zone use them already: {holder}. A valve switch can serve rooms of one zone only. Select Reconfigure and take the switch off the room \"{name}\" or off the rooms of the other zone."
+    },
+    "sensor_in_other_room": {
+      "title": "Room \"{name}\" is missing a sensor",
+      "description": "The room \"{name}\" works without these sensors: {missing}. They belong to another room already: {holder}. A sensor can belong to one room only. Select Reconfigure and take the sensor off one of the two rooms."
+    },
+    "missing_entity": {
+      "title": "Device \"{name}\" has no entity",
+      "description": "The entity {missing} of the device \"{name}\" is not in the entity registry, so the regulator does not use the device. Restore the entity and reload the integration, or select Reconfigure on the device and choose another entity."
+    },
+    "entity_disabled": {
+      "title": "The entity of the device \"{name}\" is disabled",
+      "description": "The entity {missing} of the device \"{name}\" is disabled, so it has no state and the regulator does not use the device. Enable the entity and reload the integration, or select Reconfigure on the device and choose another entity."
+    },
+    "entity_mismatch": {
+      "title": "The entity of the device \"{name}\" does not fit",
+      "description": "The entity {missing} does not fit the kind of the device \"{name}\", so the regulator does not use the device. A valve switch needs a switch, a temperature sensor a sensor with the device class temperature, a humidity sensor one with the device class humidity. Select Reconfigure on the device and choose another entity, or correct the entity and reload the integration."
+    },
+    "duplicate_entity": {
+      "title": "Device \"{name}\" has the entity of another device",
+      "description": "The device \"{holder}\" uses the entity {missing} already, and one entity can be one device only, so the regulator does not use \"{name}\". Select Reconfigure on \"{name}\" and choose another entity, or delete one of the two devices."
+    },
+    "same_zone": {
+      "title": "Thermal coupling \"{name}\" joins a zone with itself",
+      "description": "Both sides of the thermal coupling \"{name}\" are this zone: {missing}. Select Reconfigure on it and choose two different zones, or delete it."
+    },
+    "duplicate_coupling": {
+      "title": "Thermal coupling \"{name}\" is a duplicate",
+      "description": "The thermal coupling \"{holder}\" joins the same two zones already, so the regulator does not use this one. Delete one of the two, or select Reconfigure and choose other zones."
     }
   }
 }

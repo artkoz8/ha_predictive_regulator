@@ -18,6 +18,17 @@ CYCLE_INTERVAL: Final = timedelta(minutes=5)
 
 ISSUE_UNSUPPORTED_HA_VERSION: Final = "unsupported_ha_version"
 
+# --- Repair issues of the configured items ----------------------------------------
+
+# The id of the issue of an item is the prefix and its subentry_id, so the cleanup
+# of these issues leaves every other issue of the integration alone.
+ISSUE_ITEM_PREFIX: Final = "item_"
+# The translation key of such an issue is the value of models.ExclusionReason. A
+# removed item has no name, so the reasons that name one have a second text.
+ISSUE_REMOVED_SUFFIX: Final = "_removed"
+# A room that lost devices for different reasons gets one text for all of them.
+ISSUE_SEVERAL_DEVICES: Final = "several_devices"
+
 # --- Regulator settings (entry options) -------------------------------------------
 
 CONF_SETPOINT: Final = "setpoint"

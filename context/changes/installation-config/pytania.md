@@ -184,3 +184,28 @@
 - **Odpowiedź**: „tak comituj”
 - **Data**: 2026-12-22 zadano, 2026-12-22 odpowiedziano
 - **Zapisano w**: —
+
+### P11 — Zgoda na commit zgłoszeń w Naprawach
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zgłoszenia w Naprawach dla pozycji, które wypadły z konfiguracji regulatora (zmiana installation-config, ostatnia faza), są gotowe i sprawdzone w panelu testowego HA; lint, typy, 362 testy i hassfest przechodzą. Przegląd kodu tej fazy plan przewiduje razem z całością, po commicie. Czy zacommitować je lokalnie na `main` z wiadomością niżej? Pliki: w `custom_components/predictive_regulator/`: `__init__.py`, `const.py`, `installation.py`, `models.py`, `translations/en.json`; w `tests/`: `test_repairs.py`, `test_installation_model.py`, `test_subentry_flows.py`, `test_package.py`; w `context/changes/installation-config/`: `plan.md`, `change.md`, `orkiestrator.md`, `pytania.md` oraz w `evidence/`: raport testu, 39 zrzutów `p6-*.jpg`, `wyniki-weryfikacji.jsonl` i 8 logów `wynik-*p6*.log`. Poza commitem zostają `docs/analizy/` i `tools/`.
+
+  ```
+  feat(installation-config): Report left-out items in Repairs (p6)
+
+  - __init__.py: one repair issue per left-out item, dropped after a fix, on unload and on removal of the entry
+  - installation.py, models.py: exclusions name what is missing and what holds it; a zone lists the devices it lost
+  - translations/en.json: a text for every exclusion reason, also for removed items
+  - tests: repair issues through Home Assistant, names in exclusions, required issue texts
+  - context/changes/installation-config: progress, manual panel test and check logs
+  ```
+- **Opcje**:
+  - A: Zacommitować dokładnie te pliki z tą wiadomością, bez pusha. Potem rusza przegląd całej zmiany.
+  - B: Nie commitować teraz i poprawić wiadomość albo listę plików według uwag właściciela. Przegląd całości czeka.
+  - Rekomendacja: A, bo przegląd całej zmiany porównuje zacommitowane fazy, a jego poprawki trafią do osobnego commita. Przegrywa, gdy kod ma wejść do gita dopiero po przeglądzie.
+- **Odpowiedź**: „comituj”
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: —

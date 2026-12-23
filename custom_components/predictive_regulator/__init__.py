@@ -24,6 +24,9 @@ from .const import (
     ERROR_ENTRY_NOT_LOADED,
     ERROR_INVALID_STORED_OFFSETS,
     ERROR_NOT_ON_STEP,
+    ISSUE_ITEM_PREFIX,
+    ISSUE_REMOVED_SUFFIX,
+    ISSUE_SEVERAL_DEVICES,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     SERVICE_SET_SETPOINT,
@@ -35,14 +38,15 @@ from .installation import (
     settings_options,
     settings_with_setpoint,
 )
+from .models import ExclusionReason, ItemKind
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Collection, Iterable, Mapping
     from datetime import datetime
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
-    from .models import InstallationModel
+    from .models import Exclusion, InstallationModel
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -159,6 +163,15 @@ async def async_setup_entry(
     model = build_model(subentries, schema.entry_options(entry), registry_view)
     runtime = RuntimeData(model=model)
     entry.runtime_data = runtime
+    titles = {item.subentry_id: item.title for item in subentries}
+    _async_report_exclusions(hass, model.exclusions, titles)
+
+    def _async_clear_issues() -> None:
+        _async_delete_item_issues(hass)
+
+    # An unloaded entry has no model, so nothing is left to report; the next setup
+    # reports again what is still wrong.
+    entry.async_on_unload(_async_clear_issues)
     # Adding, changing or removing a subentry and storing the options all fire the
     # update listeners, so one listener reloads the entry after every change.
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_update))
@@ -173,6 +186,103 @@ async def async_setup_entry(
             hass, _async_run_cycle, CYCLE_INTERVAL, name=f"{DOMAIN} cycle"
         )
     )
+
+
+def _issue_key(exclusion: Exclusion) -> str:
+    """Return the translation key of the issue of an exclusion.
+
+    The key is the reason, except where its text could not name what is missing: a
+    removed zone or device has no name, and a room that lost devices for different
+    reasons gets a text for all of them.
+    """
+    references = exclusion.references
+    variants = {(item.reason, item.name is None) for item in references}
+    if exclusion.kind is ItemKind.ROOM and len(variants) > 1:
+        return ISSUE_SEVERAL_DEVICES
+    named_by_text = (ExclusionReason.MISSING_ZONE, ExclusionReason.MISSING_DEVICE)
+    if exclusion.reason in named_by_text and any(
+        item.name is None for item in references
+    ):
+        return f"{exclusion.reason.value}{ISSUE_REMOVED_SUFFIX}"
+    return exclusion.reason.value
+
+
+def _issue_placeholders(
+    exclusion: Exclusion, key: str, title: str | None
+) -> dict[str, str]:
+    """Return the values the text of the issue can use.
+
+    title is that of the item, None for the settings, which are no item. A value
+    with nothing to say is left out rather than set empty, and the text of the
+    key does not ask for it.
+    """
+    references = exclusion.references
+    placeholders: dict[str, str] = {}
+    if title is not None:
+        placeholders["name"] = title
+        placeholders["kind"] = exclusion.kind.value
+    if references:
+        placeholders["count"] = str(len(references))
+    # In the text for several reasons the holder follows its device, in brackets;
+    # the other texts list the holders on their own.
+    names = [
+        f"{item.name} ({', '.join(item.holders)})"
+        if key == ISSUE_SEVERAL_DEVICES and item.holders
+        else item.name
+        for item in references
+        if item.name is not None
+    ]
+    if names:
+        placeholders["missing"] = ", ".join(names)
+    holders = {name: name for item in references for name in item.holders}
+    if holders:
+        placeholders["holder"] = ", ".join(holders)
+    return placeholders
+
+
+def _async_report_exclusions(
+    hass: HomeAssistant,
+    exclusions: Iterable[Exclusion],
+    titles: Mapping[str, str],
+) -> None:
+    """Show one repair issue per excluded item and drop those of other items.
+
+    titles maps a subentry_id to the title of the item.
+    """
+    reported: set[str] = set()
+    for exclusion in exclusions:
+        issue_id = f"{ISSUE_ITEM_PREFIX}{exclusion.item_id}"
+        key = _issue_key(exclusion)
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=key,
+            translation_placeholders=_issue_placeholders(
+                exclusion, key, titles.get(exclusion.item_id)
+            ),
+        )
+        reported.add(issue_id)
+    _async_delete_item_issues(hass, keep=reported)
+
+
+def _async_delete_item_issues(hass: HomeAssistant, keep: Collection[str] = ()) -> None:
+    """Delete the repair issues of items, except those with an id in keep.
+
+    The registry is read, not the model: it also holds issues saved before a
+    restart of Home Assistant.
+    """
+    # A copy: deleting changes the registry.
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if (
+            domain == DOMAIN
+            and issue_id.startswith(ISSUE_ITEM_PREFIX)
+            and issue_id not in keep
+        ):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
 async def _async_reload_on_update(

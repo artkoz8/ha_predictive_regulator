@@ -3,7 +3,7 @@ change_id: installation-config
 title: Describe the installation by configuration
 status: impl_reviewed
 created: 2026-12-15
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 ## Notes
