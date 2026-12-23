@@ -238,7 +238,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ### S-11: Zbieranie wektorów
 
-- **Outcome:** regulator zbiera w każdym cyklu trwałe wektory (mikroklimat, kontekst zewnętrzny, pamięć cieplna i czas, pochodne i całki, głosy, weta, zaufanie, znacznik ruchu uczącego, wersja parametrów, rodzaj źródła wejść, stan zaworów), liczone tym samym kodem do uczenia i na żywo, bez luk po restarcie i przy braku opcjonalnego wejścia.
+- **Outcome:** regulator zbiera w każdym cyklu trwałe wektory (mikroklimat, kontekst zewnętrzny, pamięć cieplna i czas, pochodne i całki, głosy, weta, zaufanie, znacznik ruchu uczącego, wersja parametrów i obok niej wersja integracji, która wyznacza ich wartości domyślne, rodzaj źródła wejść, stan zaworów), liczone tym samym kodem do uczenia i na żywo, bez luk po restarcie i przy braku opcjonalnego wejścia.
 - **Change ID:** vector-collection
 - **PRD refs:** FR-018
 - **Prerequisites:** S-04, S-10

@@ -17,6 +17,7 @@ from custom_components.predictive_regulator.const import (
     CONF_ZONE_A,
     CONF_ZONE_B,
     CONF_ZONE_ID,
+    SETTING_STEP,
     SUBENTRY_CIRCUIT,
     SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
@@ -27,7 +28,6 @@ from custom_components.predictive_regulator.installation import (
     RegistryEntity,
     SubentryRecord,
     build_model,
-    is_on_step,
 )
 from custom_components.predictive_regulator.models import (
     SETTINGS_ITEM_ID,
@@ -45,6 +45,7 @@ from custom_components.predictive_regulator.models import (
     Room,
     Zone,
 )
+from custom_components.predictive_regulator.parameters import is_on_step
 
 DEFAULTS = RegulatorSettings(setpoint=23.5, offset_lower=-1.0, offset_upper=1.0)
 INVALID_SETTINGS = Exclusion(
@@ -166,7 +167,7 @@ def test_invalid_stored_value_gives_defaults_and_exclusion(
 )
 def test_value_without_a_number_of_steps_is_off_the_step(value: float) -> None:
     """The step check answers for any number instead of raising."""
-    assert is_on_step(value) is False
+    assert is_on_step(value, SETTING_STEP) is False
 
 
 def test_one_invalid_value_drops_the_valid_ones_too() -> None:

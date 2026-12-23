@@ -5,7 +5,6 @@ so the rules run and are tested without hass. No input makes these functions rai
 an invalid item becomes an exclusion of the model instead.
 """
 
-import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
@@ -24,9 +23,7 @@ from .const import (
     OFFSET_LOWER_LIMITS,
     OFFSET_UPPER_LIMITS,
     SETPOINT_LIMITS,
-    SETTING_DECIMALS,
     SETTING_STEP,
-    SETTING_STEP_TOLERANCE,
     SETTINGS_LIMITS,
     SUBENTRY_CIRCUIT,
     SUBENTRY_COUPLING,
@@ -50,6 +47,7 @@ from .models import (
     Room,
     Zone,
 )
+from .parameters import Bounds, NumberFault, read_number
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -143,38 +141,14 @@ DEFAULT_SETTINGS = RegulatorSettings(
 )
 
 
-def is_on_step(value: float) -> bool:
-    """Return whether the value is a multiple of the setting step.
-
-    A sum such as 18.1 + 0.1 gives 18.200000000000003, so the check allows a tiny
-    distance from the multiple instead of comparing exactly. NaN, an infinity and
-    a number too large to count its steps are off the step.
-    """
-    try:
-        steps = value / SETTING_STEP
-    except OverflowError:
-        return False
-    if not math.isfinite(steps):
-        return False
-    return abs(steps - round(steps)) < SETTING_STEP_TOLERANCE
-
-
 def _setting_value(
     raw: Mapping[str, object], key: str, limits: SettingLimits
 ) -> float | None:
     """Return the setting under the key, its default when missing, None if invalid."""
     if key not in raw:
         return limits.default
-    value = raw[key]
-    # bool is an int in Python, but true and false are not temperatures.
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    # A negated range refuses NaN too, which compares false with any bound.
-    if not limits.minimum <= value <= limits.maximum:
-        return None
-    if not is_on_step(value):
-        return None
-    return round(float(value), SETTING_DECIMALS)
+    value = read_number(raw[key], Bounds(limits.minimum, limits.maximum), SETTING_STEP)
+    return None if isinstance(value, NumberFault) else value
 
 
 def read_settings(raw: Mapping[str, object]) -> RegulatorSettings | InvalidSettings:

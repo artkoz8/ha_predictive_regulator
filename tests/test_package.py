@@ -1,5 +1,6 @@
 """Distribution layout, version consistency and the type checking setup."""
 
+import ast
 import importlib.metadata
 import json
 import re
@@ -404,6 +405,50 @@ def test_cast_is_used_only_in_boundary_module() -> None:
     pattern = re.compile(r"\bcast\b")
     users = [p.name for p in sources if pattern.search(p.read_text(encoding="utf-8"))]
     assert users == ["schema.py"]
+
+
+def _imported_modules(module: str) -> set[str]:
+    """Return what a module of the integration imports; local ones start with a dot."""
+    path = INTEGRATION_DIR / f"{module}.py"
+    imported: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0:
+                assert node.module is not None
+                imported.add(node.module)
+            elif node.module is None:
+                # from . import name
+                imported |= {f".{alias.name}" for alias in node.names}
+            else:
+                imported.add(f".{node.module}")
+    return imported
+
+
+@pytest.mark.parametrize("module", ["parameters", "registry"])
+def test_registry_rules_do_not_import_ha(module: str) -> None:
+    """The catalog and the rules run without hass, also through what they import.
+
+    Read from the sources: importing the package itself would import HA.
+    """
+    seen: set[str] = set()
+    pending = [module]
+    foreign: set[str] = set()
+    while pending:
+        current = pending.pop()
+        seen.add(current)
+        for name in _imported_modules(current):
+            if name.startswith("."):
+                if name[1:] not in seen:
+                    pending.append(name[1:])
+            else:
+                foreign.add(name.split(".")[0])
+
+    assert "const" in seen
+    assert "__init__" not in seen
+    assert "schema" not in seen
+    assert foreign & {"homeassistant", "custom_components"} == set()
 
 
 def test_integration_uses_no_deprecated_names_of_ha() -> None:

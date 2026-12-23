@@ -1,7 +1,7 @@
 ---
 change_id: parameter-registry
 title: Parameter registry with roles, ranges and versions
-status: implementing
+status: impl_reviewed
 created: 2026-12-23
 updated: 2026-12-23
 archived_at: null
