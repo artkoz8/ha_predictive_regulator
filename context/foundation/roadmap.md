@@ -123,7 +123,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-03, S-09
 - **Blockers:** —
 - **Unknowns:**
-  - Wartości parametrów „do ustalenia” w PRD (odstęp cyklu, górna granica bezpieczeństwa, minimalne czasy pracy i limit zmian zaworu, próg i zakres weta, pochodna podstawy, współczynniki odczuwalnej, odstęp i długość ochrony masy). Rejestr przyjmuje je jako konfigurowalne wartości domyślne. — Owner: właściciel. Block: no.
+  - Rozstrzygnięte tymczasowo 2026-12-23: rejestr obejmuje od razu wszystkie parametry pracy, a wartości domyślne podaje sekcja „Parametry pracy” w PRD. Potwierdzenie przed pierwszym ruchem prawdziwego zaworu należy do `S-14`. — Owner: właściciel. Block: no.
 - **Risk:** Podstawa i blokada czytają granice i czasy z rejestru, więc rejestr idzie przed nimi. Ryzyko: kontrakt rejestru (role, zakresy, wersje) zmieniany później we wszystkich kawałkach.
 - **Status:** proposed
 
@@ -150,7 +150,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:**
   - Czy podstawa może startować z temperaturą odczuwalną równą zmierzonej temperaturze powietrza, zanim `S-09` doda szacunek z wilgotności i podłogi? — Owner: właściciel. Block: no.
-  - Wartości górnej granicy bezpieczeństwa, minimalnych czasów pracy, limitu zmian i odstępu cyklu. W testowym HA wystarczą wartości domyślne z rejestru, przed pierwszym prawdziwym zaworem trzeba je ustalić. — Owner: właściciel. Block: no.
+  - Wartości górnej granicy bezpieczeństwa, minimalnych czasów pracy, limitu zmian i odstępu cyklu. W testowym HA wystarczą wartości domyślne z rejestru, przyjęte tymczasowo 2026-12-23. Przed pierwszym prawdziwym zaworem trzeba je potwierdzić. — Owner: właściciel. Block: no.
   - Średnia czy mediana czujników temperatury strefy i miejsce łączenia pomiarów (strefa czy wejście logiczne z `S-03`). Konfiguracja z `S-01` tylko przypisuje czujniki pomieszczeniom, a czujniki strefy to suma czujników jej pomieszczeń. — Owner: plan. Block: no.
   - Przeładowanie wpisu po każdej zmianie konfiguracji i nastawy (`S-01`) zeruje stan regulatora w pamięci i przesuwa następny przebieg cyklu o pełny odstęp. Do ponownej oceny, gdy regulator będzie miał stan w pamięci. — Owner: plan. Block: no.
 - **Risk:** Gwiazda przewodnia: pierwszy pełny przebieg reguły zaworu. Zdarzenie blokady trafia tu do dziennika, a do archiwum odstępstw dopiero w `S-12`.
@@ -287,7 +287,8 @@ Foundations below assume these are present and do NOT re-scaffold them.
   - Każda operacja na produkcyjnym HA (instalacja, konfiguracja, wyłączenie starych automatyzacji, pierwszy ruch zaworu) wymaga zgody właściciela na konkretną operację.
   - HA ≥ 2026.12.0: aktualizacja produkcyjnego HA, operacja właściciela.
 - **Unknowns:**
-  - Wartości parametrów „do ustalenia” (górna granica bezpieczeństwa, minimalne czasy pracy, limit zmian zaworu, odstęp cyklu) muszą być ustalone przed pierwszym ruchem prawdziwego zaworu. — Owner: właściciel. Block: yes.
+  - Wartości tymczasowe z sekcji „Parametry pracy” w PRD (m.in. górna granica bezpieczeństwa, minimalne czasy pracy, limit zmian zaworu, odstęp cyklu) muszą być potwierdzone przed pierwszym ruchem prawdziwego zaworu. — Owner: właściciel. Block: yes.
+  - Jak liczyć kryterium „ani razu powyżej górnej granicy bezpieczeństwa”, gdy strefę ogrzewa inne źródło ciepła przy zamkniętym zaworze (pytanie otwarte nr 24). — Owner: właściciel. Block: no.
   - Czy lista kawałków wymaganych przed uruchomieniem (wyżej w Prerequisites) jest kompletna i nie za szeroka? — Owner: właściciel. Block: no.
 - **Risk:** Jedyny kawałek, który dotyka prawdziwych zaworów. Stoi po wszystkich zabezpieczeniach; stare automatyzacje działają do tego momentu i nigdy nie sterują zaworami równocześnie z regulatorem.
 - **Status:** blocked
@@ -360,7 +361,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 | S-11 | vector-collection | Durable vector collection without gaps | no | Po S-04 i S-10 |
 | S-12 | deviation-archive | Deviation archive with vector windows | no | Po S-11 |
 | S-13 | learning-mode | Learning mode with slow planned changes | no | Czeka na decyzję o ruchach uczących |
-| S-14 | owner-launch | Launch on the owner's installation | no | Czeka na wartości parametrów; operacje na produkcji za zgodą właściciela |
+| S-14 | owner-launch | Launch on the owner's installation | no | Czeka na potwierdzenie wartości parametrów; operacje na produkcji za zgodą właściciela |
 | S-15 | local-report | Local work report with out-of-tolerance alarm | no | Po S-08 i S-12 |
 | S-16 | panel-and-actions | Regulator panel and automation actions | no | Czeka na decyzję o zakresie panelu |
 | S-17 | occupant-remarks | Occupant remarks and felt temperature calibration | no | Po S-12 i S-16 |
@@ -377,7 +378,7 @@ Z PRD (otwarte pytania, przepisane):
 5. **Polityka usuwania archiwum odstępstw.** — Owner: nie wskazano. Block: —.
 6. **Progi jakości i świeżości źródeł**, reguła przełączania i powrotu, reakcja modelu na zmianę źródła; czy pomiar czynnika może zasilać blokadę. — Owner: nie wskazano. Block: —.
 7. **Czy lokalny LLM w integracji wchodzi do listy źródeł głosu AI.** — Owner: nie wskazano. Block: kolejne wersje.
-8. **Wartości parametrów „do ustalenia”:** odstęp cyklu, górna granica bezpieczeństwa, minimalne czasy pracy i limit zmian zaworu, próg i zakres weta, pochodna podstawy, współczynniki odczuwalnej, odstęp i długość ochrony masy. — Owner: nie wskazano. Block: S-14.
+8. **Wartości parametrów „do ustalenia”:** odstęp cyklu, górna granica bezpieczeństwa, minimalne czasy pracy i limit zmian zaworu, próg i zakres weta, pochodna podstawy, współczynniki odczuwalnej, odstęp i długość ochrony masy. Rozstrzygnięte tymczasowo 2026-12-23: wartości są w PRD, a przed `S-14` właściciel je potwierdza. — Owner: właściciel. Block: S-14.
 9. **Długość okresów testów A/B i akceptowalny błąd prognozy.** — Owner: nie wskazano. Block: kolejne wersje.
 10. **Czy 20 min zostaje minimalną długością pulsu ochrony masy**, żeby nie taktować źródła ciepła. — Owner: nie wskazano. Block: —.
 11. **Zakres uruchomienia do 2026-12-05.** Właściciel zdecydował przy tej roadmapie, że projekt idzie kanbanem bez terminu, więc pytanie jest nieaktualne; zakres uruchomienia wyznaczają zależności `S-14`. — Owner: właściciel. Block: —.
@@ -396,6 +397,10 @@ Nowe, z tej roadmapy:
 21. **Termin w PRD:** nagłówek PRD ma termin 2026-12-05 i dwa tygodnie na pierwszą wersję, a projekt idzie kanbanem bez terminu. PRD wymaga poprawki. — Owner: właściciel. Block: —.
 22. **Wersja HA w testach i na produkcji:** oficjalny pakiet testowy HA wymaga obrazu co najmniej 2026.11, a obrazy testowe i produkcja są na 2026.10.4. Decyzja ustala minimalną wersję HA integracji i to, czy przed `S-14` trzeba zaktualizować produkcję. Rozstrzygnięte 2026-12-14: testy na obrazie 2026.12.2, minimum integracji 2026.12.0, produkcja zostaje zaktualizowana przed `S-14`. — Owner: właściciel. Block: —.
 23. **Repozytorium na GitHubie i CI:** bez nich nie ma walidacji HACS i hassfest w CI ani wpisu do katalogu HACS. Pierwsza wersja instaluje się ręcznie na instalacji właściciela. — Owner: właściciel. Block: wydanie publiczne.
+
+Z PRD, dopisane 2026-12-23:
+
+24. **Kryterium górnej granicy bezpieczeństwa przy innym źródle ciepła:** jak liczyć „ani razu powyżej granicy”, gdy strefę ogrzewa kominek albo słońce przy zamkniętym zaworze. — Owner: właściciel. Block: —, do rozstrzygnięcia przed `S-14`.
 
 ## Parked
 

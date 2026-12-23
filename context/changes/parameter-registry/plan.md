@@ -1,0 +1,674 @@
+# Rejestr parametrów pracy — plan implementacji
+
+## Overview
+
+Change type: feature
+
+Administrator ustawia parametry pracy regulatora dla całego domu i osobno dla strefy. Każdy parametr ma wartość domyślną i rolę, a parametr uczony i hybrydowy ma też zakres. Rejestr zapisuje wersję, pochodzenie i maksymalny krok zmiany, a dojście wartości uczonej do granicy zakresu zgłasza administratorowi. Offset przechodzi z ustawień regulatora do rejestru i dostaje wartość dla strefy. Odpowiada kawałkowi S-02 (`parameter-registry`) w `context/foundation/roadmap.md`, wymagania PRD FR-005 i FR-028.
+
+## Current State Analysis
+
+- Rejestru nie ma. Odstęp cyklu jest stałą 5 min z komentarzem, że zastąpi ją rejestr ([const.py:16](custom_components/predictive_regulator/const.py:16)).
+- Offset wspólny jest w opcjach wpisu razem z nastawą główną. Oba czyta `read_settings`, a uszkodzona wartość jednego zastępuje domyślnymi wszystkie ustawienia ([installation.py:180](custom_components/predictive_regulator/installation.py:180), [installation.py:666](custom_components/predictive_regulator/installation.py:666)).
+- Akcja „ustaw nastawę” zapisuje opcje razem z offsetem i odmawia, gdy zapisana granica offsetu jest uszkodzona ([__init__.py](custom_components/predictive_regulator/__init__.py)).
+- Formularz „Konfiguruj” ma jeden krok z trzema polami ([config_flow.py](custom_components/predictive_regulator/config_flow.py)).
+- Każda zmiana opcji albo podwpisu przeładowuje wpis i zeruje stan w pamięci (ADR 0002).
+- Strefa jest podwpisem ze stałym `subentry_id`, więc wartość dla strefy może się do niego odwołać (ADR 0002).
+- `Store` na rejestr parametrów jest rozstrzygnięty w `context/foundation/tech-stack.md` i w `.claude/rules/integracja-ha.md`. ADR 0002 zostawia otwarte miejsce zapisu offsetu po przeniesieniu.
+- PRD podaje wartości albo zakresy dla części parametrów. Dla pozostałych (pytanie otwarte 8) wartości nie ma.
+- Wartość ustalona: opóźnienie zaworu, tolerancja, offset, minimalna długość pulsu (20 min, do potwierdzenia). Sam zakres, bez wartości początkowej: czas nagrzewania, czas stygnięcia, horyzont przewidywania. Odstęp cyklu ma 5 min w kodzie, a w PRD jest „do ustalenia”.
+- Bez wartości: górna granica bezpieczeństwa, minimalne czasy pracy i limit zmian zaworu, próg weta, pochodna podstawy, współczynniki odczuwalnej, odstęp i długość ochrony masy. Dla pochodnej i współczynników nieustalony jest też kształt parametru, bo nie ma jeszcze wzoru.
+- Histereza podstawy i dopuszczalny wiek odczytu występują w US-01 i US-03, ale nie ma ich w tabeli parametrów PRD ani w pytaniu otwartym 8.
+
+Fakty z obrazu HA 2026.12.2 (ścieżki względem `homeassistant/`):
+
+- Uszkodzony plik `Store`: HA zmienia mu nazwę na `.corrupt.<czas>`, zgłasza to w Naprawach, a `async_load` zwraca `None`, tak samo jak przy braku pliku (`helpers/storage.py:426-478`). Dotyczy to tylko treści, która nie jest JSON-em; JSON o złej budowie rzuca wyjątek (`:477-488`). Nowszy major to wyjątek, plik zostaje (`:489-493`). Błąd zapisu jest tylko logowany (`:641-644`), poza błędem utworzenia katalogu (`:274`).
+- `Store` niesie `TypedDict`, nie dataclass. Danych z dysku nic nie sprawdza, więc sprawdza je integracja. Pod mypy przechodzi zapis `s: Store[TD] = Store(hass, 1, "k")`, a `Store[TD](...)` nie.
+- Formularz opcji może mieć menu i kolejne kroki (`data_entry_flow.py:940-966`). Tytuł menu nie przyjmuje zmiennych tekstów. Zakończenie z opcjami równymi zapisanym nie woła słuchacza zmian (`config_entries.py:2867-2878`), więc zapis samego rejestru nie przeładowuje wpisu.
+- Przepływ opcji otwiera tylko administrator, kontrola jest w warstwie HTTP (`components/config/config_entries.py:285-325`).
+- `async_migrate_entry` działa przed `async_setup_entry` i dostaje zwykłe `hass`. Zapis do `Store` w migracji nie jest cofany przy błędzie; próby w teście nie było.
+- `async_remove_entry` jest wołane także dla wpisu niezaładowanego (`config_entries.py:2425-2432`).
+- Po usunięciu podwpisu słuchacz zmian widzi wpis już bez niego, ale nie wie, co usunięto. Usunięcia przy wpisie niezaładowanym nie zobaczy, więc osierocone wartości stref trzeba czyścić przy starcie wpisu.
+- Zmiana odstępu cyklu wymaga anulowania timera i ponownej rejestracji (`helpers/event.py:1469-1537`).
+- Kopia zapasowa rdzenia obejmuje `.storage` (`components/backup/const.py:16-33`). Kopia Supervisora: niesprawdzone.
+
+## Desired End State
+
+Administrator w „Konfiguruj” ustawia nastawę, parametry domu i parametry wybranej strefy. Zmiana działa od razu, bez przeładowania wpisu, i trwa po restarcie HA.
+
+- E1 — Administrator zmienia dowolny parametr z tabeli wartości dla domu. Regulator używa nowej wartości od razu i po restarcie HA.
+- E2 — Strefa może mieć własną wartość każdego parametru poza odstępem cyklu. Puste pole oznacza wartość domu i idzie za jej późniejszą zmianą.
+- E3 — Wartość spoza dozwolonego przedziału, spoza zakresu albo poza krokiem pola nie zapisuje się.
+- E4 — Wartości, które się wykluczają, nie zapisują się, a komunikat mówi, z czym się kłócą i w której strefie. Dotyczy to też zmiany nastawy w formularzu i akcją.
+- E5 — Offset zapisany przed aktualizacją ma tę samą wartość po niej, tylko w parametrach domu. Strefa może mieć własny offset.
+- E6 — Każdy zapis, który coś zmienia, ma w rejestrze numer wersji, czas, pochodzenie oraz starą i nową wartość i zakres.
+- E7 — Wartość uczona nie wychodzi poza zakres ani nie zmienia się o więcej niż największy krok. Jej dojście do granicy widać w Naprawach.
+- E8 — Uszkodzony rejestr nie zatrzymuje regulatora. Wyjątek to plik z nowszej wersji integracji: wtedy start kończy się czytelnym błędem, a plik zostaje nietknięty. Uszkodzona pozycja działa jak brak własnej wartości, a administrator widzi zgłoszenie.
+- E9 — Po usunięciu strefy znikają jej wartości. Usunięcie wpisu usuwa rejestr.
+- E10 — Zmiana odstępu cyklu działa bez restartu HA.
+
+### Technical criteria (added by this plan)
+
+- Katalog i reguły rejestru nie importują `homeassistant`, nie rzucają wyjątku na żadnych danych i mają wejście oraz wynik bez `Any`.
+- `cast(` występuje w `custom_components/` tylko w `schema.py`. Kod nie dodaje `# type: ignore`.
+- Integracja nadal nie tworzy encji ani stanów.
+- ruff, mypy strict, pytest i hassfest przechodzą w kontenerach.
+
+## Mapa zmiany
+
+> Zbudowana przez agenta `plan-mapa` (2026-12-23), bez listy plików gałęzi: praca idzie wprost na gałęzi docelowej `main`. Tylko tabele i punkty, bez pól wyboru: stan pracy jest w `## Progress`. `R/` oznacza `custom_components/predictive_regulator/`.
+
+### Reguły
+
+| ID | Reguła | Zakres | Źródło | Miejsca, które jej pilnują | Klasy danych testowych | Faza | Największa wartość pośrednia | Odczyt z kilku źródeł | Dowód przesłanki | Testy miejsc |
+|---|---|---|---|---|---|---|---|---|---|---|
+| N1 | Obowiązuje wartość strefy, potem domu, potem domyślna. Zapisane są tylko odstępstwa. Puste pole strefy oznacza wartość domu. Odstęp cyklu nie ma wartości strefy. | wprowadzana | FR-005 (`context/foundation/prd.md:118`); decyzje właściciela z 2026-12-23 | nowe: reguły rejestru, formularz domu, formularz strefy | strefa równa domyślnej przy innej wartości domu; strefa równa domowi, potem zmiana domu; wartość 0 obok braku wartości; formularz strefy wysłany bez zmian nie zamraża dziedziczenia; formularz domu z domyślnymi nic nie zapisuje; dwie strefy, odstępstwo w jednej | 2, 4, 5 | — | tak | — | reguły rejestru → `tests/test_parameters.py` · Docker · faza 2; formularz domu → `tests/test_parameter_flow.py` · Docker · faza 4; formularz strefy → `tests/test_parameter_flow.py` · Docker · faza 5 |
+| N2 | Wartość z formularza i z pliku jest liczbą (nie bool, nie NaN), w dozwolonym przedziale i na kroku swojego parametru. Zakres uczony leży w granicach skrajnych, dolna granica jest nie wyższa niż górna, a obowiązująca wartość leży w obowiązującym zakresie, w domu i w każdej strefie, także gdy strefa bierze jedno z domu, a drugie ma własne. Naruszenie obecne wcześniej nie blokuje innych parametrów i jest w Naprawach. | wprowadzana | FR-004, FR-005 (`prd.md:117-118`); wzorzec `R/installation.py:162-177` | nowe: katalog, odczyt pliku, kroki formularza; `R/installation.py:146-177` dostaje krok jako parametr i służy nastawie i parametrom | krok inny niż 0,1: 0,15 i 0,03; suma 0,1+0,2; NaN; `True`; granica przedziału i krok za nią; dolna powyżej górnej; 1,5 h przy kroku 0,5 h; zakres strefy 80–90 przy wartości 75 z domu; zmiana wartości domu poza zakres strefy; zawężenie zakresu domu, z którego wypada własna wartość strefy; uszkodzona wartość domu zostawia dwie strefy poza ich zakresami: zapis innego parametru i naprawa jednej strefy przechodzą; uczona zmiana domu przy węższym zakresie strefy | 2, 3, 4, 5, 6 | — | nie | krok 0,1 jest dziś stałą wspólną: `R/const.py:68-70` | katalog i reguły → `tests/test_parameters.py` · Docker · faza 2; odczyt pliku → `tests/test_parameter_store.py` · Docker · faza 3; formularze → `tests/test_parameter_flow.py` · Docker · fazy 4 i 5; zgłoszenie → `tests/test_repairs.py` · Docker · faza 6 |
+| N3 | Wartość uczona zostaje w zakresie, a jedna zmiana nie przekracza największego kroku. Parametr twardy nie przyjmuje zapisu uczonego. Krok nie ogranicza administratora. | wprowadzana | FR-005 (`prd.md:118`), `prd.md:205`; założenie o kroku | nowe: zapis uczony w regułach rejestru | krok dokładnie równy największemu i o jeden krok katalogu większy; strefa bez własnej wartości, krok liczony od odziedziczonej; parametr twardy; administrator zmienia o cały zakres | 2 | wartość plus krok, rzędu 10^2, float; bez wzrostu w czasie | nie | — | zapis uczony → `tests/test_parameters.py` · Docker · faza 2 |
+| N4 | Dojście wartości uczonej do granicy zakresu daje zgłoszenie w Naprawach. Przetrwa ono przeładowanie i restart, a znika, gdy warunek ustaje. Wartość administratora go nie wywołuje. | wprowadzana | FR-028 (`prd.md:164`) | nowe: ocena granic przy starcie i po każdym zapisie; `R/__init__.py:299-312` nie może go usuwać | dolna i górna granica; suma kroków z błędem float; dom i dwie strefy naraz; odejście od granicy; przeładowanie i restart; usunięta strefa; administrator zmienia sam zakres wartości uczonej, potem drugie zawężenie; uczona wartość domu zatrzymana zakresem strefy | 6 | — | tak | sprzątanie obejmuje tylko przedrostek `item_`: `R/__init__.py:306-312` | ocena granic przy starcie i po zapisie → `tests/test_repairs.py` · Docker · faza 6 |
+| N5 | Każdy zapis, który coś zmienia, podnosi wersję o 1 i dopisuje historię z pochodzeniem. Zapis bez zmiany nie podnosi wersji. Identyfikator rejestru jest stały między startami. | wprowadzana | FR-005 (`prd.md:118`); założenia o wersji i historii | nowe: reguły rejestru, zapis w `Store` | formularz bez zmian; jeden krok zmienia kilka parametrów, a wersja rośnie o 1; usunięcie wartości strefy; czyszczenie usuniętej strefy; migracja; restart zachowuje wersję i identyfikator, także gdy nic jeszcze nie zmieniono; zmiana samego zakresu; 1001. wpis historii | 2, 3 | historia do 1000 wpisów, ok. 150 kB | nie | — | reguły rejestru → `tests/test_parameters.py` · Docker · faza 2; zapis i odczyt pliku → `tests/test_parameter_store.py` · Docker · faza 3 |
+| N6 | Wartości ma tylko strefa, która istnieje jako podwpis, także gdy wypadła z modelu. Zapis dla usuniętej strefy jest odrzucany, a osierocone wartości usuwa start wpisu. | wprowadzana | ADR 0002 punkt 4; podejście | nowe: czyszczenie w `async_setup_entry`, krok strefy w formularzu | strefa bez obiegu zachowuje wartości; usunięta przy otwartym formularzu; usunięta przy niezaładowanym wpisie; brak stref | 3, 5 | — | tak | model pomija strefę bez obiegu, więc czyścić trzeba po podwpisach: `R/installation.py:703-717` | czyszczenie przy starcie → `tests/test_parameter_store.py` · Docker · faza 3; krok strefy → `tests/test_parameter_flow.py` · Docker · faza 5 |
+| N7 | Offset ma jedno miejsce, rejestr. Zapisana wartość przechodzi bez zmiany, a opcje, model, formularz nastawy i akcja przestają go czytać i zapisywać. | zmieniana | S-02 (`context/foundation/roadmap.md:119`); PRD, pytanie otwarte 21 | nowe: `async_migrate_entry`; `R/const.py:38-63,130-135`, `R/installation.py:139-220,680-689`, `R/models.py:15-23`, `R/__init__.py:131-153`, `R/config_flow.py:110-144`, `R/schema.py:84-90` | brak opcji; offset inny niż domyślny i równy domyślnemu; jeden klucz; uszkodzony offset przy poprawnym drugim; uszkodzona nastawa przy poprawnym offsecie; migracja dwa razy; pierwszy zapis rejestru pada, a ponowienie przenosi offset; offset równy domyślnemu | 4 | — | nie | offset czytają tylko te pliki (Grep agenta w `R/`) | migracja → `tests/test_migration.py` · Docker · faza 4; formularz nastawy → `tests/test_options_flow.py` · Docker · faza 4; akcja → `tests/test_services.py` · Docker · faza 4; model → `tests/test_installation_model.py` · Docker · faza 4 |
+| N8 | Zapis nie może wprowadzić ani zmienić sprzecznej pary, także na wartościach obowiązujących w strefie. Sprzeczność obecna wcześniej nie blokuje innych parametrów i jest w Naprawach. Pary: granica bezpieczeństwa wobec nastawy, długość ochrony masy wobec minimalnego pulsu, próg weta wobec tolerancji. | wprowadzana | próg weta: `prd.md:204`; pozostałe pary: decyzja [właściciel, czat, 2026-12-23] | nowe: reguły rejestru, formularze, akcja „ustaw nastawę” | granica 23,0 przy nastawie 23,5; granica równa nastawie; puls 60 min przy ochronie 20 min; próg 0,5 przy tolerancji 0,1; zmiana domu psuje parę tylko w strefie; zmiana tolerancji przy istniejącej sprzeczności pulsu i ochrony masy przechodzi; wyjście ze sprzeczności jednym zapisem | 2, 4, 5, 6 | — | tak | przedziały z tabeli wartości się krzyżują | reguły rejestru → `tests/test_parameters.py` · Docker · faza 2; formularz domu → `tests/test_parameter_flow.py` · Docker · faza 4; formularz nastawy → `tests/test_options_flow.py` · Docker · faza 4; akcja → `tests/test_services.py` · Docker · faza 4; formularz strefy → `tests/test_parameter_flow.py` · Docker · faza 5; zgłoszenie → `tests/test_repairs.py` · Docker · faza 6 |
+| N9 | Uszkodzona zapisana wartość działa jak brak własnej wartości. Administrator widzi ją w Naprawach i przy polu, dopóki sam nie zatwierdzi tego parametru. Odtworzenie całego pliku o złej budowie widać w Naprawach, dopóki administrator nie zatwierdzi grupy parametrów domu. | wprowadzana | FR-005; ADR 0002 punkt 6 (`docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md:32`) | nowe: lista uszkodzonych w magazynie, formularz domu, formularz strefy, zgłoszenie | uszkodzona wartość i osierocona strefa przy tym samym starcie; zapis uczony innego parametru; zatwierdzenie pokazanej wartości bez zmiany; zatwierdzenie innej grupy; uszkodzona wartość strefy przy dobrej wartości domu; usunięta strefa z uszkodzoną wartością; parametr nieznany katalogowi i odstęp cyklu zapisany przy strefie nie trafiają na listę; plik o złej budowie, potem przeładowanie; plik o złej budowie wykryty w migracji | 3, 4, 5, 6 | — | tak | — | magazyn → `tests/test_parameter_store.py` · Docker · faza 3; formularze → `tests/test_parameter_flow.py` · Docker · fazy 4 i 5; zgłoszenie → `tests/test_repairs.py` · Docker · faza 6 |
+| N10 | Administrator rozszerza zakres wartości uczonej najwyżej do granic skrajnych parametru, w domu i w strefie. | wprowadzana | decyzja [właściciel, czat, 2026-12-23]; `prd.md:205` | nowe: katalog, reguły rejestru, formularz domu, formularz strefy | granica skrajna równo i krok za nią, z obu stron; zakres strefy szerszy niż zakres domu, ale w granicach skrajnych; zakres z pliku poza granicami trafia na listę uszkodzonych | 2, 4, 5 | — | nie | — | reguły → `tests/test_parameters.py` · Docker · faza 2; formularze → `tests/test_parameter_flow.py` · Docker · fazy 4 i 5 |
+| N11 | Gdy wpis nie jest załadowany, „Konfiguruj” kończy się komunikatem i niczego nie zapisuje. | wprowadzana | decyzja [właściciel, czat, 2026-12-23]; wzorzec akcji `R/__init__.py:134-138` | nowe: krok `init` i kroki zapisu w `R/config_flow.py` | wpis, który nie wystartował; wpis wyładowany; wpis wyładowany po otwarciu formularza, przed zapisem; wpis załadowany ponownie przy otwartym formularzu | 4, 5 | — | nie | — | `tests/test_options_flow.py` · Docker · faza 4 (nastawa); `tests/test_parameter_flow.py` · Docker · fazy 4 i 5 (parametry domu i strefy) |
+
+### Operacje, które zmieniają dane reguł
+
+| ID | Operacja | Zakres | Gdzie | Dotyczy | Przelicza | Rozstrzygnięcie | Warunek wyzwolenia wobec rodzeństwa | Dowód przesłanki |
+|---|---|---|---|---|---|---|---|---|
+| M1 | usunięcie strefy, wpis załadowany albo nie | zmieniana | przeładowanie `R/__init__.py:195-197,315-319` | N1, N4, N5, N6 | tak | faza 3: czyszczenie przy każdym starcie; faza 6: znika też zgłoszenie granicy | przy każdym starcie, jak zgłoszenia pozycji `R/__init__.py:187` | słuchacz działa tylko przy załadowanym wpisie: `R/__init__.py:197` |
+| M2 | usunięcie obiegu strefy | zmieniana | `R/installation.py:703-717` | N6 | tak | faza 3: wartości strefy zostają | — | strefa nadal jest podwpisem |
+| M3 | usunięcie wpisu i ponowne dodanie | wprowadzana | nowe: `async_remove_entry` | N1, N4, N5 | tak | faza 3: znika plik rejestru; faza 6: znikają zgłoszenia; nowy wpis zaczyna z nowym identyfikatorem rejestru | — | — |
+| M4 | zapis parametrów strefy, także wyczyszczenie pola | wprowadzana | nowe: krok formularza | N1, N2, N4, N5, N8 | tak | faza 5 | bez przeładowania wpisu, inaczej niż nastawa | — |
+| M5 | zmiana wartości albo zakresu domu przy strefach dziedziczących | wprowadzana | nowe: krok formularza | N1, N2, N4, N8 | tak | fazy 2 i 4: strefa czyta wartość domu na bieżąco, a zmiana domu, która nie mieści się w zakresie strefy, jest odrzucana z nazwą strefy; faza 5: test z własnym zakresem strefy; faza 6: ocena granic obejmuje wszystkie strefy po każdym zapisie | — | — |
+| M6 | zawężenie zakresu tak, że istniejąca wartość z niego wypada | wprowadzana | nowe: krok formularza | N2, N3, N4 | tak | reguła w fazie 2, formularz domu w fazie 4, formularz strefy w fazie 5: wartość uczona przechodzi na najbliższą granicę, zostaje uczona i jest zgłoszona; gdy przesunięta wartość domu wypada poza własny zakres strefy, zapis jest odrzucany z nazwą strefy; wartość wpisana przez administratora w strefie blokuje zapis, a błąd nazywa strefę | — | — |
+| M7 | zapis wartości uczonej, dziś tylko z testów | wprowadzana | nowe: reguły rejestru | N2, N3, N4, N5 | tak | faza 2: wartość domu nie wychodzi poza własny zakres strefy, która ją dziedziczy; zgłoszenie w fazie 6 | — | — |
+| M8 | przeładowanie albo inny zapis przy otwartym formularzu | wprowadzana | `R/__init__.py:184-185` | N1, N5, N6 | tak | faza 4 i 5: zapis bierze bieżący rejestr i zmienia tylko pola, które administrator zmienił | — | `runtime_data` powstaje od nowa przy każdym starcie |
+| M9 | uszkodzony albo częściowo błędny plik rejestru | wprowadzana | nowe: odczyt w `async_setup_entry` | N1, N2, N5, N9 | tak | faza 3: błędna pozycja pomija tylko siebie; plik, którego treść nie jest JSON-em albo ma złą budowę, daje wartości domyślne i nowy identyfikator rejestru; faza 6: zgłoszenie | — | zły JSON: `helpers/storage.py:426-474`; zła koperta rzuca `KeyError`, `TypeError` albo `NotImplementedError`: `:477-513`; zawartości `data` HA nie sprawdza: `:484-488`, obraz 2026.12.2 |
+| M10 | migracja offsetu | wprowadzana | nowe: `async_migrate_entry` | N5, N7 | tak | faza 4 | — | — |
+| M11 | zmiana nastawy głównej w formularzu i akcją | zmieniana | `R/__init__.py:131-153`, `R/config_flow.py:116-131` | N7, N8 | nie | faza 4: formularz i akcja odrzucają nastawę, która nie jest niższa od granicy bezpieczeństwa domu albo strefy | — | czytają tylko opcje wpisu |
+| M12 | aktualizacja zmienia wartość domyślną, przedział albo usuwa parametr | wprowadzana | nowe: katalog | N1, N2 | tak | faza 2: nowa domyślna obowiązuje tam, gdzie nie ma własnej wartości; wartość spoza nowego przedziału jest pomijana jak uszkodzona; usunięty parametr jest pomijany z wpisem w logu | — | — |
+
+### Miejsca wpięcia i ścieżki błędu
+
+| ID | Gdzie nowy kod wchodzi | Co dzieje się po nim | Skutek wyjątku | Rozstrzygnięcie | Kto tworzy, zmienia i usuwa rekord | Dowód przesłanki |
+|---|---|---|---|---|---|---|
+| P1 | `async_setup_entry` `R/__init__.py:172-208`, odczyt rejestru przed startem cyklu | model, zgłoszenia, słuchacz, timer | wpis nie startuje | faza 3: plik z nowszej wersji integracji zatrzymuje start z czytelnym błędem i zostaje nietknięty; błąd odczytu dysku ponawia start; uszkodzony plik nie zatrzymuje startu | — | `helpers/storage.py:475-493` |
+| P2 | `async_step_init` `R/config_flow.py:116-144` staje się menu | nastawa zapisuje opcje, parametry zapisują rejestr i kończą z niezmienionymi opcjami | błąd zostaje w oknie formularza | faza 4: przy niezaładowanym wpisie całe „Konfiguruj” kończy się komunikatem, tak jak dziś akcja „ustaw nastawę” | — | — |
+| P3 | nowe: `async_migrate_entry` przed `async_setup_entry` | podniesienie wersji wpisu, potem start | wpis nie startuje, stan błędu migracji | faza 4: offset znika z opcji dopiero po ponownym odczycie zapisanego pliku; przy niezgodności i błędzie dysku migracja rzuca `ConfigEntryNotReady`, opcje zostają, a HA ponawia start | — | błąd zapisu `Store` jest tylko logowany (`helpers/storage.py:641-644`), poza błędem utworzenia katalogu (`:274`); stan `MIGRATION_ERROR` nie pozwala na przeładowanie, a `ConfigEntryNotReady` daje ponowienie (`config_entries.py`, `async_setup`) |
+| P4 | nowe: `async_remove_entry` | nic | HA tylko loguje wyjątek, wpis jest usunięty | faza 3: wystarcza log | — | `config_entries.py:1233-1242` |
+| P5 | timer cyklu `R/__init__.py:199-208` | kolejne cykle | wpis bez cyklu | faza 3: nowy timer powstaje przed anulowaniem starego; następny cykl liczy się od zapisu | — | — |
+| P6 | `build_model` i `read_settings` bez offsetu `R/installation.py:139-220,666-689` | model budowany raz na start | funkcje nie rzucają | faza 4 | — | — |
+| P7 | akcja „ustaw nastawę” `R/__init__.py:131-153` | zapis opcji, przeładowanie | błąd trafia do wywołującego | faza 4: znika odmowa z powodu uszkodzonego offsetu | — | — |
+| P8 | zgłoszenie granicy obok zgłoszeń pozycji `R/__init__.py:187-194,270-312` | start cyklu | wyjątek przerwałby start | faza 6: osobny przedrostek zgłoszeń | — | — |
+
+### Wiedza do zastosowania
+
+- Reguły bez `hass`, które na złych danych nie rzucają i zwracają błędne klucze, mają wzorzec w `R/installation.py:180-199`.
+- Cały `Any` z API HA, także z `Store` i menu, przechodzi przez `R/schema.py` (ADR 0002 punkt 8).
+- Formularz pokazuje uszkodzoną wartość już przy otwarciu: domyślna i błąd przy polu (`R/config_flow.py:132-144`).
+- Pozycja usunięta przy otwartym formularzu: nie podpowiadać i nie zapisywać (`R/config_flow.py:153-169`).
+- Zgłoszenia są nietrwałe, odtwarzane przy starcie i usuwane przy wyładowaniu (`R/__init__.py:189-194`).
+- Test tłumaczeń wymaga dokładnych zbiorów kluczy, więc menu, kroki, błędy i zgłoszenia zmieniają `tests/test_package.py:214-261`.
+
+### Luki rozstrzygnięte w planowaniu
+
+Rozstrzygnięcia techniczne podjęte w planowaniu są w kolumnach „Rozstrzygnięcie” i w założeniach do akceptacji. Odpowiedzi właściciela:
+
+- Które parametry obejmuje rejestr? — Wszystkie od razu (2026-12-23).
+- Czy wartości z tabeli są przyjęte? — Tak, jako tymczasowe domyślne, zmieniane w formularzu (2026-12-23).
+- Co zrobić ze sprzecznymi wartościami: granica bezpieczeństwa nie wyższa niż nastawa, ochrona masy krótsza niż minimalny puls, próg weta większy niż tolerancja? — Odrzucać zapis i podać, z czym wartość się kłóci, także przy zmianie nastawy i gdy zmiana domu psuje parę w strefie (2026-12-23).
+
+## What We're NOT Doing
+
+- Użycie parametrów w sterowaniu (podstawa, blokada, limity zaworu, ochrona masy, temperatura odczuwalna) · powód: robią to kawałki S-04, S-07 i S-09 roadmapy, tu z rejestru korzysta tylko odstęp cyklu · zamyka: brak wpływu nowych parametrów na zawór po tej zmianie · nie obejmuje: ostatecznego kształtu parametrów, dla których nie ma jeszcze wzoru · trasa: S-04, S-07, S-09
+- Automatyczne uczenie wartości · powód: pierwsza wartość uczona powstaje w S-18 · zamyka: brak produkcyjnego wywołania zapisu uczonego · nie obejmuje: — · trasa: S-18
+- Potwierdzenie wartości tymczasowych dla prawdziwej instalacji · powód: właściciel przyjął je jako tymczasowe [właściciel, czat, 2026-12-23] · zamyka: domyślne bez dowodu z prawdziwego domu · nie obejmuje: pierwszego ruchu prawdziwego zaworu, który nadal na nie czeka · trasa: S-14
+- Okna cech i prognozy z tabeli PRD · powód: to definicja cech, nie parametr z rolą · zamyka: brak tych okien w formularzu · nie obejmuje: — · trasa: S-11
+- Dopuszczalny wiek odczytu czujnika · powód: progi świeżości należą do list źródeł · zamyka: brak tego parametru w katalogu · nie obejmuje: — · trasa: S-03
+- Podgląd historii zmian i cofanie do wcześniejszej wersji w panelu · powód: żadne wymaganie pierwszej wersji o to nie prosi, a zakres panelu jest nieustalony · zamyka: historia widoczna tylko w pliku rejestru · nie obejmuje: wyzerowania uczonej ochrony masy (FR-030, S-18) · trasa: S-16
+- Akcja HA do zmiany parametrów · powód: administrator zmienia je w formularzu, a automatyzacja nie zmienia konfiguracji · zamyka: brak zmiany parametrów z automatyzacji · nie obejmuje: — · trasa: bez trasy: nie ma takiego wymagania
+- Komunikat o nieudanym zapisie pliku przy zmianie w formularzu · powód: `Store` tylko loguje błąd zapisu (`homeassistant/helpers/storage.py:641-644` w 2026.12.2) · zamyka: po awarii dysku zmiana może zniknąć po restarcie, a formularz pokaże powodzenie · nie obejmuje: migracji offsetu, która sprawdza zapis · trasa: bez trasy: nastawę i podwpisy HA zapisuje tak samo, bez potwierdzenia
+
+## Implementation Approach
+
+### Decyzje właściciela
+
+- Rejestr obejmuje od razu wszystkie parametry pracy, także te bez wartości w PRD. Brakujące dostają wartości tymczasowe, do potwierdzenia przed pierwszym ruchem prawdziwego zaworu [właściciel, czat, 2026-12-23]. Skutek: katalog ma też parametry, których użyją dopiero dalsze kawałki, a ich kształt może się wtedy zmienić.
+
+- Wartości z tabeli niżej są przyjęte jako tymczasowe domyślne, a administrator zmienia każdą w formularzu [właściciel, czat, 2026-12-23]. Skutek: formularz obejmuje wszystkie parametry z tabeli, dla domu i dla strefy; odstęp cyklu tylko dla domu.
+- Sprzeczne wartości są odrzucane przy zapisie, także przy zmianie nastawy [właściciel, czat, 2026-12-23]. Skutek: reguła N8 w fazach 2, 4 i 5.
+- Podział na 6 faz [właściciel, czat, 2026-12-23].
+- Zakres wartości uczonej ma granice skrajne, których formularz nie przepuści; wartości granic to propozycja z tabeli założeń [właściciel, czat, 2026-12-23]. Skutek: reguła N10 w fazach 2, 4 i 5; PRD dostaje to zdanie obok „rozszerzenie zakresu to decyzja administratora”.
+- „Konfiguruj” przy niezaładowanym wpisie kończy się komunikatem i niczego nie zapisuje, także nastawy [właściciel, czat, 2026-12-23]. Skutek: reguła N11 w fazach 4 i 5.
+
+### Podejście
+
+- Katalog parametrów (rola, jednostka, wartość domyślna, dozwolony przedział albo zakres, największy krok) i reguły rejestru to czysty kod bez dostępu do `hass`. Dopisanie parametru to jeden wpis katalogu i tekst w tłumaczeniu.
+- Wartości trwają w `Store`. Zapisane są tylko odstępstwa od wartości domyślnych, osobno dla domu i dla strefy (po `subentry_id`). Kolejność odczytu: wartość strefy, wartość domu, wartość domyślna.
+- „Konfiguruj” dostaje menu: nastawa główna, parametry domu, parametry strefy. Parametry są podzielone na grupy, każda z własnym krokiem. Puste pole w formularzu strefy oznacza wartość domu.
+- Zapis parametru nie przeładowuje wpisu: rejestr w `runtime_data` podaje bieżącą wartość przy każdym odczycie. Zmiana odstępu cyklu rejestruje timer od nowa.
+- Offset przechodzi z opcji wpisu do rejestru w migracji wpisu. Nastawa główna zostaje w opcjach.
+- Zapis wartości uczonej to osobna droga w kodzie, bez formularza: pilnuje zakresu i największego kroku, zapisuje pochodzenie i zgłasza w Naprawach dojście do granicy. Pierwszy użytkownik powstanie z uczoną ochroną masy (S-18), więc tu sprawdzają ją testy.
+
+### Założenia do akceptacji
+
+Właściciel przyjmuje je razem z planem, przed fazą 1. Do tego czasu są źródłem reguł N3, N5 i N6 tylko warunkowo.
+
+| Treść | Skutek | Kiedy przegrywa |
+|---|---|---|
+| Rejestr ma jeden licznik wersji dla całości, rosnący o 1 przy każdym zapisie, który coś zmienia | Wektor (S-11) zapisze jedną liczbę | Gdy trzeba porównywać wersje pojedynczego parametru bez historii |
+| Rejestr trzyma historię ostatnich 1000 zmian: wersja, czas, parametr, dom albo strefa, stara i nowa wartość, stary i nowy zakres, pochodzenie | Z numeru wersji da się odtworzyć wartości z okresu objętego historią | Gdy uczenie zmienia wartości częściej; wtedy historia przechodzi do SQLite razem z wektorami |
+| Plik rejestru ma własny losowy identyfikator, nowy po uszkodzeniu pliku albo ponownym dodaniu wpisu | Numery wersji z dwóch różnych rejestrów się nie mylą | Nie znaleziono przypadku |
+| Zakres uczony można ustawić także dla strefy, zawsze jako parę: dolna i górna granica | Strefa o innej bezwładności uczy się w innym zakresie | Gdy formularz strefy okaże się przez to za długi |
+| Wartości granic skrajnych zakresu uczonego (samą zasadę przyjął właściciel): nagrzewanie 5–120 min, stygnięcie 10–240 min, horyzont 30–180 min, histereza 0,05–1,0 °C, wyprzedzenie 0–180 min, wilgotność 0–0,10, podłoga 0–0,80, odstęp ochrony masy 0,5–24 h, długość 5–60 min, próg weta 0–1,0 °C | Literówka nie ustawi odstępu na 100 godzin | Gdy instalacja jest nietypowa; wtedy zmiana jednego wpisu katalogu |
+| Po uszkodzeniu pliku regulator działa na wartościach domyślnych i to zgłasza | Podstawa działa zawsze | Gdy własna granica bezpieczeństwa była niższa niż domyślna |
+| Uszkodzony offset w migracji przechodzi jako domyślny z wpisem w logu | Migracja nie zatrzymuje startu | Gdyby offset był już używany na produkcji; dziś integracja działa tylko testowo |
+| Największy krok ogranicza tylko wartości uczone, nie administratora | Administrator ustawia każdą dozwoloną wartość od razu | Gdy krok ma chronić także przed pomyłką człowieka |
+| Zapis uczony, który przekracza największy krok albo zakres, jest przycinany, a nie odrzucany | Uczenie idzie w dobrą stronę małymi krokami | Gdy uczenie powinno się zatrzymać i zgłosić zbyt duży skok |
+
+### Wartości parametrów
+
+„Dozwolone” to dla twardej granicy przedział, z którego administrator może wybrać wartość, a dla parametru uczonego i hybrydowego domyślny zakres, który może zmienić. Krok to największa pojedyncza zmiana wartości uczonej.
+
+| Parametr | Domyślnie | Dozwolone | Rola | Krok | Skąd wartość |
+|---|---|---|---|---|---|
+| Opóźnienie zaworu | 5 min | 0–15 min | twarda | — | PRD; przedział: propozycja |
+| Czas nagrzewania | 20 min | 15–30 min | hybryda | 5 min | zakres PRD, start: propozycja |
+| Czas stygnięcia | 60 min | 30–90 min | hybryda | 5 min | zakres PRD, start: środek zakresu |
+| Horyzont przewidywania | 75 min | 60–90 min | uczony | 5 min | zakres PRD, start: środek zakresu |
+| Tolerancja | 0,5 °C | 0,1–1,0 °C | twarda | — | PRD; przedział: propozycja |
+| Offset, dolna i górna granica | −1,0 i +1,0 °C | −1,5–0 i 0–1,5 °C | twarda | — | PRD |
+| Minimalna długość pulsu | 20 min | 5–60 min | twarda | — | PRD, do potwierdzenia; przedział: propozycja |
+| Odstęp cyklu (tylko dom) | 5 min | 1–15 min | twarda | — | dzisiejsza stała w kodzie; przedział: propozycja |
+| Górna granica bezpieczeństwa | 26,5 °C | 20,0–30,0 °C | twarda | — | propozycja: najwyższa nastawa 26,0 plus tolerancja 0,5 |
+| Minimalny czas otwarcia | 20 min | 5–60 min | twarda | — | propozycja: jak minimalny puls i symulator projektu |
+| Minimalny czas zamknięcia | 20 min | 5–60 min | twarda | — | jak wyżej |
+| Limit zmian zaworu | 2 na godzinę | 1–6 | twarda | — | propozycja: jedno otwarcie i jedno zamknięcie |
+| Histereza podstawy | 0,15 °C | 0,05–0,40 °C | hybryda | 0,05 °C | symulator projektu, dane syntetyczne |
+| Wyprzedzenie podstawy (0 wyłącza) | 20 min | 0–90 min | hybryda | 15 min | symulator projektu, dane syntetyczne |
+| Wpływ wilgotności na odczuwalną | 0,03 °C na punkt | 0–0,06 | hybryda | 0,01 | jedno stare badanie, 0,3 °C na 10 punktów |
+| Wilgotność odniesienia | 45% | 30–60% | twarda | — | przykładowy wzór prototypu |
+| Udział podłogi w odczuwalnej | 0,15 | 0–0,50 | hybryda | 0,05 | przykładowy wzór prototypu |
+| Odstęp ochrony masy | 3 h | 1,5–6 h | hybryda | 0,5 h | propozycja między starymi 1,5 h i 3,5 h |
+| Długość ochrony masy | 20 min | 20–30 min | hybryda | 5 min | minimalny puls i stare 30 min |
+| Próg weta poniżej nastawy (0 wyłącza) | 0 °C | 0–0,5 °C | hybryda | 0,1 °C | zakres z PRD, start: bez AI |
+
+Okna cech i prognozy z tabeli PRD nie są parametrem z rolą, tylko definicją cech, więc zostają dla zbierania wektorów. Dopuszczalny wiek odczytu należy do list źródeł (S-03).
+
+Krok pola w formularzu: 0,1 dla temperatur, nastaw i progu weta, 0,05 dla histerezy i udziału podłogi, 0,01 dla wpływu wilgotności, 0,5 h dla odstępu ochrony masy, 1 dla pozostałych.
+
+## Critical Implementation Details
+
+- **Jedno źródło prawdy w pamięci:** reguły zwracają nowy, zamrożony stan rejestru, a obiekt w `runtime_data` podmienia go i zapisuje plik. Między odczytem bieżącego stanu a podmianą nie ma `await`, więc dwa zapisy naraz się nie gubią.
+- **Migracja offsetu:** kolejność to zapis rejestru, odczyt pliku nową instancją `Store`, porównanie, a dopiero potem usunięcie offsetu z opcji i podniesienie `minor_version` w jednym `async_update_entry`. Odwrotna kolejność mogłaby zgubić wartość, bo błąd zapisu `Store` jest tylko logowany.
+- **Zakończenie formularza parametrów:** przepływ kończy się zapisem opcji równych bieżącym w chwili zakończenia. HA nie woła wtedy słuchacza zmian i wpis się nie przeładowuje.
+- **Czyszczenie stref:** porównuje się z podwpisami typu strefa, nie z `model.zones`, bo model pomija strefę bez obiegu.
+
+## Phase 1: Dokumenty: decyzje o rejestrze
+
+### Overview
+
+Wymagania i decyzje są zapisane, zanim powstanie kod. Dokumenty nie odwołują się do plików spoza gita ani do identyfikatorów zmian.
+
+Zasady fazy: brak
+Przegląd fazy: po całości
+
+### Changes Required:
+
+#### 1. ADR o rejestrze
+
+**File**: `docs/adr/0003-rejestr-parametrow-pracy.md`
+
+**Intent**: zapisać, gdzie żyją parametry pracy i dlaczego nie w opcjach wpisu ani w podwpisach stref.
+
+**Contract**: układ jak w ADR 0002. Decyzja obejmuje: katalog w kodzie, odstępstwa w `Store`, kolejność strefa, dom, domyślna, jeden licznik wersji z identyfikatorem rejestru, historię do 1000 zmian, brak przeładowania po zapisie, osobną drogę zapisu uczonego, odrzucanie sprzecznych wartości, zachowanie przy uszkodzonym i nowszym pliku. Decyzje właściciela są opisane jako decyzje, a pozostałe wybory techniczne z uzasadnieniem i warunkiem, kiedy przegrywają. Rozważone warianty: opcje wpisu (każda zmiana przeładowuje wpis), podwpis strefy (to samo i mieszanie opisu instalacji ze strojeniem), SQLite (za ciężkie na kilkadziesiąt wartości). Diagram w Mermaid.
+
+#### 2. PRD
+
+**File**: `context/foundation/prd.md`
+
+**Intent**: uzupełnić tabelę parametrów o przyjęte wartości i zamknąć to, co rozstrzygnął właściciel.
+
+**Contract**:
+- tabela „Parametry pracy”: wszystkie parametry z planu z wartością, zakresem i rolą; wartości tymczasowe są oznaczone „tymczasowo, do potwierdzenia przed pierwszym ruchem prawdziwego zaworu”;
+- FR-004: offset należy do rejestru, dla domu i strefy; FR-005: wyjątek odstępu cyklu (jeden cykl dla całego domu) i odrzucanie trzech sprzecznych par; w „Business Logic” granice skrajne zakresu uczonego;
+- pytanie 8: rozstrzygnięte tymczasowo; pytanie 21: offset przeszedł do rejestru; pytanie 10 zostaje otwarte;
+- nowe pytanie: jak liczyć kryterium „ani razu powyżej górnej granicy bezpieczeństwa”, gdy strefę ogrzewa inne źródło ciepła przy zamkniętym zaworze. Kto: właściciel, przed uruchomieniem.
+
+#### 3. Roadmapa, stos i ADR 0002
+
+**File**: `context/foundation/roadmap.md`, `context/foundation/tech-stack.md`, `docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`
+
+**Intent**: usunąć zdania sprzeczne z decyzjami.
+
+**Contract**: w roadmapie niewiadoma S-02 o wartościach „do ustalenia” jest rozstrzygnięta tymczasowo, S-04 bierze wartości domyślne z rejestru, S-14 nadal czeka na ich potwierdzenie i na nowe pytanie z PRD, pytanie 8 ma ten sam stan co w PRD. W `tech-stack.md` w opcjach wpisu zostaje tylko nastawa. W ADR 0002 punkt 1 decyzji i „Do ustalenia” odsyłają offset do ADR 0003.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Nowe zdania nie odwołują się do `.dev/` ani do identyfikatorów zmian: `git diff -U0 -- context/foundation docs/adr | grep -nE '^\+.*(\.dev/|PM-[0-9]|parameter-registry)'` nie zwraca trafień poza kolumną `Change ID` roadmapy, a `grep -nE '\.dev/|PM-[0-9]|parameter-registry' docs/adr/0003-rejestr-parametrow-pracy.md` nie zwraca nic
+- Każdy parametr z tabeli „Wartości parametrów” tego planu jest w tabeli PRD z tą samą wartością
+
+#### Manual Verification:
+
+- Właściciel czyta ADR 0003 i zmienione miejsca PRD i roadmapy i potwierdza zgodność ze swoimi decyzjami
+
+---
+
+## Phase 2: Katalog parametrów i reguły rejestru
+
+### Overview
+
+Czysty kod bez `hass`: lista parametrów i wszystkie reguły odczytu oraz zmiany. Następne fazy tylko go podłączają.
+
+Zasady fazy: brak
+Przegląd fazy: zalecany — każda następna faza opiera się na kontrakcie rejestru
+
+### Changes Required:
+
+#### 1. Katalog
+
+**File**: `custom_components/predictive_regulator/parameters.py`
+
+**Intent**: jedno miejsce z definicją każdego parametru, żeby dopisanie nowego było jednym wpisem.
+
+**Contract**: zamrożona definicja: klucz, grupa formularza, rola (`hard_limit`, `learned`, `hybrid`), jednostka, wartość domyślna, krok pola, dozwolony przedział; dla uczonego i hybrydowego także zakres domyślny, granice skrajne i największy krok; znacznik „tylko dom”. Offset to dwa parametry, więc katalog ma 21 pozycji z wartościami z tabeli planu. Grupy: komfort (tolerancja, offset, wilgotność, podłoga), podstawa (histereza, wyprzedzenie, odstęp cyklu), zawór i bezpieczeństwo (granica bezpieczeństwa, minimalne czasy, limit zmian, opóźnienie zaworu, minimalny puls), ochrona masy (odstęp, długość), model i AI (nagrzewanie, stygnięcie, horyzont, próg weta).
+
+#### 2. Stan rejestru i reguły
+
+**File**: `custom_components/predictive_regulator/registry.py`, `custom_components/predictive_regulator/installation.py`
+
+**Intent**: policzyć obowiązującą wartość i każdą zmianę tak samo dla formularza, pliku i uczenia.
+
+**Contract**:
+- zamrożony stan: identyfikator rejestru, wersja, pozycje domu, pozycje stref po `subentry_id`, historia. Pozycja ma opcjonalną wartość i opcjonalny zakres (para), co najmniej jedno z nich, osobne pochodzenie wartości i zakresu oraz czas i wersję ostatniej zmiany;
+- odczyt: `value(klucz, strefa)` i `value_range(klucz, strefa)` w kolejności strefa, dom, domyślna (N1);
+- zmiana administratora: przyjmuje zbiór pól, zwraca nowy stan albo listę błędów z kluczem pola, powodem i strefą (N2, N8). Wartość równa domyślnej w domu usuwa pozycję, chyba że ma własny zakres. Wartość strefy równa wartości domu zostaje jako własna;
+- zmiana uczona: jeden parametr, wynik przycięty do największego kroku i zakresu. Uczona wartość domu jest przycinana także do własnych zakresów stref, które ją dziedziczą, i wtedy zgłaszana jest granica tej strefy; odmowa dla twardej granicy i dla wartości psującej parę (N3, N8);
+- obowiązująca wartość leży w obowiązującym zakresie, w domu i w każdej strefie (N2). Zapis jest odrzucany tylko za parametr i miejsce, które zmienia albo psuje, a błąd podaje strefę. Naruszenie obecne wcześniej, np. po uszkodzeniu wartości domu albo po zmianie wartości domyślnej, nie blokuje innych parametrów ani innych stref i jest osobno dostępne do zgłoszenia;
+- zawężenie zakresu: wartość uczona przechodzi na najbliższą granicę i zostaje uczona, a `range_change` trafia tylko do historii; wartość administratora w strefie blokuje zapis (M6);
+- usunięcie wartości stref spoza podanego zbioru (N6);
+- sprzeczne pary liczone na wartościach domu i każdej podanej strefy. Zapis jest odrzucany tylko za parę, której pole zmienia albo którą psuje; sprzeczność obecna wcześniej nie blokuje innych parametrów i jest osobno dostępna do zgłoszenia: granica bezpieczeństwa musi być wyższa niż nastawa, długość ochrony masy nie krótsza niż minimalny puls, próg weta nie większy niż tolerancja (N8). Nastawa jest argumentem branym z opcji wpisu, nie z modelu, bo model jest nieaktualny do przeładowania; rejestr jej nie trzyma;
+- wersja rośnie o 1 na zapis, historia trzyma ostatnie 1000 zmian, każda ze starą i nową wartością i zakresem (N5). Pochodzenie: `administrator`, `learned`, `migration`, `range_change`, `zone_removed`;
+- sprawdzenie liczby (bool, NaN, przepełnienie, krok) to jedna funkcja z krokiem jako parametrem, przeniesiona z `installation.py:146-177` i używana też dla nastawy;
+- odczyt surowych danych zwraca stan i listę pominiętych pozycji, nigdy wyjątek. Pozycja, której katalog nie zna w tym miejscu (usunięty parametr, odstęp cyklu przy strefie), jest pomijana z wpisem w logu i nie trafia na listę, bo nie ma pola, które by ją zdjęło. Czas i nowy identyfikator podaje wywołujący.
+
+#### 3. Testy reguł
+
+**File**: `tests/test_parameters.py`, `tests/test_installation_model.py`, `tests/test_package.py`
+
+**Intent**: przypiąć zachowania, zanim dojdzie HA.
+
+**Contract**: klasy danych N1, N2, N3, N5, N8 i N10 z mapy. Osobny test porównuje katalog z tabelą wartości planu wpisaną w teście jako dane oczekiwane. Test w `tests/test_package.py` pilnuje, że oba nowe moduły nie importują `homeassistant`.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameters.py tests/test_installation_model.py tests/test_package.py`
+- Reguły N1, N2, N3, N5, N8, N10 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+---
+
+## Phase 3: Trwały zapis i cykl
+
+### Overview
+
+Rejestr żyje w `runtime_data`, przetrwa restart, a cykl bierze z niego odstęp.
+
+Zasady fazy: brak
+Przegląd fazy: zalecany — trwałość danych i zachowanie przy uszkodzonym pliku
+
+### Changes Required:
+
+#### 1. Magazyn rejestru
+
+**File**: `custom_components/predictive_regulator/parameter_store.py`, `custom_components/predictive_regulator/schema.py`
+
+**Intent**: połączyć czyste reguły z plikiem HA.
+
+**Contract**: `Store` w wersji 1, klucz `predictive_regulator.parameters`, `atomic_writes=True`, dane jako `TypedDict` utworzone w `schema.py`. Obiekt rejestru ma bieżący stan, metody zmiany z fazy 2, zapis pliku po każdej zmianie i listę słuchaczy zmian w procesie. Brak pliku i plik uszkodzony dają pusty rejestr z nowym identyfikatorem, zapisany od razu z wersją 0, więc następny start ma ten sam identyfikator. Plik, który jest JSON-em o złej budowie, integracja rozpoznaje sama, bo HA rzuca wtedy wyjątek: przed zapisem nowego rejestru zmienia mu nazwę na `<plik>.corrupt.<czas>`, tak jak HA. Zła budowa to także poprawna koperta HA z `data`, które nie jest obiektem albo nie ma poprawnego identyfikatora lub wersji. Nowy plik ma wtedy znacznik „odtworzony po uszkodzeniu” z nazwą odłożonego pliku, także gdy uszkodzenie wykryła migracja. Znacznik znika, gdy administrator zatwierdzi dowolną grupę parametrów domu. Pominięte pozycje zostają w pliku na osobnej liście (parametr, miejsce, surowa wartość) mimo kolejnych zapisów. Pozycja schodzi z listy, gdy administrator zatwierdzi grupę z tym parametrem w tym samym miejscu, także bez zmiany wartości, albo gdy znika jej strefa. Zdjęcie z listy nie podnosi wersji.
+
+#### 2. Start, wyładowanie i usunięcie wpisu
+
+**File**: `custom_components/predictive_regulator/__init__.py`, `custom_components/predictive_regulator/const.py`, `custom_components/predictive_regulator/translations/en.json`
+
+**Intent**: rejestr jest gotowy przed cyklem i sprząta po usuniętych strefach.
+
+**Contract**: `RuntimeData` dostaje rejestr. `async_setup_entry` wczytuje go przed budową modelu i usuwa wartości stref, których nie ma wśród podwpisów (N6, M1). Plik z nowszej wersji daje `ConfigEntryError` z tłumaczonym komunikatem i zostaje nietknięty, błąd odczytu dysku daje `ConfigEntryNotReady` (P1). Nowe `async_remove_entry` usuwa plik (M3).
+
+#### 3. Odstęp cyklu
+
+**File**: `custom_components/predictive_regulator/__init__.py`, `custom_components/predictive_regulator/const.py`
+
+**Intent**: zastąpić stałą parametrem.
+
+**Contract**: stała `CYCLE_INTERVAL` znika. Zmiana odstępu w rejestrze rejestruje nowy timer, a potem anuluje stary; zmiana innego parametru nie rusza timera. Wyładowanie anuluje zawsze bieżący timer (P5).
+
+#### 4. Testy
+
+**File**: `tests/test_parameter_store.py`, `tests/test_init.py`, `tests/test_package.py`, `tests/test_repairs.py`, `tests/test_subentry_flows.py`
+
+**Intent**: sprawdzić trwałość przez publiczne API HA.
+
+**Contract**: zapis, przeładowanie i ponowny start z tą samą wersją; brak pliku; uszkodzony JSON; jedna błędna pozycja obok dobrych; nowsza wersja pliku; strefa usunięta przy załadowanym i niezaładowanym wpisie; strefa bez obiegu zachowuje wartości; usunięcie i ponowne dodanie wpisu; zmiana odstępu daje jeden timer z nowym odstępem, także po wyładowaniu; dwa starty bez żadnej zmiany mają ten sam identyfikator; JSON bez klucza `version`, JSON będący listą, `data` będące listą i `data` bez identyfikatora. Przypadki pliku idą przez prawdziwy plik w katalogu tymczasowym, bo fikstura `hass` podmienia zapis na atrapę w pamięci i rzuca inne wyjątki niż HA. Trwałość listy uszkodzonych po kolejnych zapisach (N9). `tests/test_repairs.py` i `tests/test_subentry_flows.py` używają dziś stałej `CYCLE_INTERVAL`, więc biorą odstęp z katalogu.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_store.py tests/test_init.py tests/test_package.py tests/test_repairs.py tests/test_subentry_flows.py`
+- Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- Reguły N2, N5, N6, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+#### Manual Verification:
+
+- E8 — W testowym HA integracja startuje bez pliku rejestru i z celowo uszkodzonym plikiem, a dziennik nie ma wyjątków `predictive_regulator`
+
+---
+
+## Phase 4: Formularz domu i przeniesienie offsetu
+
+### Overview
+
+„Konfiguruj” dostaje menu, administrator zmienia parametry domu, a offset przechodzi do rejestru razem z zapisaną wartością.
+
+Zasady fazy: brak
+Przegląd fazy: zalecany — migracja danych i zmiana istniejącego formularza oraz akcji
+
+### Changes Required:
+
+#### 1. Menu i formularze domu
+
+**File**: `custom_components/predictive_regulator/config_flow.py`, `custom_components/predictive_regulator/schema.py`, `custom_components/predictive_regulator/translations/en.json`
+
+**Intent**: dać administratorowi każdy parametr domu, w krótkich formularzach.
+
+**Contract**:
+- krok `init` to menu: nastawa główna, parametry domu, parametry strefy (ta pozycja dochodzi w fazie 5). Parametry domu to menu pięciu grup, każda grupa to jeden formularz;
+- pole pokazuje obowiązującą wartość domu; parametr uczony i hybrydowy ma trzy pola: wartość, dolna i górna granica zakresu;
+- zapis porównuje pola z tym, co formularz pokazał przy otwarciu, i zmienia tylko różnice na bieżącym rejestrze (M8);
+- pole parametru z listy uszkodzonych pokazuje obowiązującą wartość z błędem już przy otwarciu (ADR 0002, punkt 6), a zatwierdzenie grupy zdejmuje go z listy;
+- błąd przy polu dla kroku, zakresu i sprzecznej pary; tekst pary podaje drugą wartość i, gdy konflikt jest w strefie, jej nazwę;
+- niezaładowany wpis kończy przepływ komunikatem przy otwarciu i przy zapisie, także w kroku nastawy (N11, P2).
+
+#### 2. Offset
+
+**File**: `custom_components/predictive_regulator/__init__.py`, `const.py`, `installation.py`, `models.py`, `schema.py`, `config_flow.py`, `translations/en.json` w tym samym katalogu
+
+**Intent**: offset ma jedno miejsce.
+
+**Contract**: `async_migrate_entry` podnosi wpis do `minor_version` 2 w kolejności z „Critical Implementation Details”, z pochodzeniem `migration`. Poprawna granica przechodzi także wtedy, gdy druga albo nastawa jest uszkodzona; uszkodzona zostaje domyślna z ostrzeżeniem w logu. Klasa przepływu dostaje `MINOR_VERSION = 2`, bo bez tego HA nie woła migracji. Nieudany zapis, niezgodność po ponownym odczycie i błąd odczytu dysku dają `ConfigEntryNotReady`: opcje zostają, a HA ponawia start. Plik z nowszej wersji daje `ConfigEntryError`, bo ponawianie nic nie zmieni (`UnsupportedStorageVersionError` dziedziczy po `HomeAssistantError`, więc trzeba go złapać wcześniej). Powtórzona migracja nadpisuje offset tą samą wartością. `RegulatorSettings`, formularz nastawy i opcje mają tylko nastawę. Znika błąd akcji o uszkodzonym offsecie i jego tekst, a zgłoszenie o uszkodzonych ustawieniach mówi tylko o nastawie.
+
+#### 3. Nastawa wobec granicy bezpieczeństwa
+
+**File**: `custom_components/predictive_regulator/config_flow.py`, `custom_components/predictive_regulator/__init__.py`
+
+**Intent**: nastawa nie może dojść do granicy bezpieczeństwa domu ani żadnej strefy (N8, M11).
+
+**Contract**: formularz pokazuje błąd przy polu, a akcja `set_setpoint` rzuca `ServiceValidationError` z tłumaczonym tekstem, w obu wypadkach z granicą i nazwą strefy, gdy to jej granica. Zapis się nie wykonuje.
+
+#### 4. Testy
+
+**File**: `tests/test_parameter_flow.py`, `tests/test_migration.py`, `tests/test_options_flow.py`, `tests/test_services.py`, `tests/test_installation_model.py`, `tests/test_init.py`, `tests/test_package.py`, `tests/conftest.py`
+
+**Intent**: sprawdzić formularz, migrację i brak regresji nastawy.
+
+**Contract**: klasy danych N1, N2, N7, N8, N9, N10 i N11 dla domu; każda z pięciu grup zapisuje swoje parametry; zapis parametru nie przeładowuje wpisu; zmiana wartości między otwarciem i zapisem formularza nie ginie; test tłumaczeń wymaga tekstu dla każdego parametru katalogu. Fikstury otwierające „Konfiguruj” ładują najpierw wpis.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_migration.py tests/test_options_flow.py tests/test_services.py tests/test_installation_model.py tests/test_init.py tests/test_package.py`
+- Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- Reguły N1, N2, N7, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+#### Manual Verification:
+
+- E5 — Offset ustawiony w testowym HA przed aktualizacją kodu na wartość inną niż domyślna ma po restarcie tę samą wartość w parametrach domu, a formularz nastawy już go nie pokazuje
+- E1 — W każdej z pięciu grup zmiana jednego parametru zapisuje się, jest widoczna po ponownym otwarciu i po restarcie testowego HA
+- E4 — Granica bezpieczeństwa 23,0 °C przy nastawie 23,5 °C jest odrzucona z komunikatem, a akcja i formularz odrzucają nastawę równą granicy
+- E10 — Po zmianie odstępu cyklu na 1 minutę dziennik testowego HA pokazuje cykle co minutę bez restartu
+
+---
+
+## Phase 5: Formularz strefy
+
+### Overview
+
+Strefa dostaje własne wartości, a puste pole wraca do wartości domu.
+
+Zasady fazy: brak
+Przegląd fazy: po całości
+
+### Changes Required:
+
+#### 1. Kroki strefy
+
+**File**: `custom_components/predictive_regulator/config_flow.py`, `custom_components/predictive_regulator/schema.py`, `custom_components/predictive_regulator/translations/en.json`
+
+**Intent**: użyć formularzy domu dla jednej strefy, z dziedziczeniem.
+
+**Contract**:
+- pozycja menu „parametry strefy”: wybór strefy, potem te same grupy bez odstępu cyklu. Bez żadnej strefy przepływ kończy się komunikatem;
+- pole jest puste, gdy strefa nie ma własnej wartości, a opis pola podaje bieżącą wartość domu. Opis formularza podaje nazwę strefy;
+- uszkodzona wartość strefy daje puste pole z błędem już przy otwarciu;
+- wyczyszczenie pola usuwa własną wartość. Zakres uczony strefy to para: podanie jednej granicy jest błędem. Sam zakres bez własnej wartości jest dozwolony, gdy mieści się w nim wartość domu;
+- pola strefy są opcjonalne i nie mają wartości domyślnej w schemacie, bo tylko wtedy wyczyszczone pole nie wysyła klucza;
+- strefa usunięta przy otwartym formularzu i wpis wyładowany przed zapisem kończą przepływ komunikatem, bez zapisu (N6, N11).
+
+#### 2. Testy
+
+**File**: `tests/test_parameter_flow.py`, `tests/test_package.py`
+
+**Intent**: przypiąć dziedziczenie i izolację stref.
+
+**Contract**: klasy danych N1, N2, N6, N8, N9, N10 i N11 dla strefy; formularz wysłany bez zmian nie zapisuje niczego, więc późniejsza zmiana domu dociera do strefy; zmiana domu, która psuje parę w strefie, jest odrzucona z jej nazwą.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_package.py`
+- Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- Reguły N1, N2, N6, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+#### Manual Verification:
+
+- E2 — Strefa z własną histerezą zachowuje ją po zmianie wartości domu, a po wyczyszczeniu pola pokazuje w opisie wartość domu
+- E5 — Strefa ma własny offset, inny niż dom, także po restarcie testowego HA
+- E9 — Po usunięciu strefy i dodaniu nowej o tej samej nazwie jej pola są puste
+
+---
+
+## Phase 6: Zgłoszenia w Naprawach
+
+### Overview
+
+Administrator dowiaduje się, że wartość uczona doszła do granicy zakresu albo że zapisana wartość jest nie do użycia.
+
+Zasady fazy: brak
+Przegląd fazy: po całości
+
+### Changes Required:
+
+#### 1. Zgłoszenia
+
+**File**: `custom_components/predictive_regulator/__init__.py`, `custom_components/predictive_regulator/const.py`, `custom_components/predictive_regulator/translations/en.json`
+
+**Intent**: spełnić wymaganie o zgłaszaniu granicy i nie ukrywać uszkodzonych danych.
+
+**Contract**:
+- własny przedrostek identyfikatorów, żeby nie usuwało ich sprzątanie zgłoszeń pozycji (P8); funkcja sprzątania dostaje przedrostek jako parametr zamiast drugiej kopii. Zgłoszenia są nietrwałe, liczone przy każdym starcie i po każdej zmianie rejestru, usuwane przy wyładowaniu;
+- granica: jedno zgłoszenie na parametr i miejsce (dom albo strefa), tylko dla wartości uczonej. Tekst podaje parametr, wartość, granicę i to, że zakres rozszerza administrator (N4);
+- uszkodzone pozycje: jedno zbiorcze zgłoszenie z listą parametrów i miejsc, dopóki lista uszkodzonych nie jest pusta. Zapis uczony i czyszczenie stref go nie usuwają (N9);
+- sprzeczna para i obowiązująca wartość poza obowiązującym zakresem: osobne zgłoszenie liczone z bieżącego stanu, więc trwa, dopóki trwa naruszenie (N2, N8);
+- o pliku, którego treść nie jest JSON-em, informuje już zgłoszenie HA. Plik o złej budowie ma zgłoszenie integracji, liczone ze znacznika „odtworzony po uszkodzeniu”, więc trwa po przeładowaniu i restarcie. Tekst mówi, że wszystkie parametry mają wartości domyślne, i podaje nazwę odłożonego pliku.
+
+#### 2. Testy
+
+**File**: `tests/test_repairs.py`, `tests/test_package.py`
+
+**Intent**: przypiąć pojawianie się i znikanie zgłoszeń.
+
+**Contract**: klasy danych N4 z mapy; wartość administratora na granicy nie daje zgłoszenia; usunięcie strefy i wpisu usuwa zgłoszenia; zawężenie zakresu, które przesunęło wartość uczoną, daje zgłoszenie. Klasy danych N2, N8 i N9: istniejące naruszenie zakresu i sprzeczna para są zgłoszone, dopóki trwają; zgłoszenie o odtworzonym pliku trwa po przeładowaniu; zgłoszenie o uszkodzonej wartości trwa po czyszczeniu stref i po zapisie uczonym, a znika po zatwierdzeniu wartości bez zmiany.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Pełny przebieg lintu, typów i testów przechodzi, bo to ostatnia faza: `docker compose -f docker-compose.yaml run --rm ha-test`
+- Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- Reguły N2, N4, N8, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+#### Manual Verification:
+
+- E8 — Jedna celowo uszkodzona wartość w pliku rejestru testowego HA daje zgłoszenie w Naprawach z nazwą parametru, a pozostałe wartości działają; po poprawnym zapisie w formularzu zgłoszenie znika
+
+---
+
+## Testing Strategy
+
+### Poziomy testów
+
+Źródło listy poziomów: `CLAUDE.md`, sekcja „Granice”, oraz `.claude/rules/integracja-ha.md`, sekcja „Testy”.
+
+| Poziom | Decyzja | Faza |
+|---|---|---|
+| Testy w Dockerze (pytest-homeassistant w `ha-test`, z ruff, mypy i hassfest) | robimy: reguły bez `hass` (`tests/test_parameters.py`), trwałość i start (`tests/test_parameter_store.py`, `tests/test_init.py`), migracja (`tests/test_migration.py`), formularze (`tests/test_parameter_flow.py`, `tests/test_options_flow.py`), akcja (`tests/test_services.py`), zgłoszenia (`tests/test_repairs.py`), teksty i układ pakietu (`tests/test_package.py`) | 2, 3, 4, 5, 6 |
+| Test manualny | robimy: `Manual Verification` faz; dokumenty czyta właściciel, panel testowego HA na `localhost:18123` sprawdza subagent-tester w Chrome | 1, 3, 4, 5, 6 |
+
+#### Przypadki zewnętrzne
+
+Brak.
+
+### Kryteria i testy
+
+| Kryterium | Zachowanie (reguła biznesowa) | Skutek braku testu | Przypadki brzegowe z dziedziny | Poziom | Faza | Test |
+|---|---|---|---|---|---|---|
+| E1 | Zmieniona wartość domu obowiązuje od razu i po restarcie | Administrator widzi nową wartość, a regulator używa starej | klasy danych N1 | Testy w Dockerze, Test manualny | 2, 3, 4 | `tests/test_parameter_flow.py` test zapisu każdej grupy domu; `tests/test_parameter_store.py` test ponownego startu; Manual: E1 — zmiana w pięciu grupach |
+| E2 | Strefa bez własnej wartości idzie za domem, z własną nie | Zmiana domu nie dociera do stref albo nadpisuje ich ustawienia | klasy danych N1 | Testy w Dockerze, Test manualny | 2, 5 | `tests/test_parameter_flow.py` test dziedziczenia i wyczyszczenia pola; Manual: E2 — własna histereza strefy |
+| E3 | Wartość niedozwolona się nie zapisuje | Regulator pracuje na wartości, której nikt nie dopuścił | klasy danych N2 | Testy w Dockerze | 2, 4, 5 | `tests/test_parameters.py` testy granic i kroku; `tests/test_parameter_flow.py` test odrzucenia pola |
+| E4 | Wykluczające się wartości są odrzucane z wyjaśnieniem | Zawór zostaje zamknięty mimo chłodu, bo granica leży poniżej nastawy | klasy danych N8 | Testy w Dockerze, Test manualny | 2, 4, 5 | `tests/test_parameters.py` testy par; `tests/test_services.py` test nastawy wobec granicy; Manual: E4 — granica 23,0 przy nastawie 23,5 |
+| E5 | Offset po aktualizacji ma tę samą wartość, a strefa może mieć własny | Aktualizacja po cichu zmienia granicę korekty odczucia | klasy danych N7 | Testy w Dockerze, Test manualny | 4, 5 | `tests/test_migration.py` testy przeniesienia i nieudanego zapisu; Manual: E5 — offset sprzed aktualizacji i offset strefy |
+| E6 | Każda zmiana ma wersję, czas i pochodzenie | Zebranych danych nie da się powiązać z ustawieniami, przy których powstały | klasy danych N5 | Testy w Dockerze | 2, 3 | `tests/test_parameters.py` testy wersji i historii; `tests/test_parameter_store.py` test wersji po restarcie |
+| E7 | Wartość uczona trzyma się zakresu i kroku, a granicę widać w Naprawach | Regulator uczy się w ścianę i nikt o tym nie wie | klasy danych N3, N4 | Testy w Dockerze | 2, 6 | `tests/test_parameters.py` testy zapisu uczonego; `tests/test_repairs.py` testy zgłoszenia granicy |
+| E8 | Uszkodzony rejestr nie zatrzymuje regulatora i jest zgłoszony | Dom zostaje bez regulatora albo działa na innych wartościach bez wiedzy administratora | brak pliku; zły JSON; JSON o złej budowie; jedna zła pozycja obok dobrych; plik z nowszej wersji | Testy w Dockerze, Test manualny | 3, 6 | `tests/test_parameter_store.py` testy uszkodzonego pliku; `tests/test_repairs.py` test zgłoszenia; Manual: E8 — uszkodzony plik i uszkodzona wartość |
+| E9 | Usunięta strefa nie zostawia wartości | Nowa strefa albo ochrona masy dostaje cudze ustawienia | klasy danych N6 | Testy w Dockerze, Test manualny | 3, 5 | `tests/test_parameter_store.py` testy usunięcia strefy i wpisu; Manual: E9 — strefa o tej samej nazwie |
+| E10 | Nowy odstęp cyklu działa bez restartu | Regulator liczy decyzje w starym rytmie albo ma dwa cykle naraz | najmniejszy i największy odstęp; zmiana dwa razy z rzędu; zmiana innego parametru; wyładowanie po zmianie | Testy w Dockerze, Test manualny | 3, 4 | `tests/test_init.py` testy timera; Manual: E10 — cykl co minutę |
+
+### Manual Testing Steps:
+
+1. Przed wdrożeniem kodu fazy 4 na testowe HA: ustawić offset inny niż domyślny w obecnym formularzu.
+2. Po każdej zmianie kodu restart `ha-dev`, bo montuje katalog integracji tylko do odczytu, i kopia `.dev/ha-dev/config` przed celowym uszkodzeniem pliku.
+3. Kroki z `Manual Verification` faz, każdy ze zrzutem ekranu i wyciągiem z dziennika.
+
+## Performance Considerations
+
+Cykl nie czyta dysku: odstęp i wartości są w pamięci. Plik rejestru zapisuje się tylko przy zmianie, w całości. Odstępstw jest najwyżej 21 na dom i 20 na strefę, a historia ma limit 1000 wpisów, czyli szacunkowo 150 kB. Po wielu okresach plik nie rośnie ponad ten limit. Tempo zapisów uczonych jest nieznane do S-18; wtedy trzeba ocenić, czy zapis całego pliku nadal wystarcza.
+
+## Migration Notes
+
+Wpis przechodzi z `minor_version` 1 na 2, a offset z opcji do rejestru (faza 4). Wpis bez zapisanych opcji tylko podnosi wersję. Powrót do starszego kodu po migracji daje offset domyślny, bo stary kod czyta opcje. Integracja działa dziś tylko na testowym HA.
+
+### Kroki wdrożeniowe
+
+Brak. Migracja wykonuje się sama przy starcie wpisu, a integracja nie jest zainstalowana na produkcji.
+
+## References
+
+- PRD: `context/foundation/prd.md` (FR-004, FR-005, FR-028, „Parametry pracy”, pytania 8, 10 i 21)
+- Roadmapa: `context/foundation/roadmap.md` (S-02)
+- ADR: `docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`
+- Reguły: `.claude/rules/integracja-ha.md`
+- Poprzedni plan: `context/archive/2026-12-15-installation-config/plan.md`
+- Dane o obecnym sterowaniu: `docs/analizy/2026-11-13-praca-obecnego-regulatora/README.md`
+- Kod HA 2026.12.2 w obrazie: `homeassistant/helpers/storage.py:292-674`, `homeassistant/config_entries.py:990-1018, 2867-2929, 4192-4214`, `homeassistant/data_entry_flow.py:940-966`
+
+## Progress
+
+> Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
+
+### Phase 1: Dokumenty: decyzje o rejestrze
+
+#### Automated
+
+- [x] 1.1 Nowe zdania nie odwołują się do `.dev/` ani do identyfikatorów zmian: `git diff -U0 -- context/foundation docs/adr | grep -nE '^\+.*(\.dev/|PM-[0-9]|parameter-registry)'` nie zwraca trafień poza kolumną `Change ID` roadmapy, a `grep -nE '\.dev/|PM-[0-9]|parameter-registry' docs/adr/0003-rejestr-parametrow-pracy.md` nie zwraca nic
+- [x] 1.2 Każdy parametr z tabeli „Wartości parametrów” tego planu jest w tabeli PRD z tą samą wartością
+
+#### Manual
+
+- [x] 1.3 Właściciel czyta ADR 0003 i zmienione miejsca PRD i roadmapy i potwierdza zgodność ze swoimi decyzjami
+
+### Phase 2: Katalog parametrów i reguły rejestru
+
+#### Automated
+
+- [ ] 2.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [ ] 2.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameters.py tests/test_installation_model.py tests/test_package.py`
+- [ ] 2.3 Reguły N1, N2, N3, N5, N8, N10 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+### Phase 3: Trwały zapis i cykl
+
+#### Automated
+
+- [ ] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [ ] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_store.py tests/test_init.py tests/test_package.py tests/test_repairs.py tests/test_subentry_flows.py`
+- [ ] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [ ] 3.4 Reguły N2, N5, N6, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+#### Manual
+
+- [ ] 3.5 E8 — W testowym HA integracja startuje bez pliku rejestru i z celowo uszkodzonym plikiem, a dziennik nie ma wyjątków `predictive_regulator`
+
+### Phase 4: Formularz domu i przeniesienie offsetu
+
+#### Automated
+
+- [ ] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [ ] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_migration.py tests/test_options_flow.py tests/test_services.py tests/test_installation_model.py tests/test_init.py tests/test_package.py`
+- [ ] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [ ] 4.4 Reguły N1, N2, N7, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+#### Manual
+
+- [ ] 4.5 E5 — Offset ustawiony w testowym HA przed aktualizacją kodu na wartość inną niż domyślna ma po restarcie tę samą wartość w parametrach domu, a formularz nastawy już go nie pokazuje
+- [ ] 4.6 E1 — W każdej z pięciu grup zmiana jednego parametru zapisuje się, jest widoczna po ponownym otwarciu i po restarcie testowego HA
+- [ ] 4.7 E4 — Granica bezpieczeństwa 23,0 °C przy nastawie 23,5 °C jest odrzucona z komunikatem, a akcja i formularz odrzucają nastawę równą granicy
+- [ ] 4.8 E10 — Po zmianie odstępu cyklu na 1 minutę dziennik testowego HA pokazuje cykle co minutę bez restartu
+
+### Phase 5: Formularz strefy
+
+#### Automated
+
+- [ ] 5.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [ ] 5.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_package.py`
+- [ ] 5.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [ ] 5.4 Reguły N1, N2, N6, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+#### Manual
+
+- [ ] 5.5 E2 — Strefa z własną histerezą zachowuje ją po zmianie wartości domu, a po wyczyszczeniu pola pokazuje w opisie wartość domu
+- [ ] 5.6 E5 — Strefa ma własny offset, inny niż dom, także po restarcie testowego HA
+- [ ] 5.7 E9 — Po usunięciu strefy i dodaniu nowej o tej samej nazwie jej pola są puste
+
+### Phase 6: Zgłoszenia w Naprawach
+
+#### Automated
+
+- [ ] 6.1 Pełny przebieg lintu, typów i testów przechodzi, bo to ostatnia faza: `docker compose -f docker-compose.yaml run --rm ha-test`
+- [ ] 6.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [ ] 6.3 Reguły N2, N4, N8, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+
+#### Manual
+
+- [ ] 6.4 E8 — Jedna celowo uszkodzona wartość w pliku rejestru testowego HA daje zgłoszenie w Naprawach z nazwą parametru, a pozostałe wartości działają; po poprawnym zapisie w formularzu zgłoszenie znika

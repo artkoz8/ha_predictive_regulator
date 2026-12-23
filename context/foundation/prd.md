@@ -114,25 +114,56 @@ Konfiguracja opisuje instalację tym modelem; kod nie zna innych bytów ani zał
 - FR-001: Administrator can opisać instalację wyłącznie konfiguracją według modelu instalacji: obiegi grzewcze, strefy, pomieszczenia i sprzężenie cieplne między strefami, bez zmian w kodzie i bez reinstalacji. Priority: must-have
 - FR-002: Administrator can przypisać pomieszczenie do strefy, strefę do obiegu, a pomieszczeniom strefy przełączniki zaworów oraz czujniki temperatury i wilgotności; przełącznik może zasilać kilka pomieszczeń tej samej strefy, a czujnik należy najwyżej do jednego pomieszczenia; strefa może nie mieć przełącznika ani czujnika. Priority: must-have
 - FR-003: Administrator can ustawić dla każdego kanału zaworu, który stan oznacza zawór otwarty. Priority: must-have
-- FR-004: Administrator can ustawić główną nastawę domu (domyślnie 23,5 °C, zakres od 18,0 do 26,0 °C, krok 0,1 °C) i offset, czyli granicę korekty odczucia (domyślnie od −1,0 do +1,0 °C; dolna granica od −1,5 do 0, górna od 0 do +1,5 °C, krok 0,1 °C); wartość spoza zakresu jest odrzucana. Offset jest wspólny dla całego domu; offset dla strefy przyjdzie z rejestrem parametrów (FR-005). Nastawę zmienia tylko administrator: w ustawieniach regulatora albo akcją „ustaw nastawę”, która przyjmuje wyłącznie wywołanie użytkownika-administratora. Priority: must-have
-- FR-005: Administrator can ustawić każdy parametr pracy globalnie i dla strefy; parametr ma wartość domyślną i rolę (twarda granica, uczony, hybryda), parametry uczone i hybrydowe mają zakres, a rejestr zapisuje wersję, pochodzenie i maksymalny krok zmiany. Priority: must-have
+- FR-004: Administrator can ustawić główną nastawę domu (domyślnie 23,5 °C, zakres od 18,0 do 26,0 °C, krok 0,1 °C) i offset, czyli granicę korekty odczucia (domyślnie od −1,0 do +1,0 °C; dolna granica od −1,5 do 0, górna od 0 do +1,5 °C, krok 0,1 °C); wartość spoza zakresu jest odrzucana. Offset jest parametrem pracy (FR-005), więc ustawia się go dla domu i osobno dla strefy. Nastawę zmienia tylko administrator: w ustawieniach regulatora albo akcją „ustaw nastawę”, która przyjmuje wyłącznie wywołanie użytkownika-administratora. Priority: must-have
+- FR-005: Administrator can ustawić każdy parametr pracy globalnie i dla strefy; parametr ma wartość domyślną i rolę (twarda granica, uczony, hybryda), parametry uczone i hybrydowe mają zakres, a rejestr zapisuje wersję, pochodzenie i maksymalny krok zmiany. Odstęp cyklu ustawia się tylko dla domu, bo regulator ma jeden cykl. Zapis jest odrzucany, gdy wartości się wykluczają: granica bezpieczeństwa nie jest wyższa niż nastawa główna, ochrona masy trwa krócej niż minimalny puls albo próg weta jest większy niż tolerancja. Dotyczy to też zmiany nastawy. Priority: must-have
 - FR-006: Administrator can zdefiniować krzywą grzewczą każdego obiegu grzewczego; regulator interpoluje temperaturę czynnika z temperatury zewnętrznej, z określonym zachowaniem poza zakresem punktów i bez temperatury zewnętrznej. Priority: must-have
 - FR-007: Administrator can dla każdego wejścia logicznego (podłoga, nasłonecznienie, temperatura zewnętrzna, temperatura czynnika w każdym obiegu) ustawić uporządkowaną listę źródeł i zmienić ją bez zmian w kodzie. Priority: must-have
 
 ### Parametry pracy (wartości domyślne)
 
-| Parametr | Domyślnie | Rola |
-|---|---|---|
-| Opóźnienie zaworu | 5 min | twarda granica |
-| Czas nagrzewania | zakres 15–30 min | hybryda |
-| Czas stygnięcia | zakres 30–90 min | hybryda |
-| Horyzont przewidywania | zakres 60–90 min | uczony |
-| Tolerancja temperatury odczuwalnej | ±0,5 °C | twarda granica |
-| Główna nastawa | 23,5 °C (zakres 18,0–26,0 °C) | nastawa |
-| Offset (granica korekty odczucia) | od −1,0 do +1,0 °C (dolna granica od −1,5 do 0, górna od 0 do +1,5 °C) | twarda granica |
-| Minimalna długość pulsu (ochrona przed taktowaniem źródła ciepła) | 20 min | twarda granica — **do potwierdzenia:** wcześniej dotyczyła pulsu domownika, którego już nie ma |
-| Okna cech i prognozy | 10 min, 4 h, 2 h | definicja cech |
-| Pozostałe | do ustalenia | jak w pytaniu otwartym 8 |
+Każdy parametr ustawia się dla domu i osobno dla strefy (FR-005). Dla twardej granicy zakres to przedział, z którego administrator wybiera wartość. Dla parametru uczonego i hybrydy to domyślny zakres, w którym regulator dostraja wartość, a administrator może go zmienić.
+
+„Tymczasowo” znaczy, że właściciel przyjął wartość na start prac 2026-12-23, a przed pierwszym ruchem prawdziwego zaworu trzeba ją potwierdzić. Żadnej z nich nie sprawdzono na prawdziwym domu.
+
+| Parametr | Domyślnie | Zakres | Rola | Status |
+|---|---|---|---|---|
+| Opóźnienie zaworu | 5 min | 0–15 min | twarda granica | wartość ustalona, przedział tymczasowo |
+| Czas nagrzewania | 20 min | 15–30 min | hybryda | zakres ustalony, wartość początkowa tymczasowo |
+| Czas stygnięcia | 60 min | 30–90 min | hybryda | zakres ustalony, wartość początkowa tymczasowo |
+| Horyzont przewidywania | 75 min | 60–90 min | uczony | zakres ustalony, wartość początkowa tymczasowo |
+| Tolerancja temperatury odczuwalnej | ±0,5 °C | 0,1–1,0 °C | twarda granica | wartość ustalona, przedział tymczasowo |
+| Główna nastawa | 23,5 °C | 18,0–26,0 °C | nastawa, poza rejestrem parametrów | ustalone |
+| Offset (granica korekty odczucia) | od −1,0 do +1,0 °C | dolna granica od −1,5 do 0, górna od 0 do +1,5 °C | twarda granica | ustalone |
+| Minimalna długość pulsu (ochrona przed taktowaniem źródła ciepła) | 20 min | 5–60 min | twarda granica | do potwierdzenia, pytanie otwarte 10 |
+| Odstęp cyklu, tylko dla domu | 5 min | 1–15 min | twarda granica | tymczasowo |
+| Górna granica bezpieczeństwa (temperatura zmierzona) | 26,5 °C | 20,0–30,0 °C | twarda granica | tymczasowo |
+| Minimalny czas otwarcia zaworu | 20 min | 5–60 min | twarda granica | tymczasowo |
+| Minimalny czas zamknięcia zaworu | 20 min | 5–60 min | twarda granica | tymczasowo |
+| Limit zmian zaworu | 2 na godzinę | 1–6 na godzinę | twarda granica | tymczasowo |
+| Histereza podstawy | 0,15 °C | 0,05–0,40 °C | hybryda | tymczasowo |
+| Wyprzedzenie podstawy, czyli o ile minut naprzód przedłuża ona bieżący trend temperatury (0 wyłącza) | 20 min | 0–90 min | hybryda | tymczasowo |
+| Wpływ wilgotności na temperaturę odczuwalną, na punkt procentowy | 0,03 °C | 0–0,06 °C | hybryda | tymczasowo |
+| Wilgotność odniesienia | 45% | 30–60% | twarda granica | tymczasowo |
+| Udział podłogi w temperaturze odczuwalnej | 0,15 | 0–0,50 | hybryda | tymczasowo |
+| Odstęp ochrony masy | 3 h | 1,5–6 h | hybryda | tymczasowo |
+| Długość ochrony masy | 20 min | 20–30 min | hybryda | tymczasowo |
+| Próg weta poniżej nastawy (0 wyłącza) | 0 °C | 0–0,5 °C | hybryda | tymczasowo |
+| Okna cech i prognozy | 10 min, 4 h, 2 h | bez zakresu | definicja cech, poza rejestrem parametrów | ustalone |
+
+Granice skrajne, do których administrator może rozszerzyć zakres (tymczasowo):
+
+| Parametr | Granice skrajne |
+|---|---|
+| Czas nagrzewania | 5–120 min |
+| Czas stygnięcia | 10–240 min |
+| Horyzont przewidywania | 30–180 min |
+| Histereza podstawy | 0,05–1,0 °C |
+| Wyprzedzenie podstawy | 0–180 min |
+| Wpływ wilgotności | 0–0,10 °C |
+| Udział podłogi | 0–0,80 |
+| Odstęp ochrony masy | 0,5–24 h |
+| Długość ochrony masy | 5–60 min |
+| Próg weta | 0–1,0 °C |
 
 ### Wejścia
 - FR-008: Regulator can podawać każde wejście z wartością, jakością, czasem odczytu i rodzajem źródła, biorąc pierwsze źródło z aktualną wartością o wystarczającej jakości; świeżość liczy z czasu raportu, a zmianę źródła zapisuje jako zdarzenie. Priority: must-have
@@ -202,7 +233,7 @@ Zawór strefy jest otwarty wtedy, gdy nie zabrania tego blokada, a za otwarciem 
 - Korekta odczucia z uwag domowników przesuwa temperaturę sterowaną strefy najwyżej o offset; nastawy głównej nie zmienia.
 - Wejścia: temperatura odczuwalna strefy i jej pochodna, główna nastawa, temperatura sterowana, prognoza temperatury w horyzoncie, zaufanie do każdego źródła głosu AI, czas bez przepływu, wartości zmierzone dla twardych granic; uwagi domowników wpływają na parametry, nie na bieżącą decyzję.
 - Weto AI działa tylko przy wystarczającym zaufaniu i tylko do progu poniżej nastawy, nie niżej niż dolna granica tolerancji, i wygasa, jeśli AI nie odnowi go w kolejnym cyklu. Pod progiem decyduje podstawa.
-- Zaufanie startuje od 0, więc na początku regulator działa jak sama podstawa. Wartości uczone zostają w skonfigurowanych zakresach; rozszerzenie zakresu to decyzja administratora.
+- Zaufanie startuje od 0, więc na początku regulator działa jak sama podstawa. Wartości uczone zostają w skonfigurowanych zakresach; rozszerzenie zakresu to decyzja administratora, najwyżej do granic skrajnych z sekcji „Parametry pracy”.
 
 ## Access Control
 
@@ -235,7 +266,7 @@ Decyzje otwarte (nie blokują PRD; architektura albo właściciel, jak przy pyta
 5. **Polityka usuwania archiwum odstępstw.** — Kto: nie wskazano. Block: no.
 6. **Progi jakości i świeżości źródeł**, reguła przełączania i powrotu, reakcja modelu na zmianę źródła; czy pomiar czynnika może zasilać blokadę. — Kto: nie wskazano. Block: no.
 7. **Czy lokalny LLM w integracji wchodzi do listy źródeł głosu AI.** — Kto: nie wskazano. Block: no.
-8. **Wartości parametrów „do ustalenia”:** odstęp cyklu, górna granica bezpieczeństwa, minimalne czasy pracy i limit zmian zaworu, próg i zakres weta, pochodna podstawy, współczynniki odczuwalnej, odstęp i długość ochrony masy. — Kto: nie wskazano. Block: no.
+8. **Wartości parametrów „do ustalenia”:** odstęp cyklu, górna granica bezpieczeństwa, minimalne czasy pracy i limit zmian zaworu, próg i zakres weta, pochodna podstawy, współczynniki odczuwalnej, odstęp i długość ochrony masy. Rozstrzygnięte tymczasowo 2026-12-23: wartości są w sekcji „Parametry pracy”. Przed pierwszym ruchem prawdziwego zaworu właściciel je potwierdza. — Kto: właściciel. Block: no.
 9. **Długość okresów testów A/B i akceptowalny błąd prognozy.** — Kto: nie wskazano. Block: no.
 10. **Czy 20 min zostaje minimalną długością pulsu ochrony masy**, żeby nie taktować źródła ciepła (wartość wcześniej dotyczyła pulsu domownika, którego już nie ma). — Kto: nie wskazano. Block: no.
 11. **Zakres uruchomienia do 2026-12-05:** które kawałki wchodzą do pierwszego uruchomienia, a które do iteracji w sezonie. Właściciel nie rozstrzygnął; ustali roadmapa. Luka z kontroli jakości notatek: termin uruchomienia jest ustalony, ale zakres pierwszej wersji go przekracza, więc bez cięcia zakresu PRD ma termin, ale nie mówi, co w nim wchodzi. Właściciel przyjął notatki z tą luką 2026-11-21. — Kto: roadmapa. By: 2026-12-05. Block: no.
@@ -248,7 +279,8 @@ Decyzje otwarte (nie blokują PRD; architektura albo właściciel, jak przy pyta
 18. **Skala ruchu i wielkość danych** (`target_scale.qps`, `target_scale.data_volume`): w notatkach nieokreślone. — Kto: nie wskazano. Block: no.
 19. **Ostateczna lista zdarzeń archiwum odstępstw:** lista w wymaganiu o archiwum jest wstępna, do potwierdzenia przy zbieraniu wektorów. — Kto: nie wskazano. Block: no.
 20. **Nazwa projektu:** „Predykcyjny Regulator Temperatury” jest robocza, do potwierdzenia przed wydaniem w HACS. — Kto: właściciel. By: przed wydaniem w HACS. Block: no.
-21. **Offset wspólny czy dla strefy**, i czy granicę korekty odczucia konfiguruje opis instalacji, czy rejestr parametrów. Rozstrzygnięte 2026-12-15: w pierwszym kroku offset jest wspólny dla całego domu i należy do ustawień regulatora; offset dla strefy i przeniesienie offsetu wspólnego do rejestru parametrów przyjdą z rejestrem parametrów (FR-005). — Kto: właściciel. Block: no.
+21. **Offset wspólny czy dla strefy**, i czy granicę korekty odczucia konfiguruje opis instalacji, czy rejestr parametrów. Rozstrzygnięte 2026-12-15: w pierwszym kroku offset jest wspólny dla całego domu i należy do ustawień regulatora; offset dla strefy i przeniesienie offsetu wspólnego do rejestru parametrów przyjdą z rejestrem parametrów (FR-005). Uzupełnione 2026-12-23: offset należy do rejestru parametrów, dla domu i dla strefy. — Kto: właściciel. Block: no.
 22. **Pomieszczenie jako własny byt regulatora czy obszar Home Assistant.** Rozstrzygnięte 2026-12-15: pomieszczenie jest własnym bytem regulatora; regulator nie czyta rejestru obszarów Home Assistant. — Kto: właściciel. Block: no.
 23. **Kanał, którym administrator zmienia nastawę główną** (formularz konfiguracji albo panel i akcja tylko dla administratora). Rozstrzygnięte 2026-12-15: formularz ustawień regulatora i akcja „ustaw nastawę”, która przyjmuje wyłącznie wywołanie użytkownika-administratora (sekcja „Access Control”). — Kto: właściciel. Block: no.
 24. **Średnia czy mediana czujników strefy** i czy łączenie pomiarów należy do konfiguracji strefy, czy do wejść logicznych. Częściowo rozstrzygnięte 2026-12-15: konfiguracja tylko przypisuje czujniki pomieszczeniom; wybór statystyki i miejsce łączenia pomiarów należą do kawałka podstawy z blokadą (S-04 w roadmapie). — Kto: plan podstawy z blokadą. Block: no.
+25. **Jak liczyć kryterium „zmierzona temperatura ani razu nie przekracza górnej granicy bezpieczeństwa”**, gdy strefę ogrzewa inne źródło ciepła, np. kominek albo słońce, a zawór jest zamknięty. Regulator nie może wtedy obniżyć temperatury. — Kto: właściciel; przed uruchomieniem na jego instalacji. Block: no.

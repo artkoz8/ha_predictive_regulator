@@ -18,7 +18,7 @@ Integracja nie tworzy encji i nie wystawia wartości wewnętrznych do HA.
 
 ## Decyzja
 
-1. **Ustawienia regulatora** (nastawa główna, dolna i górna granica offsetu) są w opcjach wpisu. Administrator zmienia je w formularzu „Konfiguruj”, a nastawę także akcją administracyjną. Brak opcji oznacza wartości domyślne, więc wpis utworzony przed tą decyzją nie wymaga migracji.
+1. **Ustawienia regulatora** (nastawa główna, dolna i górna granica offsetu) są w opcjach wpisu. Administrator zmienia je w formularzu „Konfiguruj”, a nastawę także akcją administracyjną. Brak opcji oznacza wartości domyślne, więc wpis utworzony przed tą decyzją nie wymaga migracji. Zmienione przez ADR 0003: granice offsetu przechodzą do rejestru parametrów, a w opcjach zostaje nastawa główna.
 2. **Obiegi, strefy, pomieszczenia, urządzenia regulatora i sprzężenia** są podwpisami wpisu, każdy typ z formularzem dodania i zmiany. Pomieszczenie jest własnym bytem regulatora, nie obszarem HA.
 3. **Urządzenie regulatora** to przełącznik zaworu (ze znaczeniem stanu „otwarty”), czujnik temperatury albo czujnik wilgotności. Rodzaj urządzenia ustala się przy dodaniu i nie zmienia. Urządzenie wskazuje jedną encję HA, zapisaną jako czytelny `entity_id`, a jedna encja jest najwyżej jednym urządzeniem. Pomieszczenia odwołują się do urządzeń regulatora, nie do encji.
 4. **Odwołania między pozycjami** trzymają stały identyfikator podwpisu (`subentry_id`), nie nazwę. Unikalność nazw w obrębie typu pilnują formularze, porównując znormalizowane tytuły pozycji. Podwpisy z nazwą nie mają `unique_id`. Sprzężenie ma `unique_id` z posortowanych identyfikatorów obu stref, a jego zapis ma stały porządek stron, więc zmieści później osobną siłę wpływu w każdą stronę.
@@ -73,4 +73,4 @@ erDiagram
 ## Do ustalenia
 
 - Co robi zawór strefy, której przełączniki wypadły z modelu, i czy model ma reagować na zmianę rejestru encji od razu. Należy do sterowania zaworami.
-- Czy offset dla strefy i przeniesienie offsetu wspólnego do rejestru parametrów zmienią miejsce zapisu ustawień regulatora.
+- Rozstrzygnięte w ADR 0003: offset, dla domu i dla strefy, należy do rejestru parametrów w osobnym magazynie.

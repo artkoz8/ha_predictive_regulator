@@ -1,0 +1,82 @@
+# ADR 0003: Rejestr parametrów pracy w osobnym magazynie
+
+**Status:** Przyjęty.
+**Data:** 2026-12-23.
+
+## Kontekst
+
+Regulator potrzebuje kilkudziesięciu wartości, które decydują o jego pracy: czasów zaworu, granicy bezpieczeństwa, histerezy, tolerancji, współczynników temperatury odczuwalnej, parametrów ochrony masy i innych. Listę z wartościami i rolami podaje PRD (sekcja „Parametry pracy”). Administrator ustawia je dla całego domu i osobno dla strefy. Część wartości regulator ma z czasem dostrajać sam, w zakresie, który ustawia administrator.
+
+Zebrane dane mają mówić, przy jakich ustawieniach powstały. Każda zmiana parametru potrzebuje więc numeru wersji, czasu i pochodzenia.
+
+Kilka faktów z HA 2026.12 ogranicza wybór:
+- Zmiana opcji wpisu albo podwpisu przeładowuje wpis (ADR 0002, punkt 7). Przeładowanie zeruje stan regulatora w pamięci i przesuwa następny cykl.
+- `Store` z HA zapisuje cały plik przy każdej zmianie. Zawartości pliku nie sprawdza, a błąd zapisu na dysk zwykle tylko loguje.
+- Gdy treść pliku nie jest poprawnym JSON-em, HA odkłada plik pod nową nazwą, zgłasza to w Naprawach i oddaje pusty wynik. Przy poprawnym JSON-ie o złej budowie rzuca wyjątek.
+- HA nie mówi integracji, który podwpis został usunięty.
+
+## Decyzja
+
+### Decyzje właściciela
+
+1. **Zakres.** Rejestr obejmuje od razu wszystkie parametry pracy. Parametry bez ustalonej wartości mają wartości tymczasowe, które trzeba potwierdzić przed pierwszym ruchem prawdziwego zaworu.
+2. **Formularz.** Każdą wartość administrator zmienia w formularzu „Konfiguruj”, dla domu i dla strefy. Wyjątkiem jest odstęp cyklu, który ustawia się tylko dla domu, bo regulator ma jeden cykl.
+3. **Sprzeczne wartości są odrzucane przy zapisie.** Granica bezpieczeństwa musi być wyższa niż nastawa główna. Ochrona masy nie może trwać krócej niż minimalny puls. Próg weta nie może być większy niż tolerancja. Komunikat podaje drugą wartość i strefę, której konflikt dotyczy. Zasada obowiązuje także przy zmianie nastawy, w formularzu i akcją.
+4. **Zakres wartości uczonej ma granice skrajne.** Administrator rozszerza zakres, ale nie poza granice zapisane w kodzie.
+5. **Bez działającej integracji nie ma zmian.** Gdy wpis nie jest załadowany, „Konfiguruj” pokazuje komunikat i niczego nie zapisuje, także nastawy.
+
+### Wybory techniczne
+
+6. **Katalog w kodzie.** Definicja parametru to jego rola, jednostka, wartość domyślna, dozwolony przedział, krok pola i grupa w formularzu. Parametr uczony i hybrydowy ma też zakres domyślny, granice skrajne i największą pojedynczą zmianę. Dopisanie parametru to jeden wpis w katalogu i jego tekst.
+7. **Odstępstwa w `Store`.** Plik trzyma tylko wartości i zakresy inne niż domyślne, osobno dla domu i dla stref. Strefę wskazuje stały identyfikator podwpisu. Obowiązuje wartość strefy, potem domu, potem domyślna.
+8. **Offset należy do rejestru.** Przechodzi z opcji wpisu razem z zapisaną wartością. W opcjach zostaje tylko nastawa główna. Offset znika z opcji dopiero po sprawdzeniu, że rejestr zapisał się na dysku.
+9. **Zapis parametru nie przeładowuje wpisu.** Regulator czyta bieżącą wartość z pamięci. Zmiana odstępu cyklu uruchamia nowy zegar cyklu.
+10. **Jeden numer wersji dla całego rejestru.** Rośnie o jeden przy każdym zapisie, który coś zmienia. Rejestr ma też stały, losowy identyfikator, więc numerów z dwóch różnych plików nie da się pomylić.
+11. **Historia ostatnich 1000 zmian.** Wpis ma wersję, czas, parametr, miejsce, starą i nową wartość, stary i nowy zakres oraz pochodzenie.
+12. **Osobna droga dla wartości uczonej.** Zmiana jest przycinana do największego kroku i do zakresu. Uczona wartość domu nie wychodzi też poza własny zakres strefy, która ją dziedziczy. Dojście do granicy widać w Naprawach. Administratora największy krok nie ogranicza.
+13. **Zakres i wartość muszą do siebie pasować, w domu i w każdej strefie.** Zmiana domu, która nie mieści się w zakresie strefy, jest odrzucana z nazwą tej strefy. Naruszenie, które powstało wcześniej, nie blokuje innych parametrów i jest zgłoszone w Naprawach. Tak samo rejestr traktuje sprzeczne wartości z punktu 3.
+14. **Uszkodzone dane nie zatrzymują regulatora.** Błędna pozycja działa jak brak własnej wartości. Administrator widzi ją w Naprawach i przy polu, dopóki jej nie zatwierdzi. Plik o złej budowie jest odkładany pod nową nazwą, a regulator pracuje na wartościach domyślnych i to zgłasza.
+15. **Plik z nowszej wersji integracji zatrzymuje start.** Zostaje nietknięty, a administrator dostaje czytelny błąd.
+16. **Usunięcie strefy usuwa jej wartości.** Czyszczenie działa przy starcie wpisu i patrzy na podwpisy, nie na model, bo model pomija strefę bez obiegu. Usunięcie wpisu usuwa plik rejestru.
+
+```mermaid
+flowchart LR
+    F["Formularz: dom i strefa"] --> R["Reguły rejestru"]
+    U["Wartość uczona"] --> R
+    K["Katalog: wartości domyślne, przedziały, role"] --> R
+    N["Nastawa główna z opcji wpisu"] --> R
+    R -->|zmiana przyjęta| P["Stan w pamięci: wersja, historia"]
+    R -->|zmiana odrzucona| B["Błąd w formularzu"]
+    P --> S["Plik Store"]
+    P --> C["Cykl i sterowanie"]
+    P --> Z["Zgłoszenia w Naprawach"]
+```
+
+## Rozważone warianty
+
+| Wariant | Ocena |
+|---|---|
+| Parametry w opcjach wpisu | Każdy zapis przeładowuje wpis, także przyszły zapis wartości uczonej. Opcje nie mają wersji ani historii. Odrzucony |
+| Parametry strefy w podwpisie strefy | Też przeładowuje wpis i miesza opis instalacji ze strojeniem. Parametry domu potrzebowałyby innego miejsca. Odrzucony |
+| SQLite | Ma sens dla wektorów i archiwum. Dla kilkudziesięciu wartości wymaga własnego schematu i obsługi kopii zapasowej, a niczego nie upraszcza. Odrzucony, z warunkiem powrotu niżej |
+| Pełna kopia wszystkich wartości w pliku | Zmiana wartości domyślnej w nowej wersji nie dotarłaby do instalacji, która jej nie zmieniała. Odrzucony |
+| Zapis sprzecznych wartości z ostrzeżeniem | Regulator pracowałby na wartościach, które się wykluczają, dopóki ktoś nie zajrzy do Napraw. Odrzucony przez właściciela |
+| Rejestr odstępstw w `Store` z regułami w czystym kodzie | Wybrany |
+
+## Konsekwencje
+
+- Sterowanie czyta parametry z jednego miejsca. Reguły da się sprawdzić bez uruchamiania HA.
+- Po uszkodzeniu całego pliku wraca domyślna granica bezpieczeństwa. Jeśli administrator ustawił niższą, chroni go słabiej, dopóki jej nie poprawi.
+- Kolejność zmian ma znaczenie. Żeby podnieść nastawę ponad granicę bezpieczeństwa, trzeba najpierw podnieść granicę.
+- Własny zakres strefy ogranicza dom. Jedna strefa może zatrzymać zmianę albo uczenie wartości domu, którą dziedziczy.
+- Granice skrajne nie były sprawdzone na prawdziwej instalacji. Nietypowa instalacja może wymagać zmiany w katalogu.
+- Historii nie widać na razie w panelu.
+- Błąd zapisu pliku przy zmianie w formularzu trafia tylko do logu. Tak samo HA zapisuje opcje i podwpisy.
+- Powrót do starszej wersji integracji po przeniesieniu offsetu daje offset domyślny.
+- Kształt parametrów, dla których nie ma jeszcze wzoru (reakcja na szybką zmianę temperatury, temperatura odczuwalna), może się zmienić razem z kodem, który ich użyje.
+
+## Kiedy wrócić do decyzji
+
+- Gdy uczenie zmienia wartości tak często, że 1000 wpisów historii nie obejmuje okresu zebranych danych. Wtedy historia przechodzi do SQLite razem z wektorami.
+- Gdy trzeba porównywać wersje pojedynczego parametru, a nie całego rejestru.
+- Gdy uczenie ma się zatrzymywać po zbyt dużym skoku, zamiast go przycinać.
