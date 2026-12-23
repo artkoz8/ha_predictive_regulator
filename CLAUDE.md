@@ -12,7 +12,7 @@ Niestandardowy komponent Home Assistant w Pythonie, dystrybuowany przez HACS: re
 - Kod, testy i narzędzia nie wysyłają poleceń do prawdziwych zaworów ani do produkcyjnego HA bez zgody właściciela na konkretną operację.
 - Do zaworu mówi tylko warstwa wykonawcza, a podstawa działa zawsze. AI głosuje w ramach zaufania nadanego przez nadzorcę, a w trybie cienia jego głosy są tylko zapisywane. Blokada stoi ponad wszystkim (PD-17). Pierwszy ruch zaworu i nadanie AI uprawnień to decyzje właściciela (PM-021, PM-012).
 - Nic nie trafia na produkcyjne Pi bez testu w Dockerze (`docker-compose.yaml`) i testu manualnego w panelu testowego HA. Testy nie działają bezpośrednio na Macu.
-- Kod nie zawiera założeń o tej instalacji. Pomieszczenia, strefy, kondygnacje, krzywe, encje i nastawy pochodzą z konfiguracji (PM-006, PM-007).
+- Kod nie zawiera założeń o tej instalacji. Pomieszczenia, strefy, obiegi, krzywe, encje i nastawy pochodzą z konfiguracji (PM-006, PM-007).
 - Praca poza zakresem zmiany z roadmapy wraca do operatora.
 - Kod i commity powstają po angielsku.
 - Projekt nie ma systemu zadań (Jiry ani innego): pracę prowadzi roadmapa `context/foundation/roadmap.md`, a zadanie to zmiana z jej kolumny `Change ID`. Pierwsza linia commita to typ, identyfikator zmiany w nawiasie i tytuł, np. `feat(integration-skeleton): Add integration skeleton with container tests`. Skill `scal-do-main` wymaga jeszcze numeru `PM-NNN` (dawna decyzja PD-7) i zatrzyma scalenie gałęzi w tym formacie; format commitów wyznacza ta reguła, nie skill.

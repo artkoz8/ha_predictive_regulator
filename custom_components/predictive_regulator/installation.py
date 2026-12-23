@@ -364,8 +364,9 @@ def room_device_reason(
     zones_of_device holds, for every device of another room, the zones of those
     rooms: the form passes all other stored rooms, the model the rooms before this
     one. A valve switch may serve rooms of one zone, a sensor belongs to one room.
-    zone_ids are the existing zones. A room whose zone is gone keeps its sensors,
-    but does not hold a valve switch: its zone never comes back.
+    zone_ids are the zones that exist: the form passes every stored zone, the model
+    those it accepted. A room whose zone is gone keeps its sensors, but does not hold
+    a valve switch: its zone never comes back.
     """
     kind = device_kinds.get(device_id)
     if kind is None:
@@ -443,6 +444,33 @@ def coupling_pairs(subentries: Iterable[SubentryRecord]) -> set[CouplingValues]:
 def coupling_data(values: CouplingValues) -> dict[str, object]:
     """Return the values of a coupling in the stored form of the subentry data."""
     return {CONF_ZONE_A: values.zone_a, CONF_ZONE_B: values.zone_b}
+
+
+def coupling_title(values: CouplingValues, zone_titles: Mapping[str, str]) -> str:
+    """Return the title of a coupling, made of the titles of its zones.
+
+    Stripped as the forms store every title: a zone renamed by the command of HA can
+    have an empty one.
+    """
+    return f"{zone_titles[values.zone_a]} - {zone_titles[values.zone_b]}".strip()
+
+
+def coupling_titles(subentries: Sequence[SubentryRecord]) -> dict[str, str]:
+    """Return the title of every coupling of two stored zones, by subentry_id.
+
+    Every stored zone counts, also one the model leaves out, and no pair is claimed,
+    so a duplicate coupling gets its title too. A coupling of a removed zone, of one
+    zone with itself or with damaged data is not returned: it keeps its title.
+    """
+    zone_titles = _titles(subentries, SUBENTRY_ZONE)
+    titles: dict[str, str] = {}
+    for record in subentries:
+        if record.subentry_type != SUBENTRY_COUPLING:
+            continue
+        values = read_coupling(record.data, zone_titles, ())
+        if isinstance(values, CouplingValues):
+            titles[record.subentry_id] = coupling_title(values, zone_titles)
+    return titles
 
 
 # --- The references the model leaves out -------------------------------------------

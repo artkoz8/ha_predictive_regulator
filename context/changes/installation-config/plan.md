@@ -30,7 +30,7 @@ Regulator składa z tego zamrożony model w pamięci. Pozycję z martwym odwoła
   - dodanie, zmiana i usunięcie podwpisu wołają tylko słuchaczy zmian (`config_entries.py:2893-2933`);
   - HA nie zna odwołań między podwpisami i nie pozwala zablokować usunięcia (`components/config/config_entries.py:861-881`);
   - `unique_id` podwpisu jest unikalne w obrębie wpisu (`config_entries.py:2979`);
-  - `EntitySelector` sprawdza po stronie serwera domenę, nie klasę urządzenia (`helpers/selector.py:1179-1195`).
+  - `EntitySelector` sprawdza po stronie serwera tylko domenę podaną wprost w konfiguracji. Domeny i klasy urządzenia z `filter`, którego używa formularz, nie sprawdza (`helpers/selector.py:1179-1195`), więc robi to integracja.
 - `async_register_admin_service` sprawdza administratora tylko przy `context.user_id` (`helpers/service.py:1008-1013` w obrazie 2026.12.2). Wywołanie z automatyzacji przechodzi bez sprawdzenia.
 - Testowe HA (`ha-dev`, `localhost:18123`) montuje `custom_components/predictive_regulator` tylko do odczytu. Nie ma żadnej encji `switch` ani czujnika temperatury czy wilgotności.
 - PRD i roadmapa mają niezacommitowane poprawki z kroku frame: sekcję „Model instalacji”, przeredagowane FR-001…FR-006, FR-017, FR-018, FR-024, FR-033…FR-035, pytania otwarte 21–24 oraz S-01, S-10, S-11, S-13 i S-16 w roadmapie.
@@ -84,32 +84,34 @@ Po każdej zmianie regulator przeładowuje się i ma w `runtime_data` zamrożony
 | N7 | Nastawa główna ma domyślnie 23,5 °C i przyjmuje od 18,0 do 26,0 °C z krokiem 0,1. Wartość spoza zakresu jest odrzucana. Zmienia ją administrator w formularzu „Konfiguruj” albo akcją. Zmiana zapisuje opcje wpisu i przeładowuje go. | wprowadzana | FR-004, tabela parametrów, „Access Control”; decyzje właściciela 2026-12-15 (zakres, formularz i akcja) | nowe: `NumberSelector` w schemacie opcji; nowe: `OptionsFlow`; nowe: akcja (N9); nowe: odczyt opcji do modelu z wartością domyślną; nowe: testy | brak klucza w opcjach (wpis z F-01) daje 23,5; 18,0 i 26,0 przyjęte, 17,9 i 26,1 odrzucone (`InvalidData` z nazwą pola, nie błąd formularza); 23,3 przyjęte (przeciw implementacji sprawdzającej resztę z dzielenia: `23.3 % 0.1` nie daje 0); `18.1 + 0.1` = 18.200000000000003 przyjęte w formularzu i w akcji (przeciw implementacji bez tolerancji: iloczyn przez 10 nie jest całkowity, a żadna dziesiąta część zapisana wprost tego nie wymusza); 23,25 (spoza kroku) odrzucone błędem pola; `True` odrzucone w formularzu (selektor zamienia je na 1.0, czyli wartość spoza zakresu: `InvalidData` z nazwą pola) i w akcji; zapisana wartość spoza zakresu (uszkodzony plik) daje wartość domyślną i zgłoszenie | 2, 3 | — | nie | Grep `options` w `custom_components/`: brak trafień |
 | N8 | Offset to granica korekty odczucia z dwiema granicami: dolna od −1,5 do 0, górna od 0 do +1,5, krok 0,1, domyślnie −1,0 i +1,0. Wartość spoza zakresu jest odrzucana. Offset jest globalny; nadpisanie dla strefy przyjdzie z rejestrem parametrów S-02. | wprowadzana | FR-004, tabela parametrów; decyzje właściciela 2026-12-15 (globalny w S-01, zakres ±1,5) | nowe: pola granic w schemacie opcji; nowe: walidacja; nowe: model; nowe: testy | dolna 0 i górna 0 (korekta wyłączona, przyjęte); górna `0.1 + 0.2` = 0.30000000000000004 przyjęta (tolerancja kroku); dolna +0,1 i górna −0,1 (odrzucone); asymetria −0,5 / +1,5 (implementacja z jedną wartością bezwzględną daje inny wynik); −1,5 i +1,5 przyjęte, −1,6 i +1,6 odrzucone; górna `True` w formularzu przyjęta i zapisana jako liczba 1.0 (selektor zamienia ją przed krokiem); brak kluczy daje −1,0 / +1,0 | 2 | — | nie | Zakres podał właściciel 2026-12-15; PRD go nie zapisuje (zmiana w fazie 1) |
 | N9 | Akcja `set_setpoint` zmienia nastawę tylko na wywołanie użytkownika-administratora. Przycisk na pulpicie i skrypt uruchomiony przez użytkownika niosą tego użytkownika (`websocket_api/connection.py:126`, `script/services.py:39`), więc administrator przechodzi także tymi drogami. Wywołanie bez użytkownika (automatyzacja, także „Uruchom akcje”, bo `automation/entity.py:489` tworzy kontekst bez użytkownika; skrypt uruchomiony z automatyzacji) albo od nie-administratora jest odrzucane, a nastawa się nie zmienia. Konto systemowe HA (chmura HA, Supervisor) jest odrzucane mimo praw administratora, bo nie stoi za nim administrator. Akcja jest rejestrowana w `async_setup`. | wprowadzana | „Access Control” w PRD; `.claude/rules/integracja-ha.md` (akcje w `async_setup`, akcje konfiguracyjne są administracyjne); decyzja właściciela 2026-12-15 | nowe: handler w `__init__.py` z własnym sprawdzeniem użytkownika (nie `async_register_admin_service`); nowe: `services.yaml`; nowe: tłumaczenia akcji i błędów; nowe: testy | kontekst bez `user_id` (odrzucone; `async_register_admin_service` by przepuścił); użytkownik bez uprawnień administratora; konto systemowe w grupie administratorów (odrzucone); skrypt z tą akcją uruchomiony przez administratora (przyjęte) i przez zwykłego użytkownika (odrzucone); `user_id` nieistniejącego użytkownika; administrator z poprawną wartością (zapis i przeładowanie); administrator z wartością spoza zakresu; brak wpisu albo wpis niezaładowany; za stara wersja HA (akcja niezarejestrowana) | 3 | — | nie | `helpers/service.py:1008-1013` w obrazie 2026.12.2: sprawdzenie tylko przy `context.user_id` |
+| N10 | Formularz zmiany nie gubi zapisanej wartości bez słowa: poprawną podpowiada, a za utraconą albo niepoprawną pokazuje błąd przy polu już przy otwarciu. | wprowadzana | decyzja właściciela 2026-12-23 (`pytania.md`, P12) | nowe: formularz pomieszczenia (lista urządzeń); nowe: formularz „Konfiguruj” (każda wartość osobno); nowe: testy | pomieszczenie: usunięte jedno z dwóch urządzeń (błąd, drugie zostaje, zapis przechodzi); usunięte urządzenie i strefa (oba błędy); urządzenie o uszkodzonym rodzaju (błąd); urządzenie z wyłączoną encją (bez błędu, zostaje); pomieszczenie bez urządzeń (bez błędu); lista z elementem, który nie jest tekstem, i brak listy (błąd, zapis przechodzi). Ustawienia: zapis 21,0 / −0,5 / 9,0 (21,0 i −0,5 zostają, górna 1,0 z błędem; zatwierdzenie bez zmian zapisuje 21,0 / −0,5 / 1,0 i usuwa zgłoszenie); uszkodzona sama nastawa; uszkodzone wszystkie trzy; brak klucza (domyślna bez błędu); NaN, tekst i `True` w nastawie; wartość z błędem zaokrąglenia (podpowiedziana zaokrąglona, bez błędu) | 7 | — | nie | `config_flow.py`: próby w `reviews/impl-review.md`, F1 i F6 |
+| N11 | Tytuł sprzężenia, którego obie strefy istnieją, składa się z ich bieżących tytułów w kolejności pary z `read_coupling`. | wprowadzana | decyzja właściciela 2026-12-23 (`pytania.md`, P13) | nowe: odświeżenie w `async_setup_entry`; nowe: wspólna funkcja tytułu z formularzem; nowe: testy | zmiana nazwy strefy w formularzu i komendą `config_entries/subentries/update` (nowy tytuł po jednym przeładowaniu, `data` i `unique_id` bez zmian); zmiana nazwy strefy spoza pary (bez zmian); usunięta strefa (stary tytuł zostaje); strefa bez obiegu, ale istniejąca (odświeżony); uszkodzone dane sprzężenia (bez wyjątku i bez zmian); tytuł nadany ręcznie (nadpisany); tytuł już zgodny (bez zapisu); nieaktualny tytuł przy pierwszym starcie wpisu (poprawiony, jedno uruchomienie); strefa z pustą nazwą (tytuł z pustą częścią, bez wyjątku); sprzężenie strefy z nią samą (tytuł zostaje); duplikat pary (nowy tytuł) | 7 | — | nie | `config_entries.py:2933-2977` w obrazie 2026.12.2: zmiana tytułu woła słuchaczy, a brak zmiany nie |
 
 ### Operacje, które zmieniają dane reguł
 | ID | Operacja | Zakres | Gdzie | Dotyczy | Przelicza | Rozstrzygnięcie | Warunek wyzwolenia wobec rodzeństwa | Dowód przesłanki |
 |---|---|---|---|---|---|---|---|---|
 | M1 | usunięcie obiegu (podwpis, twarde) | wprowadzana | UI HA, komenda `config_entries/subentries/delete`; po stronie integracji słuchacz zmian i `async_setup_entry` | N1, N2, N3 | tak (słuchacz przeładowuje wpis, model budowany od nowa) | faza 6: strefy obiegu, ich pomieszczenia i sprzężenia wypadają ze zgłoszeniami | Słuchacz przeładowuje po każdej zmianie wpisu, także takiej, która nie dotyczy modelu (np. tytułu); rodzeństwa w repo brak. Przyjęte: zmiany konfiguracji są rzadkie | Wołanie słuchaczy przy usunięciu: `config_entries.py:2921`, `:2893-2908`; test na prawdziwej ścieżce `async_remove_subentry` |
-| M2 | usunięcie strefy | wprowadzana | jak M1 | N1, N2, N3, N6 | tak (jak M1) | faza 6: pomieszczenia strefy i sprzężenia z nią wypadają ze zgłoszeniami | jak M1 | jak M1 |
+| M2 | usunięcie strefy | wprowadzana | jak M1 | N1, N2, N3, N6, N11 | tak (jak M1) | faza 6: pomieszczenia strefy i sprzężenia z nią wypadają ze zgłoszeniami; faza 7: tytuł sprzężenia zostaje | jak M1 | jak M1 |
 | M3 | usunięcie pomieszczenia | wprowadzana | jak M1 | N1, N6 | tak (jak M1) | faza 6: strefa traci urządzenia tego pomieszczenia; przełącznik wspólny z innym pomieszczeniem strefy zostaje | jak M1 | jak M1 |
-| M4 | usunięcie urządzenia | wprowadzana | jak M1 | N2, N4, N5, N6 | tak (jak M1) | faza 6: pomieszczenia tracą odwołanie i dostają zgłoszenie; strefa może stać się niesterowana. Zachowanie zaworu takiej strefy należy do S-05 (niewiadoma S-05 w roadmapie, dopisywana w fazie 1) | jak M1 | jak M1 |
+| M4 | usunięcie urządzenia | wprowadzana | jak M1 | N2, N4, N5, N6, N10 | tak (jak M1) | faza 6: pomieszczenia tracą odwołanie i dostają zgłoszenie; faza 7: formularz pomieszczenia mówi o tym przy otwarciu; strefa może stać się niesterowana. Zachowanie zaworu takiej strefy należy do S-05 (niewiadoma S-05 w roadmapie, dopisywana w fazie 1) | jak M1 | jak M1 |
 | M5 | usunięcie sprzężenia | wprowadzana | jak M1 | N3 | tak (jak M1) | faza 5 (model bez pary) | jak M1 | jak M1 |
 | M6 | wyładowanie i usunięcie wpisu głównego | zmieniana | `async_unload_entry` w `__init__.py:94-97` (pusta) plus nowy wpis w `entry.async_on_unload` | N2 | tak po zmianie: zgłoszenia per pozycja usuwane przy wyładowaniu | faza 6 | — | `__init__.py:94-97`: ciało to sam docstring |
 | M7 | usunięcie encji w HA, zmiana jej `entity_id` albo jej wyłączenie lub włączenie w rejestrze po załadowaniu wpisu | wprowadzana | rejestr encji HA (poza integracją) | N2, N5 | nie: model sprawdza rejestr tylko przy budowie | rozstrzygnięte w planowaniu: wystarczy przy następnym przeładowaniu (S-01 nie steruje). Natychmiastowa reakcja to zadanie S-05, dopisywane do niewiadomych S-05 w roadmapie w fazie 1 | — | Podejście nie śledzi rejestru encji; grep `entity_registry` w `custom_components/`: brak trafień |
 | M8 | zmiana odwołań istniejącej pozycji (pomieszczenie do innej strefy, strefa do innego obiegu, zmiana urządzeń pomieszczenia, zmiana stron pary) | wprowadzana | nowe: `async_step_reconfigure` podwpisów | N1, N3, N6 | tak (słuchacz po `async_update_and_abort`) | fazy 4, 5: walidacja jak przy dodaniu, z wyłączeniem samej pozycji z porównań | jak M1 | Wzorzec reconfigure w próbie technicznej |
-| M9 | zmiana nazwy pozycji | wprowadzana | jak M8; zmienia `title` | N1, N3 | tak (jak M8); odwołania przeżywają, bo trzymają `subentry_id` | fazy 4, 5 | jak M1 | — |
+| M9 | zmiana nazwy pozycji | wprowadzana | jak M8; zmienia `title` | N1, N3, N11 | tak (jak M8); odwołania przeżywają, bo trzymają `subentry_id` | fazy 4, 5; faza 7: tytuły sprzężeń strefy | jak M1 | — |
 | M10 | dodanie pozycji | wprowadzana | nowe: `async_step_user` podwpisów | N1, N3, N5, N6 | tak (słuchacz) | fazy 4, 5 | jak M1 | — |
 | M11 | zapis formularza „Konfiguruj” | wprowadzana | nowe: `OptionsFlow` | N7, N8 | tak (słuchacz; przeładowanie zeruje `RuntimeData` i przesuwa następny przebieg cyklu o pełny odstęp) | faza 2; skutek przeładowania dla stanu w pamięci jako ryzyko S-04 i S-05 | jak M1 | `tests/test_init.py:139-148` (zerowanie licznika przy przeładowaniu) |
 | M12 | akcja `set_setpoint` | wprowadzana | nowe: handler rejestrowany w `async_setup` | N7, N9 | tak (zapis opcji przez `async_update_entry`, potem słuchacz) | faza 3: odrzuca wywołanie bez administratora (decyzja właściciela) | jak M11 | `helpers/service.py:1008` |
-| M13 | zmiana tytułu podwpisu poleceniem HA z pominięciem formularza | wprowadzana | komenda WebSocket `config_entries/subentries/update` (tylko administrator); omija kroki integracji, nie zmienia `unique_id` ani `data` | N1 | tak (słuchacz, jak M1) | fazy 4, 5: model przyjmuje nowy tytuł jako nazwę i nie wyklucza duplikatu; formularz przy następnej edycji wymaga unikalnej nazwy; brak `unique_id` z nazwy usuwa fałszywy duplikat | jak M1 | `components/config/config_entries.py:820-856`; czy interfejs HA ma do tej komendy przycisk, nie sprawdzono, więc test idzie przez klienta WebSocket |
+| M13 | zmiana tytułu podwpisu poleceniem HA z pominięciem formularza | wprowadzana | komenda WebSocket `config_entries/subentries/update` (tylko administrator); omija kroki integracji, nie zmienia `unique_id` ani `data` | N1, N11 | tak (słuchacz, jak M1) | faza 7: tytuły sprzężeń strefy; fazy 4, 5: model przyjmuje nowy tytuł jako nazwę i nie wyklucza duplikatu; formularz przy następnej edycji wymaga unikalnej nazwy; brak `unique_id` z nazwy usuwa fałszywy duplikat | jak M1 | `components/config/config_entries.py:820-856`; interfejs HA woła ją z pozycji „Zmień nazwę” w menu podwpisu i nie wymaga niepustej nazwy (odczyt kodu frontendu w obrazie), a test idzie przez klienta WebSocket |
 
 ### Miejsca wpięcia i ścieżki błędu
 | ID | Gdzie nowy kod wchodzi | Co dzieje się po nim | Skutek wyjątku | Rozstrzygnięcie | Kto tworzy, zmienia i usuwa rekord | Dowód przesłanki |
 |---|---|---|---|---|---|---|
 | P1 | `__init__.py:71-72` (`async_setup`, po usunięciu zgłoszenia wersji, przed `return True`): rejestracja akcji | Potem `return True`, HA ładuje wpisy. Przy za starej wersji `return False` kończy wcześniej i akcja się nie rejestruje | Wyjątek przy rejestracji zatrzymałby start domeny. Rejestracja nie ma źródła wyjątku poza błędem programisty. Wyjątek w handlerze wraca do wywołującego, a opcje pozostają niezapisane | faza 3: błędy przez `Unauthorized`, `ServiceValidationError` z kluczem tłumaczenia | — | Reguła repo `.claude/rules/integracja-ha.md` (akcje w `async_setup`) |
-| P2 | `__init__.py:75-91` (`async_setup_entry`): odczyt wycinka rejestru encji, budowa modelu, zgłoszenia, zanim zarejestruje się timer | Potem `runtime_data`, słuchacz, timer. Cykl nie czyta modelu | Budowa modelu jest czystą funkcją, która nie rzuca na żadnych danych wejściowych: niepoprawna pozycja daje wykluczenie, nie wyjątek. Pilnuje tego test z uszkodzonymi danymi podwpisów | fazy 2, 6 | — | `__init__.py:75-91` bez `try` |
+| P2 | `__init__.py:75-91` (`async_setup_entry`): poprawa tytułów sprzężeń (faza 7), odczyt wycinka rejestru encji, budowa modelu, zgłoszenia, zanim zarejestruje się timer | Potem `runtime_data`, słuchacz, timer. Cykl nie czyta modelu | Budowa modelu jest czystą funkcją, która nie rzuca na żadnych danych wejściowych: niepoprawna pozycja daje wykluczenie, nie wyjątek. Pilnuje tego test z uszkodzonymi danymi podwpisów | fazy 2, 6 | — | `__init__.py:75-91` bez `try` |
 | P3 | nowe: `entry.add_update_listener` rejestrowany przez `entry.async_on_unload` | Słuchacz woła `hass.config_entries.async_schedule_reload(entry.entry_id)`; wyładowanie, potem nowe `async_setup_entry` | Słuchacz tylko planuje przeładowanie, więc nie ma źródła wyjątku | faza 2: test na prawdziwych ścieżkach dodania, zmiany i usunięcia podwpisu oraz zmiany opcji | — | Wynik próby technicznej: jeden słuchacz obejmuje wszystkie cztery ścieżki |
 | P4 | `config_flow.py:13-25`: `async_get_supported_subentry_types` i `async_get_options_flow` bez `@callback`; `async_step_user` i `VERSION = 1` bez zmian | Krok `user` nadal tworzy wpis z `data={}`; ustawienia trafiają do `options` | Bez zmiany względem F-01 | fazy 2, 4: wersja wpisu bez migracji, bo brak opcji pokrywają wartości domyślne | — | `tests/test_config_flow.py:47` (`data == {}`) |
-| P5 | nowe: kroki `user` i `reconfigure` podwpisów | Zapis (`async_create_entry` albo `async_update_and_abort`), potem słuchacz | Błąd walidacji zwraca formularz z `errors` bez zapisu. Duplikat nazwy to błąd pola. Przerwanie `already_configured` daje tylko `unique_id` pary sprzężenia, gdy dwie karty zapiszą tę samą parę. Wyścig (rodzic usunięty między otwarciem formularza a zapisem) zapisuje martwe odwołanie, a model je wykluczy (N2) | fazy 4, 5; wyścig przyjęty, bo pokrywa go N2 w fazie 6 | — | `config_entries.py:2979` |
+| P5 | nowe: kroki `user` i `reconfigure` podwpisów | Zapis (`async_create_entry` albo `async_update_and_abort`), potem słuchacz | Błąd walidacji zwraca formularz z `errors` bez zapisu. Duplikat nazwy to błąd pola. Przerwanie `already_configured` daje tylko `unique_id` pary sprzężenia, gdy dwie karty zapiszą tę samą parę. Rodzic usunięty między otwarciem formularza a zapisem daje błąd pola: krok czyta przy zapisie bieżące podwpisy, więc martwe odwołanie zostawia tylko usunięcie pozycji, a model je wykluczy (N2) | fazy 4, 5 | — | `config_entries.py:2979` |
 | P6 | nowe: odczyt rejestru encji (`er.async_get(hass)`) w `async_setup_entry`, przekazany do budowy modelu jako wycinek: `entity_id` → domena, klasa i to, czy encja jest wyłączona | Brak encji w rejestrze albo encja wyłączona wyklucza urządzenie | Encje innych integracji są w rejestrze, zanim te integracje się załadują, więc sprawdzenie w rejestrze nie daje fałszywych braków przy starcie HA (sprawdzenie stanów by je dawało) | faza 6 | Encję tworzy i usuwa jej integracja albo użytkownik HA; zmiana `entity_id` przez użytkownika w rejestrze | Wybór rejestru zamiast stanów: rozstrzygnięcie w planowaniu |
 | P7 | nowe: tworzenie i usuwanie zgłoszeń per pozycja | Zbiór aktualnych zgłoszeń wylicza się z modelu. Zgłoszenia domeny z prefiksem pozycji, których nie ma w zbiorze, są usuwane (źródłem jest rejestr zgłoszeń, bo `runtime_data` znika przy wyładowaniu) | Wywołania rejestru zgłoszeń nie rzucają dla poprawnych argumentów | faza 6: zgłoszenia nietrwałe (`is_persistent=False`), odtwarzane przy każdym starcie wpisu | — | Wzorzec `__init__.py:56-71` |
 
@@ -138,7 +140,7 @@ Po każdej zmianie regulator przeładowuje się i ma w `runtime_data` zamrożony
 - N2: strefa bez pomieszczeń? — Dozwolona, bez zgłoszenia; świeżo dodana strefa nie ma pomieszczeń (rozstrzygnięcie planu, 2026-12-15).
 - N2: trwałość zgłoszeń? — Nietrwałe, odtwarzane przy każdym starcie wpisu z modelu, usuwane przy wyładowaniu (rozstrzygnięcie planu, 2026-12-15).
 - N5, P6: źródło istnienia i klasy encji? — Rejestr encji HA; encje spoza rejestru są odrzucane w formularzu. Rejestr nie daje fałszywych braków przy starcie HA (rozstrzygnięcie planu, 2026-12-15).
-- M4: strefa, której przełączniki wypadły? — W S-01 niesterowana w modelu, z listą wykluczonych urządzeń, żeby S-05 odróżnił ją od strefy niesterowanej z założenia. Zachowanie zaworu należy do S-05 (rozstrzygnięcie planu, 2026-12-15; niewiadoma S-05 w roadmapie, faza 1).
+- M4: strefa, której przełączniki wypadły? — W S-01 niesterowana w modelu, z listą wykluczonych urządzeń. Lista mówi, że strefa coś straciła, ale nie, czy zawór, czy czujnik; rozróżnienie ustala S-05. Zachowanie zaworu należy do S-05 (rozstrzygnięcie planu, 2026-12-15, doprecyzowane przez właściciela 2026-12-23; niewiadoma S-05 w roadmapie, faza 1).
 - M7: reakcja na usunięcie encji? — Przy następnym przeładowaniu (rozstrzygnięcie planu, 2026-12-15).
 - P4: migracja wpisu? — Bez migracji, `VERSION = 1` zostaje; brak opcji pokrywają wartości domyślne (rozstrzygnięcie planu, 2026-12-15).
 - M11: przeładowanie przy zmianie nastawy? — Przyjęte w S-01, bo regulator nie ma jeszcze stanu w pamięci; ponowna ocena w S-04 i S-05 (rozstrzygnięcie planu, 2026-12-15).
@@ -157,6 +159,7 @@ Po każdej zmianie regulator przeładowuje się i ma w `runtime_data` zamrożony
 - Pętle z zaworem jako pozycje konfiguracji: przełącznik przypisany pomieszczeniu reprezentuje jego pętle, a faza 1 zapisuje to w PRD (przegląd planu 2026-12-15, właściciel).
 - Usuwanie dwóch zastanych `# type: ignore` w `tests/conftest.py` i `tests/test_config_flow.py`. Próba techniczna pokazała, że się da, ale to porządki spoza zakresu. Fikstura z podwpisami powstaje według nowego wzorca obok starej.
 - Instalacja na produkcji: produkcja ma HA 2026.10.4, poniżej minimum integracji.
+- Naprawa samym zatwierdzeniem formularza, gdy górna granica offsetu jest zapisana jako `true`: HA zapisuje opcje tylko przy różnicy, a `True` równa się 1,0, więc zgłoszenie zostaje do zapisu innej wartości. Taki zapis powstaje tylko przez ręczną edycję pliku HA, bo formularz i akcja zapisują liczby. Przyjęte ograniczenie z przeglądu fazy 7 (2026-12-23), do ponownej oceny, gdy opcje zacznie zapisywać inny kod.
 
 ## Implementation Approach
 
@@ -181,8 +184,8 @@ Zwraca model z listą wykluczeń i ich powodami. Dzięki temu reguły testuje si
 ## Critical Implementation Details
 
 - **Typy:** każdy wynik HA niosący `Any` (wynik `async_show_form`, `async_create_entry`, `async_update_and_abort`, `subentry.data`, `entry.options`, dane wejściowe kroku) przechodzi przez funkcję w `schema.py`, która rzutuje go na typ bez `Any`. Hooki `ConfigFlow` są bez `@callback`. Schematy budują się z `probatio`, a słowniki dla parametrów `Mapping[str, Any]` siedzą w zmiennych z typem, nie są literałami w wywołaniu.
-- **Kolejność w `async_setup_entry`:** odczyt rejestru, budowa modelu, `runtime_data`, zgłoszenia, słuchacz, timer. Słuchacz i sprzątanie zgłoszeń rejestruje się przez `entry.async_on_unload`, tak jak timer.
-- **Akcja:** sprawdzenie użytkownika jest własne (`call.context.user_id`, `hass.auth.async_get_user`, `user.is_admin`). `async_register_admin_service` przepuszcza wywołania bez użytkownika.
+- **Kolejność w `async_setup_entry`:** poprawa tytułów sprzężeń (przed rejestracją słuchacza, inaczej wpis przeładuje się drugi raz), odczyt podwpisów i rejestru, budowa modelu, `runtime_data`, zgłoszenia, słuchacz, timer. Słuchacz i sprzątanie zgłoszeń rejestruje się przez `entry.async_on_unload`, tak jak timer.
+- **Akcja:** sprawdzenie użytkownika jest własne (`call.context.user_id`, `hass.auth.async_get_user`, `user.is_admin`, `user.system_generated`). `async_register_admin_service` przepuszcza wywołania bez użytkownika.
 
 ## Phase 1: Dokumenty: wymagania, roadmapa i ADR
 
@@ -214,7 +217,7 @@ Dokument trwały: bez numerów zmian i odwołań do `.dev/`.
 **File**: `context/foundation/roadmap.md`
 
 **Intent**: S-01 z rozstrzygniętymi niewiadomymi. S-04 przejmuje wybór średniej albo mediany czujników strefy. S-02 przejmuje offset dla strefy i przeniesienie offsetu globalnego z ustawień wpisu do rejestru. S-04, S-05 i S-06 dostają sprawy, które ta zmiana oddaje dalej:
-- S-05: co robi zawór strefy, której przełączniki wypadły z modelu (model odróżnia ją od strefy niesterowanej z założenia listą wykluczonych urządzeń);
+- S-05: co robi zawór strefy, której przełączniki wypadły z modelu (lista wykluczonych urządzeń mówi, że strefa coś straciła, ale nie, czy zawór, czy czujnik; rozróżnienie ustala S-05);
 - S-05: natychmiastowa reakcja na usunięcie encji, zmianę jej `entity_id` albo jej wyłączenie lub włączenie w rejestrze HA (dziś model widzi to dopiero przy następnym przeładowaniu);
 - S-05 i S-06: urządzenie z encją przyjętą bez stanu (encja ukryta albo z integracji, która się nie załadowała); przełącznik bez stanu należy do S-05, czujnik bez stanu do S-06;
 - S-04 i S-05: przeładowanie wpisu po każdej zmianie konfiguracji i nastawy zeruje stan w pamięci i przesuwa następny przebieg cyklu o pełny odstęp; do ponownej oceny, gdy regulator będzie miał stan.
@@ -367,7 +370,7 @@ Przegląd fazy: zalecany — sprawdzenie uprawnień; błędna implementacja daje
 **File**: `custom_components/predictive_regulator/__init__.py`, `custom_components/predictive_regulator/schema.py`, `custom_components/predictive_regulator/const.py`
 
 **Intent**: akcja rejestrowana w `async_setup` po sprawdzeniu wersji HA. Handler:
-1. odrzuca kontekst bez `user_id`, nieznanego użytkownika i nie-administratora (`Unauthorized`);
+1. odrzuca kontekst bez `user_id`, nieznanego użytkownika, nie-administratora i konto systemowe HA (`Unauthorized`);
 2. odrzuca brak załadowanego wpisu (`ServiceValidationError` z kluczem tłumaczenia);
 3. waliduje wartość tymi samymi zakresami i tą samą tolerancją kroku co formularz. Schemat akcji HA sprawdza przed handlerem (`core.py:3000`), więc wartość spoza zakresu daje błąd walidacji niezależnie od użytkownika, a testy odmowy uprawnień używają poprawnej wartości;
 4. zapisuje opcje przez `hass.config_entries.async_update_entry(entry, options=...)`, z zachowaniem granic offsetu. Podmienia tylko nastawę, także uszkodzoną, a przy uszkodzonej zapisanej granicy offsetu odmawia bez zapisu (`ServiceValidationError` z osobnym kluczem, odsyła do „Konfiguruj”); brak klucza w opcjach nie jest uszkodzeniem.
@@ -584,7 +587,7 @@ Przegląd fazy: po całości
 **Contract**:
 - identyfikator zgłoszenia: prefiks i `subentry_id` (dla ustawień: stały identyfikator);
 - `is_persistent=False`, `is_fixable=False`, `severity=WARNING`;
-- `translation_key` = powód, `translation_placeholders` z nazwą pozycji i brakującego elementu;
+- `translation_key` = powód, `translation_placeholders` z nazwą pozycji i brakującego elementu. Usunięta strefa i usunięte urządzenie nie mają już nazwy, więc ich zgłoszenia mają osobne klucze bez niej (`missing_zone_removed`, `missing_device_removed`), a pomieszczenie, które straciło urządzenia z różnych powodów, ma jeden wspólny klucz (`several_devices`);
 - sprzątanie zarejestrowane przez `entry.async_on_unload`.
 
 #### 3. Testy
@@ -619,6 +622,81 @@ Przegląd fazy: po całości
 
 ---
 
+## Phase 7: Poprawki po przeglądzie całości (iteracja 1)
+
+### Overview
+
+Poprawki pięciu uwag z `reviews/impl-review.md` według decyzji właściciela z 2026-12-23 (`pytania.md`, P12, P13, P14). Formularze nie gubią zapisanych danych bez słowa (F1, F6), nazwa sprzężenia idzie za nazwami stref (F7), a dokumenty nie obiecują tego, czego model nie ma (F3, F14). Kształt zapisu się nie zmienia.
+
+Zasady fazy: `.claude/rules/integracja-ha.md`, `docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`
+Przegląd fazy: po całości (przegląd delty w pętli poprawek)
+
+### Changes Required:
+
+#### 1. Formularz pomieszczenia pokazuje utracone urządzenie (F1)
+
+**File**: `custom_components/predictive_regulator/config_flow.py`, `custom_components/predictive_regulator/translations/en.json`
+
+**Intent**: Administrator, który otwiera pomieszczenie po usunięciu jego urządzenia, dowiaduje się o tym z formularza, a nie traci odwołania bez słowa.
+
+**Contract**: przy otwarciu zmiany (bez danych od użytkownika), gdy zapisana lista zawiera urządzenie, którego formularz nie oferuje (usunięte albo o uszkodzonym rodzaju), albo gdy zapisanej listy nie da się odczytać (`stored_device_ids` zwraca `None`), pole listy ma błąd `missing_device`. Jego tekst w formularzu pomieszczenia brzmi teraz: „A device of this room was removed or has damaged data, so it is not in the list. Check the list and save.” Pozostałe urządzenia są podpowiedziane jak dotąd. Zapis listy bez tego urządzenia przechodzi. Błąd stoi obok błędu usuniętej strefy, gdy brakuje obu. Urządzenie zapisane, ale tylko wykluczone z modelu (np. wyłączona encja), nie daje błędu i zostaje na liście.
+
+#### 2. „Konfiguruj” zachowuje poprawne wartości (F6)
+
+**File**: `custom_components/predictive_regulator/config_flow.py`, `custom_components/predictive_regulator/installation.py`, `custom_components/predictive_regulator/const.py`, `custom_components/predictive_regulator/translations/en.json`
+
+**Intent**: Jedna uszkodzona zapisana wartość nie kasuje pozostałych przy zatwierdzeniu formularza.
+
+**Contract**: formularz przy otwarciu podpowiada każdą poprawną zapisaną wartość, zaokrągloną do kroku, a za każdą niepoprawną jej wartość domyślną z błędem przy tym polu (nowy klucz w `OPTIONS_ERRORS`; tekst mówi, że zapisana wartość była niepoprawna, w polu jest domyślna i trzeba ją sprawdzić i zatwierdzić). O poprawności decyduje ta sama reguła co w modelu (`read_settings`), bez drugiej kopii. Brak klucza nadal znaczy wartość domyślną bez błędu. Model bez zmian: do zapisu pracuje na komplecie wartości domyślnych.
+
+#### 3. Nazwa sprzężenia idzie za nazwami stref (F7)
+
+**File**: `custom_components/predictive_regulator/__init__.py`, `custom_components/predictive_regulator/config_flow.py`, `custom_components/predictive_regulator/installation.py`, `custom_components/predictive_regulator/schema.py`
+
+**Intent**: Lista integracji i Naprawy pokazują sprzężenie pod bieżącymi nazwami stref.
+
+**Contract**: `async_setup_entry` przed odczytem podwpisów do modelu i przed rejestracją słuchacza poprawia tytuł każdego sprzężenia, którego obie strefy istnieją jako podwpisy, gdy różni się od złożonego z ich bieżących tytułów (`async_update_subentry` z samym `title`). Kolejność i kształt tytułu daje jedna funkcja, wspólna z formularzem. O poprawie decyduje `read_coupling` z identyfikatorami wszystkich zapisanych stref (także bez obiegu) i bez zajętych par: sprzężenie z usuniętą strefą, z uszkodzonymi danymi albo strefy z nią samą zachowuje tytuł, a duplikat pary dostaje nowy. Poprawa nie uruchamia dodatkowego przeładowania i nie zmienia `data` ani `unique_id`. Tytuł nadany ręcznie zostaje nadpisany.
+
+#### 4. Dokumenty (F3, F14)
+
+**File**: `CLAUDE.md`, `.claude/rules/integracja-ha.md`, `context/foundation/roadmap.md`, `docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`, `context/changes/installation-config/plan.md`
+
+**Intent**: Zdania zgodne z kodem i decyzjami, bez zmiany zakresu.
+
+**Contract**:
+- `CLAUDE.md`, „Granice”: „kondygnacje” → „obiegi”;
+- reguła HA: dane dla `Store` to rejestr parametrów, bez konfiguracji;
+- `roadmap.md`, wiersz „Data”: `Store` na rejestr parametrów; niewiadoma S-05 i w tym planie sekcje „Luki rozstrzygnięte w planowaniu” (M4) oraz faza 1 (S-05): lista wykluczonych urządzeń mówi, że strefa coś straciła, ale nie, czy zawór, czy czujnik; rozróżnienie ustala S-05;
+- ADR 0002: nazwa sprzężenia powstaje z bieżących nazw stref i jest odświeżana przy starcie wpisu; formularze pokazują utracone urządzenie i uszkodzone ustawienie. Bez identyfikatorów zmian i odwołań do `.dev/`.
+
+#### 5. Testy
+
+**File**: `tests/test_options_flow.py`, `tests/test_subentry_flows.py`, `tests/test_init.py`, `tests/test_repairs.py`, `tests/test_installation_model.py`, `tests/test_package.py` (według potrzeby)
+
+**Intent**: Reguły N10 i N11 z klasami danych z mapy, przez prawdziwe formularze i przeładowanie. Test, który utrwala dzisiejsze podstawianie kompletu wartości domyślnych w formularzu, zmienia się razem z zachowaniem.
+
+**Contract**: test przeładowania sprawdza liczbę uruchomień wpisu po zmianie nazwy strefy (jedno), a test Napraw nazwę zgłoszenia sprzężenia po zmianie nazwy strefy. Oczekiwane zmiany zastanych testów: `test_conflict_or_damage_is_reported_with_what_it_is_about` (nowy tytuł sprzężenia) i `test_change_of_a_room_after_its_zone_or_device_was_removed` (błąd przy liście urządzeń).
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
+- Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
+- Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
+- Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- Reguły N10, N11 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- `CLAUDE.md`, reguła HA, roadmapa i ADR 0002 nie mają nieaktualnych zdań z punktu 4: `grep -n "kondygnacje" CLAUDE.md`, `grep -n "konfiguracja, rejestr" .claude/rules/integracja-ha.md` i `grep -n "na konfigurację)\|odróżnia ją od strefy" context/foundation/roadmap.md` nic nie zwracają, a `grep -n "bieżących nazw stref" docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md` zwraca zdanie o nazwie sprzężenia
+
+#### Manual Verification:
+
+- W testowym HA po usunięciu urządzenia formularz jego pomieszczenia otwiera się z komunikatem przy liście urządzeń, a zapis przechodzi
+- Zmiana nazwy strefy zmienia nazwę jej sprzężenia na stronie integracji, a wpis jest załadowany bez błędów w dzienniku
+
+**Implementation Note**: Test ręczny wykonuje subagent-tester w Chrome, wyłącznie na testowym HA. Uszkodzonych ustawień nie da się zapisać z panelu, a plików testowego HA test nie edytuje, więc punkt 2 potwierdzają testy automatyczne.
+
+---
+
 ## Testing Strategy
 
 ### Poziomy testów
@@ -627,8 +705,8 @@ Przegląd fazy: po całości
 
 | Poziom | Decyzja | Faza |
 |---|---|---|
-| Testy w Dockerze (pytest-homeassistant w `ha-test`, z ruff, mypy i hassfest) | robimy: czysta budowa modelu bez `hass` (`tests/test_installation_model.py`); formularze opcji i podwpisów przez `hass.config_entries` (`tests/test_options_flow.py`, `tests/test_subentry_flows.py`); akcja przez `hass.services` (`tests/test_services.py`); przeładowanie i zgłoszenia (`tests/test_init.py`, `tests/test_repairs.py`); reguły pakietu (`tests/test_package.py`) | 2, 3, 4, 5, 6 |
-| Test manualny w panelu testowego HA | robimy: `Manual Verification` faz, wykonuje subagent-tester w Chrome na `localhost:18123` | 1, 2, 3, 4, 5, 6 |
+| Testy w Dockerze (pytest-homeassistant w `ha-test`, z ruff, mypy i hassfest) | robimy: czysta budowa modelu bez `hass` (`tests/test_installation_model.py`); formularze opcji i podwpisów przez `hass.config_entries` (`tests/test_options_flow.py`, `tests/test_subentry_flows.py`); akcja przez `hass.services` (`tests/test_services.py`); przeładowanie i zgłoszenia (`tests/test_init.py`, `tests/test_repairs.py`); reguły pakietu (`tests/test_package.py`) | 2, 3, 4, 5, 6, 7 |
+| Test manualny w panelu testowego HA | robimy: `Manual Verification` faz, wykonuje subagent-tester w Chrome na `localhost:18123` | 1, 2, 3, 4, 5, 6, 7 |
 
 #### Przypadki zewnętrzne
 
@@ -765,15 +843,31 @@ Brak. Integracja nie jest instalowana na produkcji (minimum HA 2026.12.0, produk
 
 #### Automated
 
-- [x] 6.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
-- [x] 6.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
-- [x] 6.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
-- [x] 6.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 6.5 Spójna pełna konfiguracja nie daje żadnego zgłoszenia ani encji (test)
-- [x] 6.6 Reguła N2 przypięta testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- [x] 6.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"` — 14c8b4d
+- [x] 6.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests` — 14c8b4d
+- [x] 6.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest` — 14c8b4d
+- [x] 6.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — 14c8b4d
+- [x] 6.5 Spójna pełna konfiguracja nie daje żadnego zgłoszenia ani encji (test) — 14c8b4d
+- [x] 6.6 Reguła N2 przypięta testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji) — 14c8b4d
 
 #### Manual
 
-- [x] 6.7 W testowym HA usunięcie strefy z pomieszczeniem daje w Naprawach zgłoszenie z nazwą pomieszczenia; pozostała konfiguracja działa, a dziennik nie ma błędów
-- [x] 6.8 Usunięcie encji pomocniczej wskazanej przez urządzenie i przeładowanie integracji daje zgłoszenie z nazwą urządzenia; przywrócenie encji i przeładowanie usuwa zgłoszenie
-- [x] 6.9 Restart testowego HA ze spójną konfiguracją: wpis załadowany, model zbudowany, brak zgłoszeń integracji
+- [x] 6.7 W testowym HA usunięcie strefy z pomieszczeniem daje w Naprawach zgłoszenie z nazwą pomieszczenia; pozostała konfiguracja działa, a dziennik nie ma błędów — 14c8b4d
+- [x] 6.8 Usunięcie encji pomocniczej wskazanej przez urządzenie i przeładowanie integracji daje zgłoszenie z nazwą urządzenia; przywrócenie encji i przeładowanie usuwa zgłoszenie — 14c8b4d
+- [x] 6.9 Restart testowego HA ze spójną konfiguracją: wpis załadowany, model zbudowany, brak zgłoszeń integracji — 14c8b4d
+
+### Phase 7: Poprawki po przeglądzie całości (iteracja 1)
+
+#### Automated
+
+- [x] 7.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
+- [x] 7.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
+- [x] 7.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
+- [x] 7.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 7.5 Reguły N10, N11 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
+- [x] 7.6 `CLAUDE.md`, reguła HA, roadmapa i ADR 0002 nie mają nieaktualnych zdań z punktu 4: `grep -n "kondygnacje" CLAUDE.md`, `grep -n "konfiguracja, rejestr" .claude/rules/integracja-ha.md` i `grep -n "na konfigurację)\|odróżnia ją od strefy" context/foundation/roadmap.md` nic nie zwracają, a `grep -n "bieżących nazw stref" docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md` zwraca zdanie o nazwie sprzężenia
+
+#### Manual
+
+- [x] 7.7 W testowym HA po usunięciu urządzenia formularz jego pomieszczenia otwiera się z komunikatem przy liście urządzeń, a zapis przechodzi
+- [x] 7.8 Zmiana nazwy strefy zmienia nazwę jej sprzężenia na stronie integracji, a wpis jest załadowany bez błędów w dzienniku

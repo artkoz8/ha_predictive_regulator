@@ -28,6 +28,9 @@ ISSUE_ITEM_PREFIX: Final = "item_"
 ISSUE_REMOVED_SUFFIX: Final = "_removed"
 # A room that lost devices for different reasons gets one text for all of them.
 ISSUE_SEVERAL_DEVICES: Final = "several_devices"
+# Shown for an item with an empty title: the rename dialog of Home Assistant accepts
+# one. No brackets, because in the text above they hold the rooms of a device.
+ISSUE_UNNAMED_ITEM: Final = "no name"
 
 # --- Regulator settings (entry options) -------------------------------------------
 
@@ -113,7 +116,9 @@ ABORT_ALREADY_CONFIGURED: Final = "already_configured"
 # --- Form errors of the options flow ----------------------------------------------
 
 ERROR_NOT_ON_STEP: Final = "not_on_step"
-OPTIONS_ERRORS: Final = (ERROR_NOT_ON_STEP,)
+# A stored value is invalid, so the form shows the default of its field.
+ERROR_INVALID_STORED_VALUE: Final = "invalid_stored_value"
+OPTIONS_ERRORS: Final = (ERROR_NOT_ON_STEP, ERROR_INVALID_STORED_VALUE)
 
 # --- Service actions --------------------------------------------------------------
 

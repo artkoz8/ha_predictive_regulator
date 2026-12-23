@@ -27,6 +27,7 @@ from .const import (
     ISSUE_ITEM_PREFIX,
     ISSUE_REMOVED_SUFFIX,
     ISSUE_SEVERAL_DEVICES,
+    ISSUE_UNNAMED_ITEM,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     SERVICE_SET_SETPOINT,
@@ -34,6 +35,7 @@ from .const import (
 from .installation import (
     InvalidSettings,
     build_model,
+    coupling_titles,
     device_entity_ids,
     settings_options,
     settings_with_setpoint,
@@ -151,10 +153,28 @@ async def _async_set_setpoint(call: ServiceCall) -> None:
     call.hass.config_entries.async_update_entry(entry, options=options)
 
 
+def _async_refresh_coupling_titles(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Give every coupling of two stored zones their current titles.
+
+    A title given by hand is replaced too. Home Assistant writes only a title that
+    differs. Call before the update listener is registered: the write would reload
+    the entry once more.
+    """
+    records = [schema.subentry_record(item) for item in entry.subentries.values()]
+    for subentry_id, title in coupling_titles(records).items():
+        hass.config_entries.async_update_subentry(
+            entry, entry.subentries[subentry_id], title=title
+        )
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
 ) -> None:
     """Build the installation model, then start the control cycle."""
+    # First, so that the model and the issues carry the current titles.
+    _async_refresh_coupling_titles(hass, entry)
     subentries = [schema.subentry_record(item) for item in entry.subentries.values()]
     # The registry knows the entities of other integrations before they load, so it
     # is read instead of the states. A later change of it reaches the model with the
@@ -207,6 +227,11 @@ def _issue_key(exclusion: Exclusion) -> str:
     return exclusion.reason.value
 
 
+def _shown_name(name: str) -> str:
+    """Return the name as the text of an issue shows it, also an empty one."""
+    return name if name.strip() else ISSUE_UNNAMED_ITEM
+
+
 def _issue_placeholders(
     exclusion: Exclusion, key: str, title: str | None
 ) -> dict[str, str]:
@@ -219,22 +244,24 @@ def _issue_placeholders(
     references = exclusion.references
     placeholders: dict[str, str] = {}
     if title is not None:
-        placeholders["name"] = title
+        placeholders["name"] = _shown_name(title)
         placeholders["kind"] = exclusion.kind.value
     if references:
         placeholders["count"] = str(len(references))
     # In the text for several reasons the holder follows its device, in brackets;
     # the other texts list the holders on their own.
     names = [
-        f"{item.name} ({', '.join(item.holders)})"
+        f"{_shown_name(item.name)} ({', '.join(map(_shown_name, item.holders))})"
         if key == ISSUE_SEVERAL_DEVICES and item.holders
-        else item.name
+        else _shown_name(item.name)
         for item in references
         if item.name is not None
     ]
     if names:
         placeholders["missing"] = ", ".join(names)
-    holders = {name: name for item in references for name in item.holders}
+    holders = {
+        name: name for item in references for name in map(_shown_name, item.holders)
+    }
     if holders:
         placeholders["holder"] = ", ".join(holders)
     return placeholders

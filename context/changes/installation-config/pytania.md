@@ -209,3 +209,74 @@
 - **Odpowiedź**: „comituj”
 - **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
 - **Zapisano w**: —
+
+### P12 — Czy formularze mają pokazywać, co w zapisanych danych przepadło albo jest uszkodzone
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Przegląd całej zmiany installation-config znalazł dwa formularze, które po cichu gubią dane. Pierwszy: usunięto zawór pomieszczenia, a administrator otwiera to pomieszczenie, żeby poprawić nazwę. Zaworu nie ma już na liście, formularz o tym nie mówi, a zapis kasuje też zgłoszenie w Naprawach (`custom_components/predictive_regulator/config_flow.py:444`). Drugi: w zapisanych ustawieniach jedna wartość jest uszkodzona, np. 21,0 / −0,5 / 9,0. „Konfiguruj” pokazuje wtedy same wartości domyślne, a zatwierdzenie kasuje także dobre 21,0 i −0,5 (`config_flow.py:129`). Uszkodzenie powstaje tylko poza formularzem, np. przez ręczną edycję pliku. Plan i wymagania tych przypadków nie rozstrzygają. Czy formularze mają to pokazywać?
+- **Opcje**:
+  - A: Pokazywać. Pomieszczenie otwiera się z komunikatem przy liście urządzeń, że część usunięto, a ponowny zapis przechodzi. „Konfiguruj” zachowuje dobre wartości, a przy złej podaje domyślną z komunikatem. Zmienią się `config_flow.py`, `const.py`, `translations/en.json`, testy i zdanie w `plan.md`, potem krótki test w panelu.
+  - B: Zostawić. Kod bez zmian. O usuniętym zaworze mówi tylko zgłoszenie w Naprawach, dopóki ktoś nie zapisze pomieszczenia, a „Konfiguruj” pokazuje wartości, na których regulator w tej chwili pracuje.
+  - Rekomendacja: A, bo utrata zaworu albo dobrej nastawy nie powinna przejść bez słowa, a poprawki sprawdzono na kopii kodu. Przegrywa, gdy „Konfiguruj” ma zawsze pokazywać to, na czym regulator pracuje: przy uszkodzonym zapisie będzie widać 21,0, choć do zapisu działa 23,5.
+- **Odpowiedź**: „tak”: formularze pokazują utracone i uszkodzone dane (A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: plan.md: kontrakty formularzy ustawień i pomieszczenia
+
+### P13 — Czy nazwa sprzężenia ma się zmieniać razem z nazwą strefy
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Sprzężenie cieplne nie ma własnej nazwy, tylko złożoną z nazw stref w chwili zapisu, np. „Dzienna - Nocna” (`custom_components/predictive_regulator/config_flow.py:490`). Po zmianie nazwy „Nocna” na „Poddasze” nadal nazywa się „Dzienna - Nocna” na liście integracji i w zgłoszeniach w Naprawach (`__init__.py:166`). Gdy inna strefa dostanie potem nazwę „Nocna”, dwa sprzężenia mogą wyglądać tak samo. Plan i ADR o tym nie mówią. Czy nazwa ma się odświeżać?
+- **Opcje**:
+  - A: Odświeżać. Po każdej zmianie konfiguracji integracja poprawia nazwy sprzężeń, których obie strefy istnieją. Własna nazwa nadana sprzężeniu w menu HA zostanie nadpisana. Zmienią się `__init__.py`, `schema.py`, testy i ADR 0002.
+  - B: Zostawić i zapisać to w ADR 0002. Kod bez zmian, stara nazwa zostaje do ponownego zapisu sprzężenia.
+  - Rekomendacja: A, bo zgłoszenie w Naprawach ma wskazywać właściwą pozycję, a próba na kopii kodu nie dała dodatkowego przeładowania. Przegrywa, gdy właściciel chce nadawać sprzężeniom własne nazwy.
+- **Odpowiedź**: „tak”: nazwa sprzężenia zmienia się razem z nazwą strefy (A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md
+
+### P14 — Poprawa nieaktualnych zdań w dokumentach, w tym w CLAUDE.md
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Przegląd całej zmiany installation-config znalazł zdania niezgodne z gotowym kodem i decyzjami z 2026-12-15. `CLAUDE.md:15` wymienia kondygnacje, które wypadły z modelu. `.claude/rules/integracja-ha.md:28` i `context/foundation/roadmap.md:77` mówią, że konfiguracja leży w magazynie `Store`, a leży w podwpisach i opcjach HA. `roadmap.md:168` i `plan.md:141`, `:217` obiecują, że model odróżnia strefę, która straciła zawór, od strefy bez zaworu z założenia. Model pamięta tylko, że jakieś urządzenie wypadło, a po jego usunięciu nie wie, czy był to zawór, czy czujnik. Nikt jeszcze tej informacji nie używa; będzie potrzebna przy sterowaniu zaworami (S-05). Co zrobić?
+- **Opcje**:
+  - A: Poprawić zdania. W `CLAUDE.md` „kondygnacje” na „obiegi”, w regule HA i roadmapie bez konfiguracji w `Store`, a w roadmapie i planie zapis, że rozróżnienie strefy, która straciła zawór, ustala część o sterowaniu zaworami. Kod bez zmian.
+  - B: Poprawić zdania o kondygnacjach i `Store`, a rodzaj urządzenia zacząć zapisywać już teraz przy pomieszczeniu. Zmieni się kształt zapisu pomieszczenia, `config_flow.py`, `installation.py`, `models.py`, testy i ADR 0002, a pomieszczenia w testowym HA trzeba zapisać ponownie.
+  - Rekomendacja: A, bo nikt jeszcze nie czyta tej informacji, a integracji nie ma na produkcji. Przegrywa, gdy integracja trafi na prawdziwe HA przed częścią o sterowaniu zaworami, bo zmiana zapisu będzie wtedy wymagała migracji.
+- **Odpowiedź**: „tak, tylko popraw zdania” (A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: CLAUDE.md, .claude/rules/integracja-ha.md, context/foundation/roadmap.md, plan.md
+
+### P15 — Zgoda na commit poprawek po przeglądzie całej zmiany
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Poprawki po przeglądzie całej zmiany installation-config są gotowe, przejrzane i sprawdzone w panelu testowego HA; lint, typy, 400 testów i hassfest przechodzą. Czy zacommitować je lokalnie na `main` jednym commitem z wiadomością niżej? Pliki: `CLAUDE.md` i `.claude/rules/integracja-ha.md` (po jednym zdaniu, decyzja P14); `context/foundation/prd.md`, `context/foundation/roadmap.md`, `docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`; w `custom_components/predictive_regulator/`: `__init__.py`, `config_flow.py`, `const.py`, `installation.py`, `models.py`, `translations/en.json`; w `tests/`: `conftest.py`, `test_installation_model.py`, `test_options_flow.py`, `test_repairs.py`, `test_services.py`, `test_subentry_flows.py`; w `context/changes/installation-config/`: `plan.md`, `orkiestrator.md`, `pytania.md`, `petla-poprawek.md`, `reviews/impl-review.md`, `reviews/plan-review.md`, `follow-ups/review-fixes.md` oraz w `evidence/`: raport testu, 30 zrzutów `p7-*.jpg`, `wyniki-weryfikacji.jsonl` i 12 logów kontroli. Poza commitem zostają `docs/analizy/` i `tools/`.
+
+  ```
+  fix(installation-config): Apply full review fixes to forms, titles and documents (p7)
+
+  - config_flow.py: a room form says that a device is gone; Configure keeps valid settings and marks the invalid ones
+  - __init__.py, installation.py: coupling titles follow the names of their zones; an item with an empty name is shown as "no name" in Repairs
+  - translations/en.json: repair texts name every step that clears the issue
+  - tests: lost devices, damaged settings, coupling titles, repairs, system accounts
+  - prd.md, roadmap.md, ADR 0002, CLAUDE.md, HA rule: record owner decisions and correct outdated sentences
+  - context/changes/installation-config: full review, fix loop, plan phase, manual panel test and check logs
+  ```
+- **Opcje**:
+  - A: Zacommitować dokładnie te pliki jednym commitem, bez pusha. Potem zostaje decyzja o bramkach i samoprzeglądzie bez zdalnego repo.
+  - B: Nie commitować teraz i poprawić wiadomość, listę plików albo podział na commity według uwag właściciela.
+  - Rekomendacja: A, bo poprawki zmieniają te same pliki i dzielenie ich na dwa commity wymaga cięcia wewnątrz plików. Przegrywa, gdy zmiana `CLAUDE.md` i reguły HA ma mieć własny commit.
+- **Odpowiedź**: „tak comituj”
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: —

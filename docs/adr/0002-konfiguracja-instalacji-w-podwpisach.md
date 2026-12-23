@@ -11,7 +11,7 @@ Home Assistant daje integracji wpis konfiguracji z opcjami, podwpisy (pozycje pr
 - HA nie zna odwołań między podwpisami i nie pozwala integracji zablokować usunięcia podwpisu, do którego coś się odwołuje.
 - Dodanie, zmiana i usunięcie podwpisu wołają tylko słuchaczy zmian wpisu. Integracja nie dostaje osobnego zdarzenia.
 - Tytuł podwpisu może zmienić polecenie HA, które omija formularze integracji.
-- Selektor encji w formularzu sprawdza po stronie serwera domenę encji, ale nie jej klasę urządzenia.
+- Selektor encji z filtrem domeny i klasy urządzenia tylko zawęża listę w panelu. Po stronie serwera przyjmuje każdą encję, więc domenę i klasę sprawdza integracja.
 - Typy API HA niosą `Any`, a projekt sprawdza typy w trybie strict.
 
 Integracja nie tworzy encji i nie wystawia wartości wewnętrznych do HA.
@@ -22,11 +22,14 @@ Integracja nie tworzy encji i nie wystawia wartości wewnętrznych do HA.
 2. **Obiegi, strefy, pomieszczenia, urządzenia regulatora i sprzężenia** są podwpisami wpisu, każdy typ z formularzem dodania i zmiany. Pomieszczenie jest własnym bytem regulatora, nie obszarem HA.
 3. **Urządzenie regulatora** to przełącznik zaworu (ze znaczeniem stanu „otwarty”), czujnik temperatury albo czujnik wilgotności. Rodzaj urządzenia ustala się przy dodaniu i nie zmienia. Urządzenie wskazuje jedną encję HA, zapisaną jako czytelny `entity_id`, a jedna encja jest najwyżej jednym urządzeniem. Pomieszczenia odwołują się do urządzeń regulatora, nie do encji.
 4. **Odwołania między pozycjami** trzymają stały identyfikator podwpisu (`subentry_id`), nie nazwę. Unikalność nazw w obrębie typu pilnują formularze, porównując znormalizowane tytuły pozycji. Podwpisy z nazwą nie mają `unique_id`. Sprzężenie ma `unique_id` z posortowanych identyfikatorów obu stref, a jego zapis ma stały porządek stron, więc zmieści później osobną siłę wpływu w każdą stronę.
+   Sprzężenie nie ma własnej nazwy: jego nazwa powstaje z bieżących nazw stref i jest odświeżana przy starcie wpisu, więc idzie za zmianą nazwy strefy. Nazwa nadana sprzężeniu ręcznie zostaje zastąpiona. Sprzężenie usuniętej strefy zachowuje dotychczasową nazwę.
 5. **Model instalacji** to zamrożone typy, budowane przy każdym starcie wpisu czystą funkcją bez dostępu do `hass`. Funkcja dostaje dane podwpisów, opcje i wycinek rejestru encji. Na żadnych danych nie rzuca wyjątku.
 6. **Martwe odwołanie** wyklucza pozycję z modelu, a administrator dostaje zgłoszenie w Naprawach HA. Reszta konfiguracji działa.
    - Brak wymaganej pozycji nadrzędnej (obiegu strefy, strefy pomieszczenia, strefy sprzężenia) wyklucza pozycję, kaskadowo w dół.
    - Urządzenie, którego encji nie ma w rejestrze, które wskazuje encję wyłączoną albo niezgodną z rodzajem, wypada z modelu.
    - Martwe odwołanie z listy urządzeń pomieszczenia usuwa tylko to odwołanie. Pomieszczenie zostaje ze zgłoszeniem.
+   - Gdy strefa albo obieg, do którego odwołuje się pozycja, już nie istnieje, formularz zmiany wymaga wybrania nowego i żadnego nie podpowiada.
+   - Formularze pokazują utracone urządzenie i uszkodzone ustawienie już przy otwarciu. Formularz pomieszczenia ma błąd przy liście urządzeń, gdy zapisane urządzenie zniknęło albo ma uszkodzony rodzaj, albo gdy listy nie da się odczytać. „Konfiguruj” podpowiada poprawne zapisane wartości, a za uszkodzoną wartość domyślną z błędem przy jej polu.
    - Zgłoszenia są nietrwałe: odtwarzane przy każdym starcie wpisu i usuwane przy jego wyładowaniu.
 7. **Przeładowanie:** jeden słuchacz zmian wpisu planuje przeładowanie wpisu po każdej zmianie podwpisu i opcji.
 8. **Granica typów HA:** cały `Any` z API HA w kodzie integracji jest w jednym module granicznym, który zawęża wartości do typów bez `Any`.
@@ -57,8 +60,10 @@ erDiagram
 ## Konsekwencje
 
 - Przeładowanie po każdej zmianie konfiguracji i nastawy zeruje stan regulatora w pamięci i przesuwa następny przebieg cyklu o pełny odstęp. Gdy regulator będzie miał stan w pamięci (sterowanie zaworami), trzeba to ocenić ponownie.
-- HA nie blokuje usunięcia pozycji, do której coś się odwołuje. Administrator widzi skutek w Naprawach. Formularze nie zapisują nowego martwego odwołania, ale usunięcie pozycji i zapis z dwóch otwartych formularzy naraz mogą je zostawić.
+- HA nie blokuje usunięcia pozycji, do której coś się odwołuje. Administrator widzi skutek w Naprawach. Formularze przy zapisie sprawdzają bieżące pozycje i nie zapisują odwołania do pozycji, której nie ma. Martwe odwołanie do innej pozycji zostawia tylko jej usunięcie.
+- Zignorowanie zgłoszenia trwa do następnego przeładowania wpisu, więc kończy je też każda zmiana konfiguracji.
 - Usunięcie encji w HA, zmiana jej `entity_id` albo jej wyłączenie lub włączenie w rejestrze dociera do modelu dopiero przy następnym przeładowaniu wpisu.
+- Encja, która przejmie dawny `entity_id` innej i pasuje do rodzaju urządzenia, jest dla modelu tą samą encją, bez zgłoszenia.
 - Encję ukrytą albo z integracji, która się nie załadowała, formularz przyjmuje. Brak jej stanu obsługuje warstwa, która czyta stany.
 - Duplikat nazwy zapisany z pominięciem formularza nie psuje modelu. Formularz żąda unikalnej nazwy przy następnej edycji tej pozycji.
 - Podwpisy nie mają własnej wersji. Zmiana kształtu ich danych wymaga migracji przez `async_update_subentry` w `async_migrate_entry`.

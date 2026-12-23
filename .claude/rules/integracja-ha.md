@@ -25,7 +25,7 @@ Stos i luki opisuje `context/foundation/tech-stack.md`. Te reguły chronią prze
 - Integracja nie tworzy encji i nie wystawia wartości wewnętrznych (prognoz, wartości wirtualnych, szacunków, metryk) w maszynie stanów. Dane dla panelu idą przez własne komendy WebSocket (`websocket_api.async_register_command`, subskrypcje).
 - Akcje dla automatyzacji rejestruj w `async_setup` z `CONFIG_SCHEMA`, nie w `async_setup_entry`. Akcje zmieniające konfigurację są administracyjne. Błędy zgłaszaj przez `ServiceValidationError` i `HomeAssistantError`.
 - Praca CPU i zapis na dysk wyłącznie w executorze (`hass.async_add_executor_job`), nigdy w pętli zdarzeń. Porcja pracy kończy się wyraźnie poniżej 10 s albo daje się przerwać bez uszkodzenia stanu: przy zatrzymaniu HA executor czeka na wątki do 10 s, a potem je przerywa. Wynik zapisuj dopiero po zakończeniu porcji.
-- `Store` tylko na małe dane (konfiguracja, rejestr parametrów): każdy zapis przepisuje cały plik. Wektory, archiwum odstępstw i metryki czasu działania idą do SQLite (`sqlite3`), zapisywanego w executorze, ze spójnością kopii zapewnioną przez hooki w `backup.py`.
+- `Store` tylko na małe dane (rejestr parametrów): każdy zapis przepisuje cały plik. Wektory, archiwum odstępstw i metryki czasu działania idą do SQLite (`sqlite3`), zapisywanego w executorze, ze spójnością kopii zapewnioną przez hooki w `backup.py`.
 - Nie korzystaj z szablonów integracji społeczności: wnoszą koordynator, encje i stary pakiet testowy.
 
 ## Testy

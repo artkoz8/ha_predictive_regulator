@@ -4,12 +4,15 @@ from typing import TYPE_CHECKING, Protocol, TypedDict, cast
 
 import pytest
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.predictive_regulator.const import (
     CONF_OFFSET_LOWER,
     CONF_OFFSET_UPPER,
     CONF_SETPOINT,
+    DOMAIN,
 )
+from custom_components.predictive_regulator.models import RegulatorSettings
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Mapping
@@ -121,16 +124,101 @@ async def test_form_shows_stored_settings(
     assert _suggested_values(form) == _settings(21.0, -0.5, 1.5)
 
 
-async def test_form_shows_defaults_for_damaged_options(
+@pytest.mark.parametrize(
+    ("stored", "shown", "invalid"),
+    [
+        # Only the invalid value gives way to its default; also a valid 0.0 stays.
+        ((21.0, -0.5, 9.0), (21.0, -0.5, 1.0), (CONF_OFFSET_UPPER,)),
+        ((21.0, 0.0, 9.0), (21.0, 0.0, 1.0), (CONF_OFFSET_UPPER,)),
+        ((99.0, -0.5, 1.5), (23.5, -0.5, 1.5), (CONF_SETPOINT,)),
+        (
+            (99.0, 0.5, -1.0),
+            (23.5, -1.0, 1.0),
+            (CONF_SETPOINT, CONF_OFFSET_LOWER, CONF_OFFSET_UPPER),
+        ),
+        ((float("nan"), -0.5, 1.5), (23.5, -0.5, 1.5), (CONF_SETPOINT,)),
+        (("21.0", -0.5, 1.5), (23.5, -0.5, 1.5), (CONF_SETPOINT,)),
+        ((True, -0.5, 1.5), (23.5, -0.5, 1.5), (CONF_SETPOINT,)),
+        # true lies within the range of this bound, but it is no number.
+        ((21.0, -0.5, True), (21.0, -0.5, 1.0), (CONF_OFFSET_UPPER,)),
+        # Off the step by a floating point error only: valid, and shown rounded.
+        ((18.1 + 0.1, -0.5, 1.5), (18.2, -0.5, 1.5), ()),
+        ((18.1 + 0.1, -0.5, 9.0), (18.2, -0.5, 1.0), (CONF_OFFSET_UPPER,)),
+    ],
+)
+async def test_form_keeps_valid_stored_values_and_marks_the_invalid_ones(
     hass: HomeAssistant,
     add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
+    stored: tuple[object, object, object],
+    shown: tuple[float, float, float],
+    invalid: tuple[str, ...],
 ) -> None:
-    """Invalid stored options show the defaults the model uses, not the bad values."""
-    entry = add_entry(_settings(21.0, -0.5, 9.0))
+    """The form shows every valid value, and a default with an error for the rest."""
+    setpoint, lower, upper = stored
+    options: dict[str, object] = {
+        CONF_SETPOINT: setpoint,
+        CONF_OFFSET_LOWER: lower,
+        CONF_OFFSET_UPPER: upper,
+    }
+    entry = add_entry(options)
 
     form = await _open_form(hass, entry.entry_id)
 
-    assert _suggested_values(form) == DEFAULT_FORM
+    assert _suggested_values(form) == _settings(*shown)
+    assert form.get("errors") == dict.fromkeys(invalid, "invalid_stored_value")
+
+
+@pytest.mark.parametrize(
+    ("stored", "shown", "errors"),
+    [
+        ({CONF_SETPOINT: 21.0}, (21.0, -1.0, 1.0), {}),
+        (
+            {CONF_OFFSET_UPPER: 9.0},
+            (23.5, -1.0, 1.0),
+            {CONF_OFFSET_UPPER: "invalid_stored_value"},
+        ),
+    ],
+)
+async def test_missing_setting_shows_its_default_without_an_error(
+    hass: HomeAssistant,
+    add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
+    stored: dict[str, object],
+    shown: tuple[float, float, float],
+    errors: dict[str, str],
+) -> None:
+    """A setting that was never stored is not a damaged one."""
+    entry = add_entry(stored)
+
+    form = await _open_form(hass, entry.entry_id)
+
+    assert _suggested_values(form) == _settings(*shown)
+    assert form.get("errors") == errors
+
+
+async def test_submitting_the_form_repairs_damaged_settings(
+    hass: HomeAssistant,
+    add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
+) -> None:
+    """The stored error is of the opening only: the shown values are accepted."""
+    entry = add_entry(_settings(21.0, -0.5, 9.0))
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, "item_settings") is not None
+    form = await _open_form(hass, entry.entry_id)
+
+    refused = await _submit(hass, form, _settings(21.05, -0.5, 1.0))
+
+    assert refused.get("errors") == {CONF_SETPOINT: "not_on_step"}
+
+    result = await _submit(hass, refused, _suggested_values(form))
+    await hass.async_block_till_done()
+
+    assert "type" in result
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert _stored_options(entry) == _settings(21.0, -0.5, 1.0)
+    assert entry.runtime_data.model.settings == RegulatorSettings(21.0, -0.5, 1.0)
+    assert issues.async_get_issue(DOMAIN, "item_settings") is None
 
 
 @pytest.mark.parametrize(

@@ -18,6 +18,9 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
+from custom_components.predictive_regulator.config_flow import (
+    PredictiveRegulatorConfigFlow,
+)
 from custom_components.predictive_regulator.const import (
     CONF_CIRCUIT_ID,
     CONF_DEVICE_IDS,
@@ -34,6 +37,7 @@ from custom_components.predictive_regulator.const import (
     SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
     SUBENTRY_ROOM,
+    SUBENTRY_TYPES,
     SUBENTRY_ZONE,
 )
 from custom_components.predictive_regulator.models import (
@@ -55,6 +59,7 @@ if TYPE_CHECKING:
 
     import probatio
     from freezegun.api import FrozenDateTimeFactory
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
     from custom_components.predictive_regulator import PredictiveRegulatorConfigEntry
@@ -1068,6 +1073,28 @@ async def test_one_entity_makes_one_device(
     assert _titles(entry, SUBENTRY_DEVICE) == ["First"]
 
 
+async def test_entity_of_a_left_out_device_is_still_taken(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The model lost the device while its entity was disabled; the device exists."""
+    _register(hass, "switch.valve")
+    await _add_device(hass, entry, VALVE, "First", "switch.valve", "on")
+    registry = er.async_get(hass)
+    registry.async_update_entity(
+        "switch.valve", disabled_by=er.RegistryEntryDisabler.USER
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    registry.async_update_entity("switch.valve", disabled_by=None)
+    assert _model(entry).devices == ()
+    form = await _device_form(hass, entry, VALVE)
+
+    result = await _submit(hass, form, _device_input("Second", "switch.valve", "off"))
+
+    _assert_form(result, "entity", {CONF_ENTITY_ID: "duplicate_entity"})
+    assert _titles(entry, SUBENTRY_DEVICE) == ["First"]
+
+
 @pytest.mark.parametrize(
     "disabled_by",
     [er.RegistryEntryDisabler.USER, er.RegistryEntryDisabler.INTEGRATION],
@@ -1444,6 +1471,8 @@ async def test_room_without_devices_is_saved(
     room = _item(entry, SUBENTRY_ROOM, "Hall")
     assert dict(_data(room)) == {CONF_ZONE_ID: day_id, CONF_DEVICE_IDS: []}
     assert _model(entry).rooms == (Room(room.subentry_id, "Hall", day_id, ()),)
+    change = await _start(hass, entry, SUBENTRY_ROOM, room.subentry_id)
+    _assert_form(change, "reconfigure", {})
 
 
 async def test_room_without_a_zone_is_refused(
@@ -1706,7 +1735,11 @@ async def test_change_of_a_room_keeps_a_device_left_out_of_the_model(
     er.async_get(hass).async_update_entity(
         "switch.valve", disabled_by=er.RegistryEntryDisabler.USER
     )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _model(entry).devices == ()
     form = await _start(hass, entry, SUBENTRY_ROOM, room_id)
+    _assert_form(form, "reconfigure", {})
     assert _suggested_values(form)[CONF_DEVICE_IDS] == [valve_id]
 
     user_input = _room_input("Lounge", day_id, valve_id)
@@ -1779,7 +1812,8 @@ async def test_change_of_a_room_after_its_zone_or_device_was_removed(
 
     assert _model(entry).rooms == ()
     form = await _start(hass, entry, SUBENTRY_ROOM, room_id)
-    _assert_form(form, "reconfigure", {CONF_ZONE_ID: "missing_zone"})
+    errors = {CONF_ZONE_ID: "missing_zone", CONF_DEVICE_IDS: "missing_device"}
+    _assert_form(form, "reconfigure", errors)
     assert _suggested_values(form) == {
         CONF_NAME: "Living",
         CONF_DEVICE_IDS: [air_id],
@@ -1788,6 +1822,85 @@ async def test_change_of_a_room_after_its_zone_or_device_was_removed(
     _assert_abort(await _submit(hass, form, user_input), "reconfigure_successful")
     assert _model(entry).rooms == (Room(room_id, "Living", night_id, (air_id,)),)
     assert _model(entry).exclusions == ()
+
+
+async def test_change_of_a_room_says_that_its_removed_device_is_gone(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The form says it on opening; saving without the device is accepted."""
+    (day_id,) = await _add_zones(hass, entry, "Day")
+    valve_id = await _add_switch(hass, entry, "Valve")
+    air_id = await _add_sensor(hass, entry, "Air")
+    await _add_room(hass, entry, "Hall", day_id)
+    room_id = await _add_room(hass, entry, "Living", day_id, valve_id, air_id)
+    await _remove(hass, entry, valve_id)
+
+    form = await _start(hass, entry, SUBENTRY_ROOM, room_id)
+
+    _assert_form(form, "reconfigure", {CONF_DEVICE_IDS: "missing_device"})
+    assert _suggested_values(form) == {
+        CONF_NAME: "Living",
+        CONF_ZONE_ID: day_id,
+        CONF_DEVICE_IDS: [air_id],
+    }
+    # A refused submit is about what was entered, not about what is stored.
+    refused = await _submit(hass, form, _room_input("Hall", day_id, air_id))
+    _assert_form(refused, "reconfigure", {CONF_NAME: "duplicate_name"})
+
+    user_input = _room_input("Living", day_id, air_id)
+    _assert_abort(await _submit(hass, refused, user_input), "reconfigure_successful")
+    assert _model(entry).exclusions == ()
+    _assert_form(await _start(hass, entry, SUBENTRY_ROOM, room_id), "reconfigure", {})
+
+
+# None: the data has no list at all.
+@pytest.mark.parametrize("stored_ids", [None, "air", ["air", 5]])
+async def test_change_of_a_room_with_an_unreadable_device_list_says_so(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    stored_ids: object,
+) -> None:
+    """Nothing is suggested from a damaged list, so the form must not be silent."""
+    (day_id,) = await _add_zones(hass, entry, "Day")
+    room_id = await _add_room(hass, entry, "Living", day_id)
+    stored: dict[str, object] = {CONF_ZONE_ID: day_id}
+    if stored_ids is not None:
+        stored[CONF_DEVICE_IDS] = stored_ids
+    room = entry.subentries[room_id]
+    assert hass.config_entries.async_update_subentry(entry, room, data=stored)
+    await hass.async_block_till_done()
+
+    form = await _start(hass, entry, SUBENTRY_ROOM, room_id)
+
+    _assert_form(form, "reconfigure", {CONF_DEVICE_IDS: "missing_device"})
+    assert CONF_DEVICE_IDS not in _suggested_values(form)
+    # The panel leaves an empty list out.
+    user_input: dict[str, object] = {CONF_NAME: "Living", CONF_ZONE_ID: day_id}
+    _assert_abort(await _submit(hass, form, user_input), "reconfigure_successful")
+    assert _model(entry).rooms == (Room(room_id, "Living", day_id, ()),)
+    assert _model(entry).exclusions == ()
+
+
+async def test_change_of_a_room_says_that_a_damaged_device_is_not_offered(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A device of an unknown kind still exists, but the list does not have it."""
+    (day_id,) = await _add_zones(hass, entry, "Day")
+    valve_id = await _add_switch(hass, entry, "Valve")
+    air_id = await _add_sensor(hass, entry, "Air")
+    room_id = await _add_room(hass, entry, "Living", day_id, valve_id, air_id)
+    damaged: dict[str, object] = {CONF_KIND: "pump", CONF_ENTITY_ID: "switch.valve"}
+    valve = entry.subentries[valve_id]
+    assert hass.config_entries.async_update_subentry(entry, valve, data=damaged)
+    await hass.async_block_till_done()
+
+    form = await _start(hass, entry, SUBENTRY_ROOM, room_id)
+
+    _assert_form(form, "reconfigure", {CONF_DEVICE_IDS: "missing_device"})
+    assert _suggested_values(form)[CONF_DEVICE_IDS] == [air_id]
+    user_input = _room_input("Living", day_id, air_id)
+    _assert_abort(await _submit(hass, form, user_input), "reconfigure_successful")
+    assert _model(entry).rooms == (Room(room_id, "Living", day_id, (air_id,)),)
 
 
 async def test_removing_a_room_keeps_the_switch_another_room_shares(
@@ -2110,6 +2223,73 @@ async def test_renaming_a_zone_keeps_its_coupling(
     assert _model(entry).exclusions == ()
 
 
+async def _rename_zone_in_form(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    zone_id: str,
+    name: str,
+) -> None:
+    circuit_id = _data(entry.subentries[zone_id])[CONF_CIRCUIT_ID]
+    form = await _start(hass, entry, SUBENTRY_ZONE, zone_id)
+    user_input: dict[str, object] = {CONF_NAME: name, CONF_CIRCUIT_ID: circuit_id}
+    _assert_abort(await _submit(hass, form, user_input), "reconfigure_successful")
+
+
+@pytest.mark.parametrize("by_command", [False, True])
+async def test_renaming_a_zone_retitles_its_couplings_in_one_reload(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    hass_ws_client: object,
+    setups: list[str],
+    by_command: bool,
+) -> None:
+    """The title follows the zone, in the order of the pair; nothing else changes."""
+    day_id, night_id, hall_id = await _add_zones(hass, entry, "Day", "Night", "Hall")
+    first_id = await _add_coupling(hass, entry, night_id, day_id)
+    second_id = await _add_coupling(hass, entry, hall_id, day_id)
+    other_id = await _add_coupling(hass, entry, night_id, hall_id)
+    before = {
+        item_id: (dict(_data(item)), item.unique_id)
+        for item_id, item in entry.subentries.items()
+    }
+    other_title = entry.subentries[other_id].title
+    config: dict[str, object] = {}
+    assert await async_setup_component(hass, "config", config)
+    connect = cast(
+        "Callable[[HomeAssistant], Coroutine[object, object, SocketClient]]",
+        hass_ws_client,
+    )
+    client = await connect(hass)
+    setups.clear()
+
+    if by_command:
+        command: dict[str, object] = {
+            "type": "config_entries/subentries/update",
+            "entry_id": entry.entry_id,
+            "subentry_id": day_id,
+            "title": "Attic",
+        }
+        await client.send_json_auto_id(command)
+        response = cast("Mapping[str, object]", await client.receive_json())
+        assert response["success"] is True
+        await hass.async_block_till_done()
+    else:
+        await _rename_zone_in_form(hass, entry, day_id, "Attic")
+
+    assert len(setups) == 1
+    assert entry.state is ConfigEntryState.LOADED
+    names = {day_id: "Attic", night_id: "Night", hall_id: "Hall"}
+    for coupling_id, other_zone in ((first_id, night_id), (second_id, hall_id)):
+        lower, higher = sorted((day_id, other_zone))
+        title = entry.subentries[coupling_id].title
+        assert title == f"{names[lower]} - {names[higher]}"
+    assert entry.subentries[other_id].title == other_title
+    assert {
+        item_id: (dict(_data(item)), item.unique_id)
+        for item_id, item in entry.subentries.items()
+    } == before
+
+
 async def test_removing_a_coupling_frees_its_zones(
     hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
 ) -> None:
@@ -2318,6 +2498,47 @@ async def test_item_removed_while_a_form_is_open_needs_another_choice(
     _assert_empty_choice(form, field, error)
     assert dict(_data(item)) == before
     assert len(_items(entry, subentry_type)) == count
+
+
+@pytest.mark.parametrize(
+    ("subentry_type", "field", "error"),
+    [
+        (SUBENTRY_ZONE, CONF_CIRCUIT_ID, "missing_circuit"),
+        (SUBENTRY_ROOM, CONF_ZONE_ID, "missing_zone"),
+    ],
+)
+async def test_taken_name_and_removed_reference_are_both_shown(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    panel: Panel,
+    subentry_type: str,
+    field: str,
+    error: str,
+) -> None:
+    """The administrator learns of both at once, not one after the other."""
+    item = await _add_referring_item(hass, entry, subentry_type)
+    count = len(_items(entry, subentry_type))
+    gone_id = _data(item)[field]
+    assert isinstance(gone_id, str)
+    form = await panel.open(subentry_type)
+    await _remove(hass, entry, gone_id)
+
+    form = await panel.submit(form, _entered(item, item.title))
+
+    assert form["errors"] == {CONF_NAME: "duplicate_name", field: error}
+    assert len(_items(entry, subentry_type)) == count
+
+
+# --- Item types -------------------------------------------------------------------
+
+
+def test_every_item_type_has_a_form(entry: PredictiveRegulatorConfigEntry) -> None:
+    """The texts are checked for SUBENTRY_TYPES, so the forms have the same types."""
+    flows = PredictiveRegulatorConfigFlow.async_get_supported_subentry_types(
+        cast("ConfigEntry[object]", entry)
+    )
+
+    assert set(flows) == set(SUBENTRY_TYPES)
 
 
 # --- No entities ------------------------------------------------------------------

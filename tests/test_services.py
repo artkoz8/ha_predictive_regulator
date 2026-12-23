@@ -173,12 +173,19 @@ async def test_non_administrator_is_refused(
     _assert_nothing_changed(config_entry_with_options)
 
 
+# Only the account of the HA cloud is limited to the local network.
+@pytest.mark.parametrize(
+    ("name", "local_only"), [("Home Assistant Link", True), ("Supervisor", None)]
+)
 async def test_system_account_with_administrator_rights_is_refused(
-    hass: HomeAssistant, config_entry_with_options: PredictiveRegulatorConfigEntry
+    hass: HomeAssistant,
+    config_entry_with_options: PredictiveRegulatorConfigEntry,
+    name: str,
+    local_only: bool | None,
 ) -> None:
-    """No administrator stands behind an account such as the one of the HA cloud."""
+    """No administrator stands behind the accounts HA makes for its own parts."""
     account = await hass.auth.async_create_system_user(
-        "Home Assistant Link", group_ids=[GROUP_ID_ADMIN], local_only=True
+        name, group_ids=[GROUP_ID_ADMIN], local_only=local_only
     )
     assert account.is_admin
     await _load(hass, config_entry_with_options)

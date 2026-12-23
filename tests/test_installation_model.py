@@ -573,7 +573,7 @@ def test_dead_device_of_a_room_drops_only_that_reference(
 
 
 def test_zone_remembers_a_left_out_device_of_two_rooms_once() -> None:
-    """A zone whose switches are gone is not one that never had a switch."""
+    """The zone that lost a device lists it, the other zone lists nothing."""
     records = _installation(_room_of("r1", "z1", "gone"), _room_of("r2", "z1", "gone"))
 
     model = build_model(records, {}, REGISTRY)

@@ -28,6 +28,7 @@ from .const import (
     CONF_ZONE_ID,
     DOMAIN,
     ERROR_DUPLICATE_NAME,
+    ERROR_INVALID_STORED_VALUE,
     ERROR_NAME_REQUIRED,
     ERROR_NOT_ON_STEP,
     ERROR_OPEN_STATE_REQUIRED,
@@ -39,10 +40,12 @@ from .const import (
 )
 from .installation import (
     DEFAULT_SETTINGS,
+    InvalidSettings,
     RoomValues,
     ZoneValues,
     coupling_data,
     coupling_pairs,
+    coupling_title,
     device_data,
     device_entity_ids,
     normalized_name,
@@ -126,7 +129,15 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
             return schema.show_options_form(
                 self, schema.options_schema(), user_input, errors
             )
-        stored = read_settings(schema.entry_options(schema.options_flow_entry(self)))
+        raw = schema.entry_options(schema.options_flow_entry(self))
+        stored = read_settings(raw)
+        if isinstance(stored, InvalidSettings):
+            errors = dict.fromkeys(stored.keys, ERROR_INVALID_STORED_VALUE)
+            # Without the invalid values the same rules give the valid ones, and
+            # the defaults in the places of the others.
+            stored = read_settings(
+                {key: value for key, value in raw.items() if key not in errors}
+            )
         current = stored if isinstance(stored, RegulatorSettings) else DEFAULT_SETTINGS
         return schema.show_options_form(
             self, schema.options_schema(), settings_options(current), errors
@@ -441,9 +452,17 @@ class RoomSubentryFlow(_ItemSubentryFlow):
         kept, gone = _references(filled, (CONF_ZONE_ID,), zones)
         suggested |= kept
         errors |= dict.fromkeys(gone, ExclusionReason.MISSING_ZONE.value)
-        # A removed device is not suggested: the list does not offer it.
-        if filled is not None and (ids := stored_device_ids(filled)) is not None:
-            suggested[CONF_DEVICE_IDS] = [item for item in ids if item in kinds]
+        if filled is not None:
+            ids = stored_device_ids(filled)
+            # A removed device is not suggested: the list does not offer it.
+            if ids is not None:
+                suggested[CONF_DEVICE_IDS] = [item for item in ids if item in kinds]
+            # Saving would drop such a stored device without a word, so the form
+            # says it when it opens. Entered devices are checked above.
+            if user_input is None and (
+                ids is None or any(item not in kinds for item in ids)
+            ):
+                errors[CONF_DEVICE_IDS] = ExclusionReason.MISSING_DEVICE.value
         return schema.show_subentry_form(
             self, step_id, schema.room_schema(zones, devices, gone), suggested, errors
         )
@@ -452,8 +471,9 @@ class RoomSubentryFlow(_ItemSubentryFlow):
 class CouplingSubentryFlow(_ItemSubentryFlow):
     """Add or change a thermal coupling of two zones.
 
-    A coupling has no name: its title is made of the titles of the zones when it is
-    stored. It is the only item with a unique_id, made of its pair of zones.
+    A coupling has no name: its title is made of the titles of its zones, when it is
+    stored and again at every setup of the entry. It is the only item with a
+    unique_id, made of its pair of zones.
     """
 
     async def async_step_user(
@@ -487,7 +507,7 @@ class CouplingSubentryFlow(_ItemSubentryFlow):
             values = read_coupling(user_input, zones, pairs)
             if not isinstance(values, ExclusionReason):
                 return self._save(
-                    f"{zones[values.zone_a]} - {zones[values.zone_b]}",
+                    coupling_title(values, zones),
                     coupling_data(values),
                     f"{values.zone_a}_{values.zone_b}",
                 )

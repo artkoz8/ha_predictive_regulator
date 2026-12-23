@@ -39,8 +39,8 @@ class Zone:
     rooms. The tuples hold subentry_ids of devices.
 
     excluded_device_ids are the devices its rooms refer to but the zone does not
-    get, also devices that no longer exist. It tells a zone that lost its switches
-    from one that never had any.
+    get, also devices that no longer exist. The tuple does not say whether such a
+    device was a switch or a sensor.
     """
 
     subentry_id: str
@@ -108,10 +108,9 @@ class Device:
 
 
 class ItemKind(StrEnum):
-    """Kind of a configured item of the installation."""
+    """Kind of an item that can be left out of the model; a circuit never is."""
 
     SETTINGS = "settings"
-    CIRCUIT = "circuit"
     ZONE = "zone"
     DEVICE = "device"
     ROOM = "room"

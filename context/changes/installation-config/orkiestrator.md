@@ -2,14 +2,14 @@
 # Orkiestrator: installation-config
 
 - **Krok**: commit
-- **Status**: czeka na właściciela: P11
+- **Status**: czeka na właściciela: P15
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 6 z 6 · poprawki: — · bramki: — · zostało: impl-review, gates, pre-mr, gotowe
+- **Postęp**: faza 7 z 7 · poprawki: — · bramki: — · zostało: gates, pre-mr, gotowe
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: — (repo nie ma zdalnego; praca na lokalnej `main`)
-- **Drzewo przy zapisie**: 833403226dfd95431e31c79c6905ddc16669a071
-- **HEAD przy zapisie**: b67653fd49545e65e81435aa32c7f3686abdd79b
+- **Drzewo przy zapisie**: a32e61d413f66f0969482d0b74b18ed0f20d27e5
+- **HEAD przy zapisie**: 14c8b4dee5a5356cf8df4b0fa07e5c36e30b23a3
 - **Drzewo przed fazą**: bb65b5e1eabffc87fbe9812ca7f34c978314589b
 - **Opis MR zapisany**: —
 
@@ -66,3 +66,15 @@
 | 2026-12-23 00:06 | implement p6 | rozpoczęty | 83340322 | b67653f | Wiersze 6.1–6.6 odhaczone, kontrole powtórzone w sesji. Test ręczny 6.7–6.9 w panelu (`ha-dev` zrestartowany), osobny tester |
 | 2026-12-23 00:18 | implement p6 | ukończony | 83340322 | b67653f | Kroki ręczne 6.7–6.9 zaliczone, dowód: evidence/manual-panel-test-phase6-2026-12-23.md |
 | 2026-12-23 00:18 | commit | czeka na właściciela: P11 | 83340322 | b67653f | Zgłoszenia w Naprawach |
+| 2026-12-23 02:21 | commit | ukończony | 83340322 | 14c8b4de | Zgłoszenia w Naprawach |
+| 2026-12-23 02:21 | impl-review | rozpoczęty | 83340322 | 14c8b4de | Przegląd całej zmiany, fazy 1–6 |
+| 2026-12-23 02:52 | impl-review | czeka na właściciela: P12 | 18391bae | 14c8b4d | reviews/impl-review.md: 0 krytycznych, poprawki klasy kod w drzewie, kontrole powtórzone w sesji (370 testów). Pięć uwag PENDING: formularze gubiące dane (F1, F6) w P12; następne pytania: nazwa sprzężenia po zmianie nazwy strefy (F7), lista wykluczonych urządzeń strefy bez rodzaju (F3), nieaktualne zdania w CLAUDE.md, regule HA i roadmapie (F14). Poprawki jednym zleceniem po odpowiedziach. |
+| 2026-12-23 06:54 | impl-review | czeka na właściciela: P13 | 18391bae | 14c8b4d | P12: formularze pokazują utracone i uszkodzone dane |
+| 2026-12-23 06:55 | impl-review | czeka na właściciela: P14 | 18391bae | 14c8b4d | P13: nazwa sprzężenia odświeżana razem z nazwą strefy |
+| 2026-12-23 07:01 | impl-review | ukończony | 18391bae | 14c8b4d | P14: tylko poprawić zdania. Wszystkie uwagi mają decyzję, pięć idzie do pętli poprawek |
+| 2026-12-23 07:01 | fix-loop | rozpoczęty | 18391bae | 14c8b4d | petla-poprawek.md, iteracja 1 |
+| 2026-12-23 07:02 | fix-loop | rozpoczęty | 18391bae | 14c8b4d | Iteracja 1: faza 7 dopisana do planu, przegląd planu zlecony świeżemu agentowi (autorem fazy jest sesja) |
+| 2026-12-23 07:09 | fix-loop | rozpoczęty | 18391bae | 14c8b4d | Iteracja 1: przegląd planu REVISE, siedem uwag o małym wpływie naniesionych na plan; implementacja fazy 7 zlecona |
+| 2026-12-23 07:18 | fix-loop | rozpoczęty | a32e61d4 | 14c8b4d | Iteracja 1: faza 7 zaimplementowana, kontrole powtórzone w sesji (400 testów), wyzwalacze: 0 trafień. Równolegle przegląd delty (tylko odczyt) i test ręczny 7.7–7.8 na zrestartowanym `ha-dev` |
+| 2026-12-23 07:25 | fix-loop | ukończony | a32e61d4 | 14c8b4d | Przegląd delty: pięć uwag zamkniętych, 0 nowych blokujących i ważnych, jedna drobna odłożona (F17: urządzenie usunięte w czasie edycji pomieszczenia). Przed commitem trwa test ręczny 7.7–7.8 |
+| 2026-12-23 07:26 | commit | czeka na właściciela: P15 | a32e61d4 | 14c8b4d | Kroki ręczne 7.7–7.8 zaliczone, dowód: evidence/manual-panel-test-phase7-2026-12-23.md. Poprawki po przeglądzie całości jednym commitem |

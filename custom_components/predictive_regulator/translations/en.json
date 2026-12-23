@@ -144,7 +144,7 @@
         "name_required": "Enter a name.",
         "duplicate_name": "Another room has this name already.",
         "missing_zone": "This zone does not exist any more. Choose another one.",
-        "missing_device": "A chosen device does not exist any more. Check the list and save again.",
+        "missing_device": "A device of this room was removed or has damaged data, so it is not in the list. Check the list and save.",
         "switch_in_other_zone": "A chosen valve switch serves a room of another zone. A valve switch can serve rooms of one zone only.",
         "sensor_in_other_room": "A chosen sensor belongs to another room. A sensor can belong to one room only."
       },
@@ -220,7 +220,8 @@
       }
     },
     "error": {
-      "not_on_step": "Enter a value in steps of 0.1."
+      "not_on_step": "Enter a value in steps of 0.1.",
+      "invalid_stored_value": "The stored value was invalid, so this field shows the default. Check it and submit."
     }
   },
   "services": {
@@ -257,7 +258,7 @@
     },
     "invalid_data": {
       "title": "\"{name}\" has damaged data",
-      "description": "The stored data of the {kind} \"{name}\" is incomplete or invalid, so the regulator does not use it. Delete it on the integration page and add it again."
+      "description": "The stored data of the {kind} \"{name}\" is incomplete or invalid, so the regulator does not use it. Select Reconfigure on it, check every value, fill in what is missing and submit, or do what the message shown there says."
     },
     "missing_circuit": {
       "title": "Zone \"{name}\" has no heating circuit",
@@ -281,7 +282,7 @@
     },
     "several_devices": {
       "title": "Room \"{name}\" is missing devices",
-      "description": "The room \"{name}\" works without some of its devices, for more than one reason (number of devices: {count}). These still exist: {missing}. Brackets after a device name the room that uses it already: take the device off one of the two rooms. A device without brackets has a repair issue of its own. A removed device is not listed: select Reconfigure on the room, check its list of devices and submit."
+      "description": "The room \"{name}\" works without some of its devices, for more than one reason (number of devices: {count}). These still exist: {missing}. Brackets after a device name the rooms that use it already. Take the device off this room. To keep it here, take it off those rooms, and off any room this issue names after that. A device without brackets has a repair issue of its own. A removed device is not listed: select Reconfigure on the room, check its list of devices and submit."
     },
     "switch_in_other_zone": {
       "title": "Room \"{name}\" is missing a valve switch",
@@ -305,7 +306,7 @@
     },
     "duplicate_entity": {
       "title": "Device \"{name}\" has the entity of another device",
-      "description": "The device \"{holder}\" uses the entity {missing} already, and one entity can be one device only, so the regulator does not use \"{name}\". Select Reconfigure on \"{name}\" and choose another entity, or delete one of the two devices."
+      "description": "The device \"{holder}\" uses the entity {missing} already, and one entity can be one device only, so the regulator does not use \"{name}\". Select Reconfigure on \"{name}\" and choose another entity, or delete one of the two devices. Every room that used the deleted device then has a repair issue of its own."
     },
     "same_zone": {
       "title": "Thermal coupling \"{name}\" joins a zone with itself",

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 import pytest
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
+    ConfigEntryState,
     ConfigSubentry,
     SubentryFlowContext,
 )
@@ -496,12 +497,13 @@ async def test_room_that_lost_devices_for_different_reasons_is_told_of_all(
             "item_x",
             ("same_zone", _named("Day - Day", "coupling", missing="Day")),
         ),
+        # The setup titles the duplicate by its zones, so both have the same title.
         (
             _coupling("x", "Night - Day", "z2", "z1"),
             "item_x",
             (
                 "duplicate_coupling",
-                _named("Night - Day", "coupling", holder="Day - Night"),
+                _named("Day - Night", "coupling", holder="Day - Night"),
             ),
         ),
         (
@@ -526,6 +528,27 @@ async def test_conflict_or_damage_is_reported_with_what_it_is_about(
     assert _issues(hass) == {issue_id: expected}
 
 
+async def test_item_without_a_name_leaves_no_gap_in_the_texts(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The rename dialog of HA accepts an empty name, which the forms refuse."""
+    await _setup(hass, config_entry, _installation(hass))
+    for subentry_id, title in (("z1", ""), ("r1", " ")):
+        hass.config_entries.async_update_subentry(
+            config_entry, config_entry.subentries[subentry_id], title=title
+        )
+
+    await _add(hass, config_entry, _room("x", "Study", "z2", "w1"))
+    issues = _issues(hass)
+    assert issues["item_x"][1]["holder"] == "no name, Kitchen"
+
+    await _remove(hass, config_entry, "x", "c1")
+    issues = _issues(hass)
+    assert issues["item_z1"][1]["name"] == "no name"
+    assert issues["item_r1"][1]["name"] == "no name"
+    assert issues["item_r2"][1]["missing"] == "no name"
+
+
 async def test_invalid_settings_are_reported_until_they_are_stored_again(
     hass: HomeAssistant, add_entry: AddEntry
 ) -> None:
@@ -540,6 +563,127 @@ async def test_invalid_settings_are_reported_until_they_are_stored_again(
     await hass.async_block_till_done()
 
     assert _issues(hass) == {}
+
+
+# --- Titles of couplings (rule N11) -----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("coupling", "title"),
+    [
+        # Stored in the other order than the pair: the title follows the pair.
+        (_coupling("x", "Old - Name", "z3", "z1"), "Day - Hall"),
+        (_coupling("x", "Old - Name", "z2", "z1"), "Day - Night"),
+        # No coupling of two stored zones: the title stays.
+        (_coupling("x", "Mine", "z1", "z1"), "Mine"),
+        (_coupling("x", "Mine", "z1", "gone"), "Mine"),
+        (_item("x", SUBENTRY_COUPLING, "Mine", {}), "Mine"),
+        (
+            _item(
+                "x",
+                SUBENTRY_COUPLING,
+                "Mine",
+                {CONF_ZONE_A: ["z1"], CONF_ZONE_B: "z2"},
+            ),
+            "Mine",
+        ),
+    ],
+)
+async def test_first_start_titles_a_coupling_of_two_stored_zones(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    setups: list[str],
+    coupling: ConfigSubentry,
+    title: str,
+) -> None:
+    """A title stored out of date is corrected within the one setup of the entry."""
+    await _setup(hass, config_entry, [*_installation(hass), coupling])
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert len(setups) == 1
+    assert config_entry.subentries["x"].title == title
+
+
+async def test_start_with_current_titles_writes_nothing(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A reload leaves the entry as it is."""
+    await _setup(hass, config_entry, _installation(hass))
+    modified_at = config_entry.modified_at
+
+    await _reload(hass, config_entry)
+
+    assert config_entry.modified_at == modified_at
+
+
+async def test_renaming_a_zone_renames_the_coupling_in_its_issue(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    setups: list[str],
+) -> None:
+    """Also a zone without a circuit, which the model leaves out, gives its name."""
+    await _setup(hass, config_entry, _installation(hass))
+    await _remove(hass, config_entry, "c1")
+    setups.clear()
+
+    zone = config_entry.subentries["z1"]
+    assert hass.config_entries.async_update_subentry(config_entry, zone, title="Attic")
+    await hass.async_block_till_done()
+
+    assert len(setups) == 1
+    assert config_entry.subentries["p1"].title == "Attic - Night"
+    assert _issues(hass)["item_p1"] == (
+        "missing_zone",
+        _named("Attic - Night", "coupling", missing="Attic"),
+    )
+
+
+async def test_coupling_of_a_removed_zone_keeps_its_title(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The last known names tell which coupling it was."""
+    await _setup(hass, config_entry, _installation(hass))
+    await _remove(hass, config_entry, "z1")
+
+    zone = config_entry.subentries["z2"]
+    assert hass.config_entries.async_update_subentry(config_entry, zone, title="Loft")
+    await hass.async_block_till_done()
+
+    assert config_entry.subentries["p1"].title == "Day - Night"
+    assert config_entry.subentries["p2"].title == "Loft - Hall"
+    assert _issues(hass)["item_p1"][1]["name"] == "Day - Night"
+
+
+async def test_title_given_to_a_coupling_by_hand_is_replaced(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    setups: list[str],
+) -> None:
+    """A coupling has no name of its own."""
+    await _setup(hass, config_entry, _installation(hass))
+    setups.clear()
+
+    pair = config_entry.subentries["p1"]
+    assert hass.config_entries.async_update_subentry(config_entry, pair, title="Mine")
+    await hass.async_block_till_done()
+
+    assert len(setups) == 1
+    assert config_entry.subentries["p1"].title == "Day - Night"
+
+
+async def test_zone_with_an_empty_name_gives_an_empty_part_of_the_title(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The rename dialog of HA accepts an empty name; the title is stripped."""
+    await _setup(hass, config_entry, _installation(hass))
+
+    zone = config_entry.subentries["z2"]
+    assert hass.config_entries.async_update_subentry(config_entry, zone, title="")
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert config_entry.subentries["p1"].title == "Day -"
+    assert config_entry.subentries["p2"].title == "- Hall"
 
 
 # --- The way back -----------------------------------------------------------------
@@ -600,6 +744,65 @@ async def test_saving_the_room_as_the_text_says_clears_its_issue(
     assert result["reason"] == "reconfigure_successful"
     assert "item_r1" not in _issues(hass)
     assert "item_r2" in _issues(hass)
+
+
+@pytest.mark.parametrize(
+    ("damaged", "user_input"),
+    [
+        (
+            _item("z1", SUBENTRY_ZONE, "Day", {}),
+            {CONF_NAME: "Day", CONF_CIRCUIT_ID: "c1"},
+        ),
+        # The state that means open is missing.
+        (
+            _item(
+                "w1",
+                SUBENTRY_DEVICE,
+                "Valve",
+                {CONF_KIND: "valve_switch", CONF_ENTITY_ID: "switch.valve"},
+            ),
+            {
+                CONF_NAME: "Valve",
+                CONF_ENTITY_ID: "switch.valve",
+                CONF_OPEN_STATE: "off",
+            },
+        ),
+    ],
+)
+async def test_damaged_item_is_repaired_without_deleting_it(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    damaged: ConfigSubentry,
+    user_input: dict[str, object],
+) -> None:
+    """Reconfigure, which the text asks for, keeps the references to the item."""
+    items = [
+        damaged if item.subentry_id == damaged.subentry_id else item
+        for item in _installation(hass)
+    ]
+    await _setup(hass, config_entry, items)
+    key, _ = _issues(hass)[f"item_{damaged.subentry_id}"]
+    assert key == "invalid_data"
+    assert "Select Reconfigure on it" in _issue_texts()[key]["description"]
+
+    flows = hass.config_entries.subentries
+    context = SubentryFlowContext(
+        source=SOURCE_RECONFIGURE, subentry_id=damaged.subentry_id
+    )
+    form = await cast(
+        "Coroutine[object, object, FlowOutcome]",
+        flows.async_init(
+            (config_entry.entry_id, damaged.subentry_type), context=context
+        ),
+    )
+    assert "flow_id" in form
+    await cast(
+        "Coroutine[object, object, FlowOutcome]",
+        flows.async_configure(form["flow_id"], user_input),
+    )
+    await hass.async_block_till_done()
+
+    assert _issues(hass) == {}
 
 
 async def test_removing_the_reported_item_removes_its_issue(

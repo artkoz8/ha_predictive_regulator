@@ -74,7 +74,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 - **Frontend:** absent — panelu nie ma; stos (Lit, `panel_custom`) wybrany w `context/foundation/tech-stack.md`.
 - **Backend / API:** absent — brak katalogu integracji `custom_components/`.
-- **Data:** absent — brak magazynu; wybór (SQLite na wektory, `Store` na konfigurację) w `tech-stack.md`.
+- **Data:** absent — brak magazynu; wybór (SQLite na wektory, `Store` na rejestr parametrów) w `tech-stack.md`.
 - **Auth:** absent — zgodnie z PRD pierwsza wersja nie rozróżnia uprawnień.
 - **Deploy / infra:** partial — w `docker-compose.yaml` testowe HA (`ha-dev`) i usługa testowa są na 2026.12.2, a usługi pomiarowe z obrazem Pi na 2026.10.4; repozytorium na GitHubie jest założone, CI nadal brak.
 - **Observability:** absent — brak pomiarów czasu działania.
@@ -165,7 +165,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-06, S-07, S-08, S-09, S-10
 - **Blockers:** —
 - **Unknowns:**
-  - Co robi zawór strefy, której przełączniki wypadły z modelu, bo wskazywały usunięte urządzenie albo encję. Model z `S-01` odróżnia ją od strefy niesterowanej z założenia listą wykluczonych urządzeń. — Owner: plan. Block: no.
+  - Co robi zawór strefy, której przełączniki wypadły z modelu, bo wskazywały usunięte urządzenie albo encję. Lista wykluczonych urządzeń w modelu z `S-01` mówi, że strefa coś straciła, ale nie, czy zawór, czy czujnik; rozróżnienie ustala ten kawałek. — Owner: plan. Block: no.
   - Natychmiastowa reakcja na usunięcie encji, zmianę jej `entity_id` albo jej wyłączenie lub włączenie w rejestrze HA. Model z `S-01` widzi to dopiero przy następnym przeładowaniu wpisu. — Owner: plan. Block: no.
   - Przełącznik zaworu z encją przyjętą bez stanu (encja ukryta albo z integracji, która się nie załadowała): `S-01` przyjmuje taką encję, a stan zaworu przed decyzją czyta ten kawałek. — Owner: plan. Block: no.
   - Przeładowanie wpisu po każdej zmianie konfiguracji i nastawy zeruje stan w pamięci i przesuwa następny przebieg cyklu o pełny odstęp (jak w `S-04`). — Owner: plan. Block: no.

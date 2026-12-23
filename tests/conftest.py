@@ -1,10 +1,11 @@
 """Shared fixtures of the Predictive Regulator tests."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components import predictive_regulator as integration
 from custom_components.predictive_regulator.const import (
     CONF_OFFSET_LOWER,
     CONF_OFFSET_UPPER,
@@ -13,7 +14,7 @@ from custom_components.predictive_regulator.const import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Awaitable, Callable
 
     from homeassistant.core import HomeAssistant
 
@@ -47,6 +48,29 @@ def add_entry(hass: HomeAssistant) -> AddEntry:
         return entry
 
     return _add
+
+
+@pytest.fixture()
+def setups(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Return a list that grows by one at every setup of the entry.
+
+    Home Assistant looks the function up in the module at each setup, so it calls
+    the wrapper.
+    """
+    started: list[str] = []
+    setup_entry = cast(
+        "Callable[[HomeAssistant, PredictiveRegulatorConfigEntry], Awaitable[None]]",
+        integration.async_setup_entry,
+    )
+
+    async def _counted(
+        hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+    ) -> None:
+        started.append(entry.entry_id)
+        await setup_entry(hass, entry)
+
+    monkeypatch.setattr(integration, "async_setup_entry", _counted)
+    return started
 
 
 @pytest.fixture()
