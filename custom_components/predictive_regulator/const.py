@@ -1,10 +1,7 @@
 """Constants of the Predictive Regulator integration."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
+from typing import Final
 
 DOMAIN: Final = "predictive_regulator"
 
@@ -39,9 +36,14 @@ ISSUE_SEVERAL_DEVICES: Final = "several_devices"
 # one. No brackets, because in the text above they hold the rooms of a device.
 ISSUE_UNNAMED_ITEM: Final = "no name"
 
+# Version of the config entry. 2 moved the bounds of the offset from the options to
+# the parameter registry.
+ENTRY_MINOR_VERSION: Final = 2
+
 # --- Regulator settings (entry options) -------------------------------------------
 
 CONF_SETPOINT: Final = "setpoint"
+# Parameters of the registry; the options of an older entry hold them too.
 CONF_OFFSET_LOWER: Final = "offset_lower"
 CONF_OFFSET_UPPER: Final = "offset_upper"
 
@@ -57,17 +59,6 @@ class SettingLimits:
 
 # Main setpoint of the regulator.
 SETPOINT_LIMITS: Final = SettingLimits(minimum=18.0, maximum=26.0, default=23.5)
-# Bounds of the comfort correction around the setpoint: the lower bound is never
-# above 0 and the upper bound never below 0.
-OFFSET_LOWER_LIMITS: Final = SettingLimits(minimum=-1.5, maximum=0.0, default=-1.0)
-OFFSET_UPPER_LIMITS: Final = SettingLimits(minimum=0.0, maximum=1.5, default=1.0)
-
-# Every setting, in the order of the options form.
-SETTINGS_LIMITS: Final[Mapping[str, SettingLimits]] = {
-    CONF_SETPOINT: SETPOINT_LIMITS,
-    CONF_OFFSET_LOWER: OFFSET_LOWER_LIMITS,
-    CONF_OFFSET_UPPER: OFFSET_UPPER_LIMITS,
-}
 
 # Every setting is a multiple of the step. Floating point sums such as 18.1 + 0.1
 # miss a multiple by a tiny amount, so a value counts as on the step when it lies
@@ -123,20 +114,63 @@ ABORT_ALREADY_CONFIGURED: Final = "already_configured"
 # --- Form errors of the options flow ----------------------------------------------
 
 ERROR_NOT_ON_STEP: Final = "not_on_step"
-# A stored value is invalid, so the form shows the default of its field.
+# A stored value is invalid and not in use.
 ERROR_INVALID_STORED_VALUE: Final = "invalid_stored_value"
-OPTIONS_ERRORS: Final = (ERROR_NOT_ON_STEP, ERROR_INVALID_STORED_VALUE)
+# A field is refused, but its reason names another number or zone than an error of the
+# same kind shown already. The texts of a form share their placeholders.
+ERROR_REFUSED_TOO: Final = "refused_too"
+# The new setpoint is not lower than the safety limit of the home or of a zone. The
+# action raises them too.
+ERROR_SETPOINT_NOT_BELOW_LIMIT: Final = "setpoint_not_below_safety_limit"
+ERROR_SETPOINT_NOT_BELOW_ZONE_LIMIT: Final = "setpoint_not_below_zone_safety_limit"
+# Why the registry refuses a field of a parameter: the values of
+# parameters.NumberFault and registry.RuleFault. A value outside its range and a range
+# that leaves a value out are one rule shown at two kinds of field.
+ERROR_VALUE_OUT_OF_RANGE: Final = "value_out_of_range"
+ERROR_RANGE_EXCLUDES_VALUE: Final = "range_excludes_value"
+# The key of an error of a zone, shown by the form of the home, ends with this.
+ERROR_ZONE_SUFFIX: Final = "_zone"
+# The key of an error of a range that would move a learned value begins with this. The
+# moved value then breaks the rule named by the rest of the key.
+ERROR_MOVED_PREFIX: Final = "moved_"
+# The errors that a change of the home can find in a zone.
+ZONE_PARAMETER_ERRORS: Final = (
+    ERROR_VALUE_OUT_OF_RANGE,
+    ERROR_RANGE_EXCLUDES_VALUE,
+    "safety_not_above_setpoint",
+    "mass_shorter_than_pulse",
+    "veto_above_tolerance",
+)
+OPTIONS_ERRORS: Final = (
+    ERROR_NOT_ON_STEP,
+    ERROR_INVALID_STORED_VALUE,
+    ERROR_REFUSED_TOO,
+    ERROR_SETPOINT_NOT_BELOW_LIMIT,
+    ERROR_SETPOINT_NOT_BELOW_ZONE_LIMIT,
+    "not_a_number",
+    "out_of_bounds",
+    "reversed_range",
+    *ZONE_PARAMETER_ERRORS,
+    *(f"{key}{ERROR_ZONE_SUFFIX}" for key in ZONE_PARAMETER_ERRORS),
+    # A range moves a value into itself, so only a zone can have it out of range.
+    "moved_value_out_of_range_zone",
+    "moved_mass_shorter_than_pulse",
+    "moved_mass_shorter_than_pulse_zone",
+    "moved_veto_above_tolerance",
+    "moved_veto_above_tolerance_zone",
+)
 
 # --- Service actions --------------------------------------------------------------
 
 # Changes the main setpoint; its field is CONF_SETPOINT.
 SERVICE_SET_SETPOINT: Final = "set_setpoint"
 
-# Translation keys of the errors a service action raises.
+# Translation keys of the errors a service action raises. The first one also ends
+# "Configure" for an entry that is not loaded.
 ERROR_ENTRY_NOT_LOADED: Final = "entry_not_loaded"
-ERROR_INVALID_STORED_OFFSETS: Final = "invalid_stored_offsets"
 SERVICE_ERRORS: Final = (
     ERROR_NOT_ON_STEP,
     ERROR_ENTRY_NOT_LOADED,
-    ERROR_INVALID_STORED_OFFSETS,
+    ERROR_SETPOINT_NOT_BELOW_LIMIT,
+    ERROR_SETPOINT_NOT_BELOW_ZONE_LIMIT,
 )

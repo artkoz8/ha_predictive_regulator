@@ -15,8 +15,6 @@ from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.predictive_regulator import async_setup
 from custom_components.predictive_regulator.const import (
-    CONF_OFFSET_LOWER,
-    CONF_OFFSET_UPPER,
     CONF_SETPOINT,
     DOMAIN,
     ISSUE_UNSUPPORTED_HA_VERSION,
@@ -77,10 +75,16 @@ def _update_listener_count(entry: PredictiveRegulatorConfigEntry) -> int:
 async def _store_options_with_flow(
     hass: HomeAssistant, entry_id: str, user_input: dict[str, object]
 ) -> None:
-    """Store options the way the UI does, through the options flow of the entry."""
+    """Store a setpoint the way the UI does, through the options flow of the entry."""
     options = hass.config_entries.options
-    form = await cast(
+    menu = await cast(
         "Coroutine[object, object, FlowOutcome]", options.async_init(entry_id)
+    )
+    assert "flow_id" in menu
+    step: dict[str, object] = {"next_step_id": "setpoint"}
+    form = await cast(
+        "Coroutine[object, object, FlowOutcome]",
+        options.async_configure(menu["flow_id"], step),
     )
     assert "flow_id" in form
     result = await cast(
@@ -100,7 +104,7 @@ async def test_setup_builds_model_from_stored_options(
     await hass.async_block_till_done()
 
     assert config_entry_with_options.runtime_data.model == InstallationModel(
-        settings=RegulatorSettings(setpoint=21.0, offset_lower=-0.5, offset_upper=1.5)
+        settings=RegulatorSettings(setpoint=21.0)
     )
 
 
@@ -109,14 +113,14 @@ async def test_damaged_options_load_entry_with_defaults_and_exclusion(
     add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
 ) -> None:
     """A stored value of the wrong type does not stop the setup of the entry."""
-    entry = add_entry({CONF_SETPOINT: "warm", CONF_OFFSET_UPPER: 1.5})
+    entry = add_entry({CONF_SETPOINT: "warm"})
 
     assert await hass.config_entries.async_setup(entry.entry_id) is True
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
     assert entry.runtime_data.model == InstallationModel(
-        settings=RegulatorSettings(setpoint=23.5, offset_lower=-1.0, offset_upper=1.0),
+        settings=RegulatorSettings(setpoint=23.5),
         exclusions=(
             Exclusion(
                 item_id=SETTINGS_ITEM_ID,
@@ -134,20 +138,16 @@ async def test_options_change_reloads_entry_with_new_model(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     old_runtime = config_entry.runtime_data
-    assert old_runtime.model.settings == RegulatorSettings(23.5, -1.0, 1.0)
+    assert old_runtime.model.settings == RegulatorSettings(23.5)
 
-    user_input: dict[str, object] = {
-        CONF_SETPOINT: 21.0,
-        CONF_OFFSET_LOWER: -0.5,
-        CONF_OFFSET_UPPER: 1.5,
-    }
+    user_input: dict[str, object] = {CONF_SETPOINT: 21.0}
     await _store_options_with_flow(hass, config_entry.entry_id, user_input)
 
     assert config_entry.state is ConfigEntryState.LOADED
     new_runtime = config_entry.runtime_data
     assert new_runtime is not old_runtime
     assert new_runtime.model == InstallationModel(
-        settings=RegulatorSettings(setpoint=21.0, offset_lower=-0.5, offset_upper=1.5)
+        settings=RegulatorSettings(setpoint=21.0)
     )
     # The listener of the unloaded entry went with it, so a change reloads once.
     assert _update_listener_count(config_entry) == 1

@@ -15,8 +15,6 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockUser
 
 from custom_components.predictive_regulator.const import (
-    CONF_OFFSET_LOWER,
-    CONF_OFFSET_UPPER,
     CONF_SETPOINT,
     DOMAIN,
 )
@@ -31,19 +29,18 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from custom_components.predictive_regulator import PredictiveRegulatorConfigEntry
+    from tests.conftest import Configure
 
 # probatio.Invalid takes Any, so the class object itself is an Any expression.
 INVALID = cast("type[Exception]", probatio.Invalid)
 
 ACTION = "set_setpoint"
-# The settings of config_entry_with_options.
+# The setpoint of config_entry_with_options.
 STORED_SETPOINT = 21.0
-STORED_LOWER = -0.5
-STORED_UPPER = 1.5
 
 
-def _settings(setpoint: float, lower: float, upper: float) -> dict[str, object]:
-    return {CONF_SETPOINT: setpoint, CONF_OFFSET_LOWER: lower, CONF_OFFSET_UPPER: upper}
+def _settings(setpoint: float) -> dict[str, object]:
+    return {CONF_SETPOINT: setpoint}
 
 
 async def _load(hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry) -> None:
@@ -61,9 +58,7 @@ def _stored_options(entry: PredictiveRegulatorConfigEntry) -> Mapping[str, objec
 
 
 def _assert_nothing_changed(entry: PredictiveRegulatorConfigEntry) -> None:
-    assert _stored_options(entry) == _settings(
-        STORED_SETPOINT, STORED_LOWER, STORED_UPPER
-    )
+    assert _stored_options(entry) == _settings(STORED_SETPOINT)
 
 
 @pytest.fixture()
@@ -89,7 +84,7 @@ async def test_administrator_changes_setpoint_and_entry_reloads(
     hass_owner_user: MockUser,
     who: str,
 ) -> None:
-    """The new setpoint is stored, the offsets stay and a new model is built."""
+    """The new setpoint is stored and a new model is built."""
     user = {"admin": hass_admin_user, "owner": hass_owner_user}[who]
     await _load(hass, config_entry_with_options)
     old_runtime = config_entry_with_options.runtime_data
@@ -97,16 +92,10 @@ async def test_administrator_changes_setpoint_and_entry_reloads(
     await _set_setpoint(hass, 22.4, Context(user_id=user.id))
     await hass.async_block_till_done()
 
-    assert _stored_options(config_entry_with_options) == _settings(
-        22.4, STORED_LOWER, STORED_UPPER
-    )
+    assert _stored_options(config_entry_with_options) == _settings(22.4)
     runtime = config_entry_with_options.runtime_data
     assert runtime is not old_runtime
-    assert runtime.model == InstallationModel(
-        settings=RegulatorSettings(
-            setpoint=22.4, offset_lower=STORED_LOWER, offset_upper=STORED_UPPER
-        )
-    )
+    assert runtime.model == InstallationModel(settings=RegulatorSettings(setpoint=22.4))
 
 
 @pytest.mark.parametrize(
@@ -134,9 +123,7 @@ async def test_value_on_step_is_stored_rounded(
     await _set_setpoint(hass, entered, Context(user_id=hass_admin_user.id))
     await hass.async_block_till_done()
 
-    assert _stored_options(config_entry_with_options) == _settings(
-        stored, STORED_LOWER, STORED_UPPER
-    )
+    assert _stored_options(config_entry_with_options) == _settings(stored)
 
 
 async def test_call_without_user_is_refused(
@@ -282,73 +269,100 @@ async def test_call_is_refused_without_entry(
     assert error.value.translation_key == "entry_not_loaded"
 
 
-async def test_damaged_setpoint_is_repaired_and_the_offsets_stay(
+async def test_damaged_setpoint_is_repaired(
     hass: HomeAssistant,
     add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
     hass_admin_user: MockUser,
 ) -> None:
-    """The new setpoint replaces an invalid stored one, valid bounds are kept."""
-    entry = add_entry(_settings(30.0, STORED_LOWER, STORED_UPPER))
+    """The new setpoint replaces an invalid stored one."""
+    entry = add_entry(_settings(30.0))
     await _load(hass, entry)
 
     await _set_setpoint(hass, 22.0, Context(user_id=hass_admin_user.id))
     await hass.async_block_till_done()
 
-    assert _stored_options(entry) == _settings(22.0, STORED_LOWER, STORED_UPPER)
+    assert _stored_options(entry) == _settings(22.0)
     assert entry.runtime_data.model == InstallationModel(
-        settings=RegulatorSettings(
-            setpoint=22.0, offset_lower=STORED_LOWER, offset_upper=STORED_UPPER
-        )
+        settings=RegulatorSettings(setpoint=22.0)
     )
 
 
-@pytest.mark.parametrize(
-    ("stored", "entered"),
-    [
-        (_settings(21.0, -0.5, 9.0), 22.0),
-        (_settings(21.0, 0.2, 1.5), 22.0),
-        # The setpoint is damaged too, but replacing it does not repair the bound.
-        (_settings(30.0, -0.5, 9.0), 22.0),
-        # A setpoint on the step would be refused as well, so the bound is reported.
-        (_settings(21.0, -0.5, 9.0), 23.25),
-    ],
-)
-async def test_damaged_offset_refuses_the_call_and_stays_stored(
+async def test_offset_left_in_the_options_does_not_refuse_the_call(
     hass: HomeAssistant,
     add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
     hass_admin_user: MockUser,
-    stored: dict[str, object],
+) -> None:
+    """The action neither reads the offset nor writes it back."""
+    entry = add_entry({CONF_SETPOINT: 21.0, "offset_upper": 9.0})
+    await _load(hass, entry)
+
+    await _set_setpoint(hass, 22.0, Context(user_id=hass_admin_user.id))
+    await hass.async_block_till_done()
+
+    assert _stored_options(entry) == _settings(22.0)
+
+
+@pytest.mark.parametrize("entered", [24.0, 24.1])
+async def test_setpoint_not_below_the_safety_limit_of_the_home_is_refused(
+    hass: HomeAssistant,
+    configure: Configure,
+    config_entry_with_options: PredictiveRegulatorConfigEntry,
+    hass_admin_user: MockUser,
     entered: float,
 ) -> None:
-    """The action never replaces a bound; it sends the administrator to the form."""
-    entry = add_entry(dict(stored))
-    await _load(hass, entry)
+    """A setpoint equal to the limit is refused too; the message names the limit."""
+    await _load(hass, config_entry_with_options)
+    await configure.set_safety_limit(config_entry_with_options, 24.0)
 
     with pytest.raises(ServiceValidationError) as error:
         await _set_setpoint(hass, entered, Context(user_id=hass_admin_user.id))
     await hass.async_block_till_done()
 
-    assert error.value.translation_domain == DOMAIN
-    assert error.value.translation_key == "invalid_stored_offsets"
+    assert error.value.translation_key == "setpoint_not_below_safety_limit"
     assert str(error.value) == (
-        "The stored bounds of the comfort correction are invalid. "
-        "Correct them with Configure, then set the setpoint again"
+        "The setpoint must be lower than the safety limit of 24 °C"
     )
-    assert _stored_options(entry) == stored
+    _assert_nothing_changed(config_entry_with_options)
 
 
-async def test_entry_without_options_stores_default_offsets(
+async def test_setpoint_just_below_the_safety_limit_is_stored(
     hass: HomeAssistant,
-    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+    config_entry_with_options: PredictiveRegulatorConfigEntry,
     hass_admin_user: MockUser,
 ) -> None:
-    """A missing bound is not damaged: a new entry takes the defaults."""
-    await _load(hass, config_entry)
+    """One step below the limit is enough."""
+    await _load(hass, config_entry_with_options)
+    await configure.set_safety_limit(config_entry_with_options, 24.0)
 
-    await _set_setpoint(hass, 22.0, Context(user_id=hass_admin_user.id))
+    await _set_setpoint(hass, 23.9, Context(user_id=hass_admin_user.id))
     await hass.async_block_till_done()
 
-    assert _stored_options(config_entry) == _settings(22.0, -1.0, 1.0)
+    assert _stored_options(config_entry_with_options) == _settings(23.9)
+
+
+async def test_setpoint_at_the_safety_limit_of_a_zone_is_refused_with_its_name(
+    hass: HomeAssistant,
+    configure: Configure,
+    config_entry_with_options: PredictiveRegulatorConfigEntry,
+    hass_admin_user: MockUser,
+) -> None:
+    """Also a zone the model leaves out counts, and its name is in the message."""
+    await _load(hass, config_entry_with_options)
+    zone_id = await configure.add_zone(config_entry_with_options, "Bathroom")
+    await configure.set_safety_limit(config_entry_with_options, 22.5, zone_id)
+    assert config_entry_with_options.runtime_data.model.zones == ()
+
+    with pytest.raises(ServiceValidationError) as error:
+        await _set_setpoint(hass, 22.5, Context(user_id=hass_admin_user.id))
+    await hass.async_block_till_done()
+
+    assert error.value.translation_key == "setpoint_not_below_zone_safety_limit"
+    assert str(error.value) == (
+        "The setpoint must be lower than the safety limit of 22.5 °C set for the "
+        'zone "Bathroom"'
+    )
+    _assert_nothing_changed(config_entry_with_options)
 
 
 async def test_last_of_two_calls_in_a_row_wins(
@@ -393,9 +407,7 @@ async def test_script_started_by_administrator_changes_setpoint(
 
     await _run_script_with_action(hass, hass_admin_user)
 
-    assert _stored_options(config_entry_with_options) == _settings(
-        22.0, STORED_LOWER, STORED_UPPER
-    )
+    assert _stored_options(config_entry_with_options) == _settings(22.0)
 
 
 async def test_script_started_by_non_administrator_is_refused(

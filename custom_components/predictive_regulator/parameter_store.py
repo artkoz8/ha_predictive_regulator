@@ -13,6 +13,7 @@ import asyncio
 import errno
 import logging
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeIs
 from uuid import uuid4
@@ -32,6 +33,8 @@ from .const import (
     DOMAIN,
     ERROR_NEWER_PARAMETER_FILE,
     ERROR_PARAMETER_FILE,
+    ERROR_SETPOINT_NOT_BELOW_LIMIT,
+    ERROR_SETPOINT_NOT_BELOW_ZONE_LIMIT,
     PARAMETERS_STORE_KEY,
 )
 from .parameters import PARAMETERS
@@ -45,6 +48,7 @@ from .registry import (
     read_state,
     record_skipped,
     remove_zones,
+    setpoint_conflict,
 )
 
 if TYPE_CHECKING:
@@ -213,6 +217,29 @@ class ParameterRegistry:
                 await self.async_wait_for_writes()
             raise
 
+    async def async_save_verified(self) -> None:
+        """Write the file and read it back; raise when it does not hold the content.
+
+        For a caller that drops its own copy of the values afterwards: Home Assistant
+        only logs a write that fails. Raises ConfigEntryNotReady.
+        """
+        await self.async_save()
+        written = schema.stored_registry(self._state, self._skipped, self._rebuilt_from)
+        path = _parameter_path(self._hass)
+        try:
+            # A new Store reads the file; the one that wrote may answer from memory.
+            stored = await schema.async_load_stored(schema.parameter_store(self._hass))
+        except (
+            HomeAssistantError,
+            OSError,
+            KeyError,
+            TypeError,
+            NotImplementedError,
+        ) as err:
+            raise _file_not_ready(path, str(err)) from err
+        if stored != written:
+            raise _file_not_ready(path, "the file does not hold what was written")
+
     async def async_wait_for_writes(self) -> None:
         """Wait until no write is in progress, however long the disk takes.
 
@@ -249,6 +276,47 @@ class ParameterRegistry:
             except Exception:
                 _LOGGER.exception("Error in a listener of the parameter registry")
         await self.async_save()
+
+
+@dataclass(frozen=True, slots=True)
+class SetpointRefusal:
+    """Why a setpoint cannot be stored: a translation key and its placeholders."""
+
+    key: str
+    placeholders: dict[str, str]
+
+
+def setpoint_refusal(
+    state: RegistryState, setpoint: float, zone_titles: Mapping[str, str]
+) -> SetpointRefusal | None:
+    """Return why the setpoint is refused by a safety limit, None when it is not.
+
+    zone_titles maps the subentry_id of every zone to its title. The form of the
+    setpoint and the action show the same message.
+    """
+    conflict = setpoint_conflict(state, setpoint, zone_titles)
+    if conflict is None:
+        return None
+    placeholders = {"limit": f"{conflict.value:g}"}
+    if conflict.zone_id is None:
+        return SetpointRefusal(ERROR_SETPOINT_NOT_BELOW_LIMIT, placeholders)
+    placeholders["zone"] = zone_titles[conflict.zone_id]
+    return SetpointRefusal(ERROR_SETPOINT_NOT_BELOW_ZONE_LIMIT, placeholders)
+
+
+def _parameter_path(hass: HomeAssistant) -> Path:
+    return Path(hass.config.path(STORAGE_DIR, PARAMETERS_STORE_KEY))
+
+
+def _file_not_ready(path: Path, error: str) -> ConfigEntryNotReady:
+    """Return the error that makes Home Assistant try the entry again."""
+    # A variable: ConfigEntryNotReady takes it as **kwargs: Any.
+    placeholders: dict[str, str] = {"file": str(path), "error": error}
+    return ConfigEntryNotReady(
+        translation_domain=DOMAIN,
+        translation_key=ERROR_PARAMETER_FILE,
+        translation_placeholders=placeholders,
+    )
 
 
 def _is_mapping(value: object) -> TypeIs[Mapping[object, object]]:
@@ -367,7 +435,7 @@ async def async_load_registry(
     Damaged data does not raise. A file of a newer version of the integration stays
     as it is and stops the setup; a failure of the disk makes Home Assistant retry.
     """
-    path = Path(hass.config.path(STORAGE_DIR, PARAMETERS_STORE_KEY))
+    path = _parameter_path(hass)
     try:
         return await _async_read(hass, entry, path)
     except UnsupportedStorageVersionError as err:
@@ -382,10 +450,4 @@ async def async_load_registry(
             },
         ) from err
     except (HomeAssistantError, OSError) as err:
-        # A variable: ConfigEntryNotReady takes it as **kwargs: Any.
-        placeholders: dict[str, str] = {"file": str(path), "error": str(err)}
-        raise ConfigEntryNotReady(
-            translation_domain=DOMAIN,
-            translation_key=ERROR_PARAMETER_FILE,
-            translation_placeholders=placeholders,
-        ) from err
+        raise _file_not_ready(path, str(err)) from err

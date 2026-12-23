@@ -5,24 +5,25 @@
 - **Status**: rozpoczęty
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 3 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit p3, implement p4, implement p5, implement p6, impl-review, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
+- **Postęp**: faza 4 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit p4, implement p5, implement p6, impl-review, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: `origin/main` (9ba99763ef962d6615c78b7cd659ffd423aa8605)
-- **Drzewo przy zapisie**: f001a22021f94a64989d76e66ee9b3c01de9634c
-- **HEAD przy zapisie**: 4d24e9f22e6c11d2146f44dcc87b83e6ca399af7
-- **Drzewo przed fazą**: 50af9ff4ae82a5713af5c6a5ca57b398abd3340a
+- **Drzewo przy zapisie**: 602d45df756f01b2ecb3b8a0a82cfb968468527e
+- **HEAD przy zapisie**: 7de321ace5e1a2ae5ff4cc41f01f34ad3820bb6c
+- **Drzewo przed fazą**: f001a22021f94a64989d76e66ee9b3c01de9634c
 - **Opis MR zapisany**: —
 - **Repo zmiany**: —
 - **Cechy repo**: —
 
 ## Notatki do wznowienia
 
-Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P13), uwagi z przeglądów w `reviews/`.
+Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P21), uwagi z przeglądów w `reviews/`.
 
-- **NASTĘPNY KROK: commit fazy 3 po odpowiedzi na P13.** Wiadomość i lista plików stoją w P13. Po „tak” zlecić commit wykonawcy (`faza.py zamknij --faza 3 …`), potem ustawić w `change.md` `status: implementing` i zlecić fazę 4.
+- **Do fazy 5** (`follow-ups/review-fixes.md`): przed użyciem wspólnych funkcji formularza w formularzu strefy trzeba je rozszerzyć o strefę uszkodzoną w całości i o teksty zwykłych pomyłek w strefie; poprawić komentarz o błędach stref w `const.py`.
+- **NASTĘPNY KROK: commit fazy 4 po odpowiedzi na P21**, wiadomość i pliki stoją w P21. Po „tak” zlecić commit wykonawcy (`faza.py zamknij --faza 4 …`) i ustawić w `change.md` `status: implementing`, potem faza 5.
+- **Test ręczny fazy 4** zrobiony: `evidence/manual-panel-test-phase4-2026-12-23.md`. Testowe HA przywrócone, ma już przeniesiony offset (`minor_version` 2) i kod fazy 4 w pamięci. Kopia sprzed przeniesienia: `.dev/ha-dev/config.bak-p4-2026-12-23`.
 - **Commity** są lokalne na `main`, bez push i bez tagów (repo nie ma reguły tagowania), bez atrybucji AI. Wykonawca commita dostaje wiadomość z pliku w scratchpadzie bieżącej sesji.
 - **Test ręczny fazy 3** zrobiony: `evidence/manual-panel-test-phase3-2026-12-23.md`. Testowe HA ma przywróconą konfigurację; kopia `.dev/ha-dev/config.bak-p3-2026-12-23`, katalog z testu `.dev/ha-dev/config.test-p3-2026-12-23`.
-- **Do fazy 4:** ostrzeżenie w dzienniku o uszkodzonym parametrze domu ma mylący dopisek „of zone None” (`registry.py:975` i `:983`).
 - **Dla faz 4 i 5 (z raportu wykonawcy fazy 3):**
   - formularz musi przekazać klucze całej zatwierdzonej grupy w argumencie `confirmed`, inaczej uszkodzona pozycja nie zejdzie z listy; migracja offsetu go nie przekazuje;
   - zatwierdzenie bez zmiany dla nieistniejącej strefy nie jest odrzucane przez rejestr, więc formularz strefy sam sprawdza, czy strefa istnieje;
@@ -69,3 +70,21 @@ Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela s�
 | 2026-12-23 17:43 | implement p3 | ukończony | f001a220 | 4d24e9f2 | Krok ręczny 3.5 `[x]`, raport w `evidence/manual-panel-test-phase3-2026-12-23.md`. Plik z nowszej wersji zostawia w dzienniku ślad błędu zapisany przez HA: poza kryterium 3.5, zgodne z planem (E8) i ADR 0003 punkt 15 |
 | 2026-12-23 17:43 | commit | czeka na właściciela: P13 | f001a220 | 4d24e9f2 | Commit fazy 3; `tag: brak reguły tagowania w repo` |
 | 2026-12-23 17:44 | commit | rozpoczęty | f001a220 | 4d24e9f2 | Zgoda właściciela na treść i pliki (P13) |
+| 2026-12-23 17:45 | commit | ukończony | f001a220 | 7de321ac | Commit fazy 3: 7de321a, lokalnie, bez push i bez tagu |
+| 2026-12-23 17:45 | implement p4 | rozpoczęty | f001a220 | 7de321ac | Formularz domu i przeniesienie offsetu. Kroki ręczne 4.5–4.8 zlecane osobnemu testerowi po przeglądzie fazy |
+| 2026-12-23 18:28 | implement p4 | ukończony | 13758899 | 7de321ac | Wiersze 4.1–4.4 `[x]`, 4.5–4.8 (ręczne) otwarte. Sesja sprawdziła: lint, format, typy, cały zestaw 819 testów i hassfest zielone |
+| 2026-12-23 18:28 | wyzwalacze p4 | ukończony | 13758899 | 7de321ac | 0 trafień skryptu; nowego wzorca brak: menu, przeniesienie offsetu i zapis z odczytem kontrolnym są w planie |
+| 2026-12-23 18:28 | phase-review p4 | rozpoczęty | 13758899 | 7de321ac | Plan: „Przegląd fazy: zalecany” |
+| 2026-12-23 18:59 | phase-review p4 | czeka na właściciela: P14 | 73b2a4ff | 7de321ac | `reviews/impl-review-phase-4.md`: 6 uwag o testach poprawionych, 7 drobnych do decyzji właściciela, zadawane po jednej. Baza delty 13758899. Sesja sprawdziła: lint, format, typy, 856 testów i hassfest zielone; wyzwalacze: 0 trafień |
+| 2026-12-23 20:11 | phase-review p4 | czeka na właściciela: P15 | 73b2a4ff | 7de321ac | P14 rozstrzygnięte: ostrzeżenie o uszkodzonym ustawieniu zostaje w formularzu do udanego zapisu. Poprawki po zebraniu wszystkich decyzji |
+| 2026-12-23 20:22 | phase-review p4 | czeka na właściciela: P16 | 73b2a4ff | 7de321ac | P15 rozstrzygnięte: drugie błędne pole dostaje ogólny tekst, że też jest odrzucone |
+| 2026-12-23 20:44 | phase-review p4 | czeka na właściciela: P17 | 73b2a4ff | 7de321ac | P16 rozstrzygnięte: po odmowie pola nieruszone przez administratora pokazują bieżące wartości |
+| 2026-12-23 21:14 | phase-review p4 | czeka na właściciela: P18 | 73b2a4ff | 7de321ac | P17 rozstrzygnięte: zapis formularza może zatwierdzić uszkodzenie, którego nie pokazał (świadoma decyzja, kod bez zmian) |
+| 2026-12-23 21:45 | phase-review p4 | czeka na właściciela: P19 | 73b2a4ff | 7de321ac | P18 rozstrzygnięte: nazw zapasowych uszkodzonego pliku przy pełnym dysku nie ograniczamy (świadoma decyzja, kod bez zmian) |
+| 2026-12-23 21:46 | phase-review p4 | czeka na właściciela: P20 | 73b2a4ff | 7de321ac | P19 rozstrzygnięte: mylący błąd przy zakresie, który przesuwa wartość wyuczoną, poprawiamy teraz |
+| 2026-12-23 21:49 | phase-review p4 | rozpoczęty | 73b2a4ff | 7de321ac | P20 rozstrzygnięte: dopisać test przeniesienia offsetu przy pliku o złej budowie i pełnym dysku. Wszystkie decyzje zebrane, poprawki P14–P16, P19 i P20 zlecone wykonawcy przeglądu, baza delty 73b2a4ff |
+| 2026-12-23 22:09 | phase-review p4 | ukończony | 602d45df | 7de321ac | `reviews/impl-review-phase-4.md` bez uwag `PENDING`, P14–P20 wdrożone albo zapisane, przegląd delty zamknięty. Sesja sprawdziła: lint, format, typy, 875 testów i hassfest zielone; wyzwalacze: 0 trafień |
+| 2026-12-23 22:09 | implement p4 | rozpoczęty | 602d45df | 7de321ac | Kroki ręczne 4.5–4.8 zlecone osobnemu testerowi (DM-2), raport w `evidence/manual-panel-test-phase4-2026-12-23.md` |
+| 2026-12-23 22:30 | implement p4 | ukończony | 602d45df | 7de321ac | Kroki ręczne 4.5–4.8 `[x]`, raport w `evidence/manual-panel-test-phase4-2026-12-23.md`, sesja sprawdziła dzienniki i pliki testowego HA |
+| 2026-12-23 22:30 | commit | czeka na właściciela: P21 | 602d45df | 7de321ac | Commit fazy 4; `tag: brak reguły tagowania w repo` |
+| 2026-12-23 23:03 | commit | rozpoczęty | 602d45df | 7de321ac | Zgoda właściciela na treść i pliki (P21) |

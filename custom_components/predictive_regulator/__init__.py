@@ -9,6 +9,7 @@ from awesomeversion import AwesomeVersion
 from homeassistant import const as ha_const
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import (
+    ConfigEntryError,
     ServiceValidationError,
     Unauthorized,
     UnknownUser,
@@ -19,10 +20,12 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from . import schema
 from .const import (
+    CONF_OFFSET_LOWER,
+    CONF_OFFSET_UPPER,
     CONF_SETPOINT,
     DOMAIN,
+    ENTRY_MINOR_VERSION,
     ERROR_ENTRY_NOT_LOADED,
-    ERROR_INVALID_STORED_OFFSETS,
     ERROR_NOT_ON_STEP,
     ISSUE_ITEM_PREFIX,
     ISSUE_REMOVED_SUFFIX,
@@ -31,19 +34,20 @@ from .const import (
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     SERVICE_SET_SETPOINT,
-    SUBENTRY_ZONE,
 )
 from .installation import (
     InvalidSettings,
     build_model,
     coupling_titles,
     device_entity_ids,
+    effective_setpoint,
+    read_settings,
     settings_options,
-    settings_with_setpoint,
 )
 from .models import ExclusionReason, ItemKind
-from .parameter_store import async_load_registry
-from .parameters import CYCLE_INTERVAL
+from .parameter_store import async_load_registry, setpoint_refusal
+from .parameters import CYCLE_INTERVAL, PARAMETERS, NumberFault, read_number
+from .registry import Source, ValueEdit
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
@@ -177,18 +181,22 @@ async def _async_set_setpoint(call: ServiceCall) -> None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key=ERROR_ENTRY_NOT_LOADED
         )
-    changed = settings_with_setpoint(
-        schema.entry_options(entry), schema.service_setpoint(call)
-    )
+    changed = read_settings({CONF_SETPOINT: schema.service_setpoint(call)})
     if isinstance(changed, InvalidSettings):
-        # The schema refuses a setpoint out of range, so only its step is left. Any
-        # other key is a damaged stored bound, which no setpoint would repair.
-        only_setpoint = changed.keys == (CONF_SETPOINT,)
+        # The schema refuses a setpoint out of range, so only its step is left.
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key=ERROR_NOT_ON_STEP
+        )
+    refusal = setpoint_refusal(
+        entry.runtime_data.parameters.state,
+        changed.setpoint,
+        schema.zone_titles(entry),
+    )
+    if refusal is not None:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
-            translation_key=(
-                ERROR_NOT_ON_STEP if only_setpoint else ERROR_INVALID_STORED_OFFSETS
-            ),
+            translation_key=refusal.key,
+            translation_placeholders=refusal.placeholders,
         )
     options = settings_options(changed)
     call.hass.config_entries.async_update_entry(entry, options=options)
@@ -210,13 +218,58 @@ def _async_refresh_coupling_titles(
         )
 
 
-def _zone_ids(entry: PredictiveRegulatorConfigEntry) -> set[str]:
-    """Return the subentry_ids of the zones, also of those the model leaves out."""
-    return {
-        item.subentry_id
-        for item in entry.subentries.values()
-        if item.subentry_type == SUBENTRY_ZONE
+def _offset_edits(options: Mapping[str, object]) -> list[ValueEdit]:
+    """Return the bounds of the offset the options hold, each one on its own.
+
+    An invalid one is left out, so the parameter keeps its default.
+    """
+    edits: list[ValueEdit] = []
+    for key in (CONF_OFFSET_LOWER, CONF_OFFSET_UPPER):
+        if key not in options:
+            continue
+        definition = PARAMETERS[key]
+        value = read_number(options[key], definition.allowed, definition.step)
+        if isinstance(value, NumberFault):
+            _LOGGER.warning(
+                "The stored %s %r is invalid; it takes its default", key, options[key]
+            )
+            continue
+        edits.append(ValueEdit(key, value))
+    return edits
+
+
+async def async_migrate_entry(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Move the bounds of the offset from the options to the parameter registry.
+
+    The options lose them only after the file of the registry was read back with them.
+    Until then a failure raises and leaves the entry as it was.
+    """
+    # A higher minor version comes from a newer integration: nothing to move.
+    if entry.minor_version >= ENTRY_MINOR_VERSION:
+        return
+    options = schema.entry_options(entry)
+    parameters = await async_load_registry(hass, entry)
+    rejection = await parameters.async_change_by_administrator(
+        _offset_edits(options),
+        zone_id=None,
+        setpoint=effective_setpoint(options),
+        zone_ids=schema.zone_titles(entry),
+        source=Source.MIGRATION,
+    )
+    if rejection is not None:
+        # No rule reads the offset; going on would drop the values of the options.
+        raise ConfigEntryError(f"The offset cannot be moved: {rejection}")
+    await parameters.async_save_verified()
+    kept = {
+        key: value
+        for key, value in schema.entry_options(entry).items()
+        if key not in (CONF_OFFSET_LOWER, CONF_OFFSET_UPPER)
     }
+    hass.config_entries.async_update_entry(
+        entry, options=kept, minor_version=ENTRY_MINOR_VERSION
+    )
 
 
 async def async_setup_entry(
@@ -224,7 +277,7 @@ async def async_setup_entry(
 ) -> None:
     """Read the parameters, build the installation model, then start the cycle."""
     parameters = await async_load_registry(hass, entry)
-    await parameters.async_remove_zones(_zone_ids(entry))
+    await parameters.async_remove_zones(schema.zone_titles(entry))
     # No await from here on: a change of the configuration made during one of those
     # above has no listener yet, so the subentries are read only now.
 

@@ -14,13 +14,9 @@ from typing import Final
 
 @dataclass(frozen=True, slots=True)
 class RegulatorSettings:
-    """Main setpoint and bounds of the comfort correction, in °C."""
+    """Main setpoint in °C; every other parameter is in the parameter registry."""
 
     setpoint: float
-    # Lowest correction below the setpoint, at most 0.
-    offset_lower: float
-    # Highest correction above the setpoint, at least 0.
-    offset_upper: float
 
 
 @dataclass(frozen=True, slots=True)

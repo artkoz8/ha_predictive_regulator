@@ -395,8 +395,10 @@ Przegląd fazy: zalecany — migracja danych i zmiana istniejącego formularza o
 - krok `init` to menu: nastawa główna, parametry domu, parametry strefy (ta pozycja dochodzi w fazie 5). Parametry domu to menu pięciu grup, każda grupa to jeden formularz;
 - pole pokazuje obowiązującą wartość domu; parametr uczony i hybrydowy ma trzy pola: wartość, dolna i górna granica zakresu;
 - zapis porównuje pola z tym, co formularz pokazał przy otwarciu, i zmienia tylko różnice na bieżącym rejestrze (M8);
-- pole parametru z listy uszkodzonych pokazuje obowiązującą wartość z błędem już przy otwarciu (ADR 0002, punkt 6), a zatwierdzenie grupy zdejmuje go z listy;
-- błąd przy polu dla kroku, zakresu i sprzecznej pary; tekst pary podaje drugą wartość i, gdy konflikt jest w strefie, jej nazwę;
+- pole parametru z listy uszkodzonych pokazuje obowiązującą wartość z błędem już przy otwarciu (ADR 0002, punkt 6), a zatwierdzenie grupy zdejmuje go z listy. Błąd zostaje przy polu także po odrzuconym zapisie, obok nowych błędów, aż do udanego zapisu; własny błąd pola ma pierwszeństwo;
+- po odrzuconym zapisie pola, których administrator nie zmienił, pokazują bieżące wartości rejestru, a następny zapis porównuje się z nimi (M8);
+- błąd przy polu dla kroku, zakresu i sprzecznej pary; tekst pary podaje drugą wartość i, gdy konflikt jest w strefie, jej nazwę. Teksty formularza mają wspólne zmienne, więc drugie pole z tym samym rodzajem błędu, ale inną liczbą albo strefą, dostaje ogólny błąd, że też jest odrzucone, a powód pokazuje się po poprawieniu poprzedniego;
+- gdy zapis jest odrzucony tylko dlatego, że nowy zakres przesunąłby wartość uczoną, błąd stoi przy zmienionej granicy zakresu i podaje wartość po przesunięciu. Reguły przyjmowania zapisu się nie zmieniają;
 - niezaładowany wpis kończy przepływ komunikatem przy otwarciu i przy zapisie, także w kroku nastawy (N11, P2).
 
 #### 2. Offset
@@ -622,30 +624,30 @@ Brak. Migracja wykonuje się sama przy starcie wpisu, a integracja nie jest zain
 
 #### Automated
 
-- [x] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [x] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_store.py tests/test_init.py tests/test_package.py tests/test_repairs.py tests/test_subentry_flows.py`
-- [x] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 3.4 Reguły N2, N5, N6, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"` — 7de321a
+- [x] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_store.py tests/test_init.py tests/test_package.py tests/test_repairs.py tests/test_subentry_flows.py` — 7de321a
+- [x] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — 7de321a
+- [x] 3.4 Reguły N2, N5, N6, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji) — 7de321a
 
 #### Manual
 
-- [x] 3.5 E8 — W testowym HA integracja startuje bez pliku rejestru i z celowo uszkodzonym plikiem, a dziennik nie ma wyjątków `predictive_regulator`
+- [x] 3.5 E8 — W testowym HA integracja startuje bez pliku rejestru i z celowo uszkodzonym plikiem, a dziennik nie ma wyjątków `predictive_regulator` — 7de321a
 
 ### Phase 4: Formularz domu i przeniesienie offsetu
 
 #### Automated
 
-- [ ] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [ ] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_migration.py tests/test_options_flow.py tests/test_services.py tests/test_installation_model.py tests/test_init.py tests/test_package.py`
-- [ ] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 4.4 Reguły N1, N2, N7, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [x] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_migration.py tests/test_options_flow.py tests/test_services.py tests/test_installation_model.py tests/test_init.py tests/test_package.py`
+- [x] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 4.4 Reguły N1, N2, N7, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 4.5 E5 — Offset ustawiony w testowym HA przed aktualizacją kodu na wartość inną niż domyślna ma po restarcie tę samą wartość w parametrach domu, a formularz nastawy już go nie pokazuje
-- [ ] 4.6 E1 — W każdej z pięciu grup zmiana jednego parametru zapisuje się, jest widoczna po ponownym otwarciu i po restarcie testowego HA
-- [ ] 4.7 E4 — Granica bezpieczeństwa 23,0 °C przy nastawie 23,5 °C jest odrzucona z komunikatem, a akcja i formularz odrzucają nastawę równą granicy
-- [ ] 4.8 E10 — Po zmianie odstępu cyklu na 1 minutę dziennik testowego HA pokazuje cykle co minutę bez restartu
+- [x] 4.5 E5 — Offset ustawiony w testowym HA przed aktualizacją kodu na wartość inną niż domyślna ma po restarcie tę samą wartość w parametrach domu, a formularz nastawy już go nie pokazuje
+- [x] 4.6 E1 — W każdej z pięciu grup zmiana jednego parametru zapisuje się, jest widoczna po ponownym otwarciu i po restarcie testowego HA
+- [x] 4.7 E4 — Granica bezpieczeństwa 23,0 °C przy nastawie 23,5 °C jest odrzucona z komunikatem, a akcja i formularz odrzucają nastawę równą granicy
+- [x] 4.8 E10 — Po zmianie odstępu cyklu na 1 minutę dziennik testowego HA pokazuje cykle co minutę bez restartu
 
 ### Phase 5: Formularz strefy
 

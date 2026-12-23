@@ -34,6 +34,7 @@ from custom_components.predictive_regulator.const import (
     CONF_ZONE_ID,
     DOMAIN,
     ERROR_DUPLICATE_NAME,
+    ERROR_ENTRY_NOT_LOADED,
     ERROR_NAME_REQUIRED,
     ERROR_OPEN_STATE_REQUIRED,
     ISSUE_REMOVED_SUFFIX,
@@ -45,7 +46,6 @@ from custom_components.predictive_regulator.const import (
     SERVICE_SET_SETPOINT,
     SETPOINT_LIMITS,
     SETTING_STEP,
-    SETTINGS_LIMITS,
     SETUP_ERRORS,
     SUBENTRY_CIRCUIT,
     SUBENTRY_COUPLING,
@@ -58,6 +58,11 @@ from custom_components.predictive_regulator.models import (
     DeviceKind,
     ExclusionReason,
     OpenState,
+)
+from custom_components.predictive_regulator.parameters import (
+    PARAMETERS,
+    ParameterGroup,
+    ParameterUnit,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -213,17 +218,7 @@ def test_translations_have_required_keys() -> None:
     assert "{required_version}" in description
     assert "{current_version}" in description
 
-    # The options form: a title, a label for every setting, a text for every error.
-    options = _table(translations, "options")
-    step = _table(_table(options, "step"), "init")
-    assert "title" in step
-    labels = _table(step, "data")
-    assert set(labels) == set(SETTINGS_LIMITS)
-    assert all(isinstance(label, str) and label for label in labels.values())
-    errors = _table(options, "error")
-    assert set(errors) == set(OPTIONS_ERRORS)
-    assert all(isinstance(text, str) and text for text in errors.values())
-
+    _assert_options_texts(translations)
     _assert_subentry_texts(translations)
     _assert_item_issue_texts(translations)
 
@@ -247,6 +242,92 @@ def _assert_texts(table: dict[str, object], keys: set[str]) -> None:
     """The table holds a non-empty text for exactly these keys."""
     assert set(table) == keys
     assert all(isinstance(text, str) and text for text in table.values())
+
+
+def _assert_options_texts(translations: dict[str, object]) -> None:
+    """Every menu, every field of every parameter, every error and abort has a text."""
+    options = _table(translations, "options")
+    steps = _table(options, "step")
+    groups = [f"home_{group.value}" for group in ParameterGroup]
+    assert set(steps) == {"init", "setpoint", "home", *groups}
+    for step_id in steps:
+        assert _table(steps, step_id)["title"]
+    _assert_texts(_table(_table(steps, "init"), "menu_options"), {"setpoint", "home"})
+    _assert_texts(_table(_table(steps, "home"), "menu_options"), set(groups))
+    setpoint = _table(steps, "setpoint")
+    _assert_texts(_table(setpoint, "data"), {CONF_SETPOINT})
+    _assert_texts(_table(setpoint, "data_description"), {CONF_SETPOINT})
+
+    # A parameter added to the catalog fails here until it has its texts.
+    for group in ParameterGroup:
+        fields: set[str] = set()
+        for key, definition in PARAMETERS.items():
+            if definition.group is not group:
+                continue
+            fields.add(key)
+            if definition.learning is not None:
+                fields |= {f"{key}_range_lower", f"{key}_range_upper"}
+        step = _table(steps, f"home_{group.value}")
+        _assert_texts(_table(step, "data"), fields)
+        _assert_texts(_table(step, "data_description"), fields)
+
+    _assert_texts(_table(options, "error"), set(OPTIONS_ERRORS))
+    _assert_texts(_table(options, "abort"), {ERROR_ENTRY_NOT_LOADED})
+
+
+@pytest.mark.parametrize("key", list(PARAMETERS))
+def test_text_below_a_field_names_the_limits_and_the_step_of_the_catalog(
+    key: str,
+) -> None:
+    """The errors send the administrator there."""
+    definition = PARAMETERS[key]
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    steps = _table(_table(translations, "options"), "step")
+    texts = _table(_table(steps, f"home_{definition.group.value}"), "data_description")
+    text = texts[key]
+    assert isinstance(text, str)
+    unit = {
+        ParameterUnit.CELSIUS_PER_POINT: " °C per point",
+        # Named by the sentence before, and a share has none.
+        ParameterUnit.PER_HOUR: "",
+        ParameterUnit.FRACTION: "",
+    }.get(definition.unit, f" {definition.unit.value}")
+
+    allowed = definition.allowed
+    assert text.endswith(
+        f" From {allowed.lower:g} to {allowed.upper:g}{unit}, "
+        f"in steps of {definition.step:g}."
+    )
+
+
+@pytest.mark.parametrize("key", OPTIONS_ERRORS)
+def test_error_text_names_only_what_the_flow_gives(key: str) -> None:
+    """The panel shows no text for an error that names a placeholder it did not get."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    text = _table(_table(translations, "options"), "error")[key]
+    assert isinstance(text, str)
+    named = {part.split("}")[0] for part in text.split("{")[1:]}
+    plain = (
+        "not_on_step",
+        "invalid_stored_value",
+        "refused_too",
+        "not_a_number",
+        "out_of_bounds",
+    )
+
+    if key == "setpoint_not_below_safety_limit":
+        assert named == {"limit"}
+    elif key == "setpoint_not_below_zone_safety_limit":
+        assert named == {"limit", "zone"}
+    elif key in plain:
+        assert named == set()
+    else:
+        expected = {f"{key}_limit"}
+        if key.startswith("moved_"):
+            expected.add(f"{key}_moved")
+        if key.endswith("_zone"):
+            expected.add(f"{key}_zone")
+        assert named == expected
 
 
 def _assert_item_issue_texts(translations: dict[str, object]) -> None:

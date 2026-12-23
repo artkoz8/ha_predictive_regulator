@@ -1,0 +1,101 @@
+ Image termostat/ha-test:2026.12.2 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 785B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 265B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [1/3] FROM ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f
+#6 resolve ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f done
+#6 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 36B done
+#5 DONE 0.0s
+
+#7 [2/3] COPY pyproject.toml /tmp/ha-test/pyproject.toml
+#7 CACHED
+
+#8 [3/3] RUN uv pip install --system --index-strategy unsafe-best-match     --group /tmp/ha-test/pyproject.toml:test
+#8 CACHED
+
+#9 exporting to image
+#9 exporting layers done
+#9 exporting manifest sha256:43bd144ae753f42eb23d0535d84bd9f6b16be1085f7734f4ce5e4005b05dfc59 done
+#9 exporting config sha256:8de8c821432f9691baf3b14ffa3eb2b6b248e2c3b6a56287cc1dd1417ac79332 done
+#9 exporting attestation manifest sha256:f4b78bd6ebd607b2db30fdd87c350f090407907126e90bf5cdd44ad894ea4ed3 done
+#9 exporting manifest list sha256:8243783ab2a14d6e15a67f50b80788b0f00127b8fa898dad150f46812e562984 done
+#9 naming to docker.io/termostat/ha-test:2026.12.2 done
+#9 unpacking to docker.io/termostat/ha-test:2026.12.2 0.0s done
+#9 DONE 0.1s
+
+#10 resolving provenance for metadata file
+#10 DONE 0.0s
+ Image termostat/ha-test:2026.12.2 Built 
+ Container termostat-ha-test-run-0525902bdff5 Creating 
+ Container termostat-ha-test-run-0525902bdff5 Created 
+============================= test session starts ==============================
+platform linux -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: /repo
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, requests-mock-1.12.1, xdist-3.8.0, pytest_freezer-0.4.9, asyncio-1.5.0, socket-0.8.1, homeassistant-2026.12.2, syrupy-7.0.2, modbus-connection-4.12.8, platformdirs-4.14.10, typeguard-4.7.0, anyio-4.16.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 502 items
+
+tests/test_parameter_store.py .......................................... [  8%]
+................................                                         [ 14%]
+tests/test_parameters.py ............................................... [ 24%]
+........................................................................ [ 38%]
+........................................................................ [ 52%]
+..............................................                           [ 61%]
+tests/test_repairs.py ..........................................         [ 70%]
+tests/test_subentry_flows.py ........................................... [ 78%]
+........................................................................ [ 93%]
+........................                                                 [ 98%]
+tests/test_config_flow.py .                                              [ 98%]
+tests/test_version.py .........                                          [100%]
+
+=============================== warnings summary ===============================
+../usr/src/homeassistant/homeassistant/components/http/server.py:249
+  /usr/src/homeassistant/homeassistant/components/http/server.py:249: DeprecationWarning: Inheritance class HomeAssistantApplication from web.Application is discouraged
+    class HomeAssistantApplication(web.Application):
+
+tests/test_subentry_flows.py: 23 warnings
+  /usr/src/homeassistant/homeassistant/components/http/server.py:393: NotAppKeyWarning: It is recommended to use web.AppKey instances for keys.
+  https://docs.aiohttp.org/en/stable/web_advanced.html#application-s-config
+    self.app["hass"] = self.hass  # For backwards compatibility
+
+tests/test_subentry_flows.py::test_title_changed_by_the_command_of_ha
+  /usr/src/homeassistant/homeassistant/components/http/const.py:94: NotAppKeyWarning: It is recommended to use web.RequestKey instances for keys.
+  https://docs.aiohttp.org/en/stable/web_advanced.html#request-s-storage
+    request[KEY_SUPERVISOR_UNIX_SOCKET] = result
+
+tests/test_subentry_flows.py::test_title_changed_by_the_command_of_ha
+  /usr/src/homeassistant/homeassistant/components/http/auth.py:250: NotAppKeyWarning: It is recommended to use web.RequestKey instances for keys.
+  https://docs.aiohttp.org/en/stable/web_advanced.html#request-s-storage
+    request[KEY_AUTHENTICATED] = authenticated
+
+tests/test_subentry_flows.py::test_panel_cannot_preselect_the_state_that_means_open
+  /usr/src/homeassistant/homeassistant/components/http/auth.py:147: NotAppKeyWarning: It is recommended to use web.RequestKey instances for keys.
+  https://docs.aiohttp.org/en/stable/web_advanced.html#request-s-storage
+    request[KEY_HASS_USER] = refresh_token.user
+
+tests/test_subentry_flows.py::test_panel_cannot_preselect_the_state_that_means_open
+  /usr/src/homeassistant/homeassistant/components/http/auth.py:148: NotAppKeyWarning: It is recommended to use web.RequestKey instances for keys.
+  https://docs.aiohttp.org/en/stable/web_advanced.html#request-s-storage
+    request[KEY_HASS_REFRESH_TOKEN_ID] = refresh_token.id
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 502 passed, 28 warnings in 6.34s =======================

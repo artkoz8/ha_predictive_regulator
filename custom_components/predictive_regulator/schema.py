@@ -32,14 +32,17 @@ from .const import (
     CONF_ZONE_B,
     CONF_ZONE_ID,
     DOMAIN,
+    ISSUE_UNNAMED_ITEM,
     PARAMETERS_STORE_KEY,
     PARAMETERS_STORE_VERSION,
     SETPOINT_LIMITS,
     SETTING_STEP,
-    SETTINGS_LIMITS,
+    SUBENTRY_ZONE,
 )
 from .installation import DEVICE_ENTITIES, RegistryEntity, SubentryRecord
 from .models import DeviceKind, OpenState
+from .parameters import ParameterUnit
+from .registry import Part
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping
@@ -54,7 +57,7 @@ if TYPE_CHECKING:
 
     from . import PredictiveRegulatorConfigEntry
     from .const import SettingLimits
-    from .parameters import Bounds
+    from .parameters import Bounds, ParameterDefinition
     from .registry import Position, RegistryState, SkippedPosition
 
 
@@ -87,12 +90,49 @@ def _setting_selector(limits: SettingLimits) -> selector.NumberSelector:
     )
 
 
-def options_schema() -> probatio.Schema:
-    """Return the form of the regulator settings; values come as suggestions."""
+def setpoint_form_schema() -> probatio.Schema:
+    """Return the form of the main setpoint; the value comes as a suggestion."""
     fields: dict[probatio.Marker, object] = {
-        probatio.Required(key): _setting_selector(limits)
-        for key, limits in SETTINGS_LIMITS.items()
+        probatio.Required(CONF_SETPOINT): _setting_selector(SETPOINT_LIMITS)
     }
+    return probatio.Schema(fields)
+
+
+def parameter_parts(definition: ParameterDefinition) -> tuple[Part, ...]:
+    """Return the fields of a parameter: its value, of a tuned one also its range."""
+    if definition.learning is None:
+        return (Part.VALUE,)
+    return (Part.VALUE, Part.LOWER, Part.UPPER)
+
+
+def parameter_field(key: str, part: Part) -> str:
+    """Return the name of a field of a parameter in a form."""
+    return key if part is Part.VALUE else f"{key}_range_{part.value}"
+
+
+def _parameter_selector(definition: ParameterDefinition) -> selector.NumberSelector:
+    # The limits of a learned parameter are the outermost ones of its range, so they
+    # bound the value and both ends of the range. The step only drives the UI.
+    config = selector.NumberSelectorConfig(
+        min=definition.allowed.lower,
+        max=definition.allowed.upper,
+        step=definition.step,
+        mode=selector.NumberSelectorMode.BOX,
+    )
+    if definition.unit is not ParameterUnit.FRACTION:
+        config["unit_of_measurement"] = definition.unit.value
+    return selector.NumberSelector(config)
+
+
+def parameter_schema(
+    definitions: Iterable[ParameterDefinition],
+) -> probatio.Schema:
+    """Return the form of a group of parameters; values come as suggestions."""
+    fields: dict[probatio.Marker, object] = {}
+    for definition in definitions:
+        number = _parameter_selector(definition)
+        for part in parameter_parts(definition):
+            fields[probatio.Required(parameter_field(definition.key, part))] = number
     return probatio.Schema(fields)
 
 
@@ -264,6 +304,18 @@ def options_flow_entry(flow: OptionsFlow) -> PredictiveRegulatorConfigEntry:
 def subentry_flow_entry(flow: ConfigSubentryFlow) -> PredictiveRegulatorConfigEntry:
     """Return the entry of a subentry flow."""
     return cast("PredictiveRegulatorConfigEntry", flow._get_entry())
+
+
+def zone_titles(entry: PredictiveRegulatorConfigEntry) -> dict[str, str]:
+    """Return every zone, also one the model leaves out: subentry_id to title.
+
+    A zone with an empty title is named as the repair issues name it.
+    """
+    return {
+        item.subentry_id: item.title if item.title.strip() else ISSUE_UNNAMED_ITEM
+        for item in entry.subentries.values()
+        if item.subentry_type == SUBENTRY_ZONE
+    }
 
 
 def registry_entity_id(hass: HomeAssistant, entity_id_or_uuid: str) -> str | None:
@@ -439,16 +491,41 @@ def stored_registry(
 
 def show_options_form(
     flow: OptionsFlow,
+    step_id: str,
     schema: probatio.Schema,
     suggested: Mapping[str, object],
     errors: dict[str, str],
+    placeholders: Mapping[str, str] | None = None,
 ) -> FlowStep:
-    """Show the options form filled with the suggested values."""
+    """Show an options form filled with the suggested values.
+
+    placeholders are what the texts of the errors name.
+    """
     filled = flow.add_suggested_values_to_schema(schema, suggested)
     return cast(
         "FlowStep",
-        flow.async_show_form(step_id="init", data_schema=filled, errors=errors),
+        flow.async_show_form(
+            step_id=step_id,
+            data_schema=filled,
+            errors=errors,
+            description_placeholders=placeholders,
+        ),
     )
+
+
+def show_options_menu(
+    flow: OptionsFlow, step_id: str, menu_options: list[str]
+) -> FlowStep:
+    """Show a menu of the options flow; each option is the id of a step."""
+    return cast(
+        "FlowStep",
+        flow.async_show_menu(step_id=step_id, menu_options=menu_options),
+    )
+
+
+def abort_options(flow: OptionsFlow, reason: str) -> FlowStep:
+    """Finish the options flow without saving."""
+    return cast("FlowStep", flow.async_abort(reason=reason))
 
 
 def create_options(flow: OptionsFlow, data: Mapping[str, object]) -> FlowStep:

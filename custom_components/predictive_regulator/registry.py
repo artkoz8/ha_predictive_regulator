@@ -239,6 +239,9 @@ class FieldError:
     # The number the field conflicts with: a bound, the setpoint, the other value of
     # a pair, or the value that a range leaves out. None when there is none.
     limit: float | None = None
+    # Where the submitted range would move a learned value, which is then what breaks
+    # the rule. None when the write moves none into it.
+    moved: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -376,6 +379,23 @@ def violations(
     )
 
 
+def setpoint_conflict(
+    state: RegistryState, setpoint: float, zone_ids: Collection[str]
+) -> Violation | None:
+    """Return the lowest safety limit the setpoint does not stay below, None if none.
+
+    value of the result is the limit. A zone without a limit of its own is covered by
+    the home.
+    """
+    lowest: Violation | None = None
+    for item in violations(state, setpoint, zone_ids):
+        if item.reason is RuleFault.SAFETY_NOT_ABOVE_SETPOINT and (
+            lowest is None or item.value < lowest.value
+        ):
+            lowest = item
+    return lowest
+
+
 def reached_limits(
     state: RegistryState, zone_ids: Collection[str]
 ) -> tuple[ReachedLimit, ...]:
@@ -483,15 +503,49 @@ def _rejected(
     ]
 
 
+def _moving_end(
+    old: RegistryState, new: RegistryState, key: str, zone_id: str | None
+) -> Part:
+    """Return the changed end of the range that moved the learned value of a place."""
+    position = new.position(key, zone_id)
+    # A zone without its own value reads the moved one of the home.
+    holder = None if position is None or position.value is None else zone_id
+    before = old.value_range(key, holder)
+    after = new.value_range(key, holder)
+    lower_changed = (before and before.lower) != (after and after.lower)
+    upper_changed = (before and before.upper) != (after and after.upper)
+    if lower_changed and upper_changed:
+        up = new.value(key, holder) > old.value(key, holder)
+        return Part.LOWER if up else Part.UPPER
+    # A value outside its range before the write can stop at the end left alone.
+    return Part.LOWER if lower_changed else Part.UPPER
+
+
 def _errors(
     old: RegistryState, written: RegistryState, new: RegistryState, broken: Violation
 ) -> tuple[FieldError, ...]:
     """Return the errors of a broken rule, at the fields the write changes.
 
-    A pair broken only by a moved value is shown at its first parameter, the only
-    one of a pair that can be learned.
+    A rule broken only by a learned value that the changed range moved is shown at
+    the end of the range, because nobody entered that value. In a pair it is the value
+    of the first parameter, the only one of a pair that can be learned.
     """
     zone_id = broken.zone_id
+    members = _changed_members(old, written, new, broken)
+    if _value_changed(written, new, broken.key, zone_id) and (
+        broken.reason is RuleFault.OUT_OF_RANGE or not members
+    ):
+        part = _moving_end(old, new, broken.key, zone_id)
+        return (
+            FieldError(
+                broken.key,
+                part,
+                broken.reason,
+                zone_id,
+                broken.limit,
+                moved=broken.value,
+            ),
+        )
     if broken.reason is RuleFault.OUT_OF_RANGE:
         if _value_changed(old, new, broken.key, zone_id):
             part, limit = Part.VALUE, broken.limit
@@ -507,7 +561,7 @@ def _errors(
             zone_id,
             broken.limit if key == broken.key else broken.value,
         )
-        for key in _changed_members(old, written, new, broken) or (broken.key,)
+        for key in members
     )
 
 
@@ -960,6 +1014,11 @@ def _read_position(raw: object, definition: ParameterDefinition) -> Position | N
     )
 
 
+def _place_name(zone_id: str | None) -> str:
+    """Return how a log message names the place of a stored position."""
+    return "the home" if zone_id is None else f"zone {zone_id}"
+
+
 def _read_positions(
     raw: Mapping[object, object],
     zone_id: str | None,
@@ -972,17 +1031,17 @@ def _read_positions(
         if definition is None:
             # No form has a field for it, so nothing could take it off a list.
             _LOGGER.warning(
-                "Ignoring stored parameter %s of zone %s: the catalog has none there",
+                "Ignoring stored parameter %s of %s: the catalog has none there",
                 key,
-                zone_id,
+                _place_name(zone_id),
             )
             continue
         position = _read_position(stored, definition)
         if position is None:
             _LOGGER.warning(
-                "Ignoring damaged parameter %s of zone %s: %s",
+                "Ignoring damaged parameter %s of %s: %s",
                 definition.key,
-                zone_id,
+                _place_name(zone_id),
                 stored,
             )
             skipped.append(SkippedPosition(definition.key, zone_id, stored))

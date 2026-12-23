@@ -10,8 +10,6 @@ from custom_components.predictive_regulator.const import (
     CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
     CONF_KIND,
-    CONF_OFFSET_LOWER,
-    CONF_OFFSET_UPPER,
     CONF_OPEN_STATE,
     CONF_SETPOINT,
     CONF_ZONE_A,
@@ -47,7 +45,7 @@ from custom_components.predictive_regulator.models import (
 )
 from custom_components.predictive_regulator.parameters import is_on_step
 
-DEFAULTS = RegulatorSettings(setpoint=23.5, offset_lower=-1.0, offset_upper=1.0)
+DEFAULTS = RegulatorSettings(setpoint=23.5)
 INVALID_SETTINGS = Exclusion(
     item_id=SETTINGS_ITEM_ID,
     kind=ItemKind.SETTINGS,
@@ -61,97 +59,83 @@ def _build(options: dict[str, object]) -> InstallationModel:
     return build_model(subentries, options, registry_view)
 
 
-def _options(setpoint: object, lower: object, upper: object) -> dict[str, object]:
-    return {CONF_SETPOINT: setpoint, CONF_OFFSET_LOWER: lower, CONF_OFFSET_UPPER: upper}
+def _options(setpoint: object) -> dict[str, object]:
+    return {CONF_SETPOINT: setpoint}
 
 
 def test_entry_without_options_gets_defaults() -> None:
-    """An entry stored before the settings existed takes 23.5, -1.0 and +1.0."""
+    """An entry stored before the settings existed takes 23.5."""
     assert _build({}) == InstallationModel(settings=DEFAULTS)
 
 
 @pytest.mark.parametrize(
-    ("options", "expected"),
-    [
-        ({CONF_SETPOINT: 21.0}, RegulatorSettings(21.0, -1.0, 1.0)),
-        ({CONF_OFFSET_LOWER: -0.5}, RegulatorSettings(23.5, -0.5, 1.0)),
-        ({CONF_OFFSET_UPPER: 1.5}, RegulatorSettings(23.5, -1.0, 1.5)),
-    ],
-)
-def test_missing_key_takes_its_own_default(
-    options: dict[str, object], expected: RegulatorSettings
-) -> None:
-    """Each missing key takes its default; the stored one is kept, nothing excluded."""
-    assert _build(options) == InstallationModel(settings=expected)
-
-
-@pytest.mark.parametrize(
-    ("setpoint", "lower", "upper", "expected"),
+    ("setpoint", "expected"),
     [
         # Bounds of the setpoint range are inside it.
-        (18.0, -1.0, 1.0, RegulatorSettings(18.0, -1.0, 1.0)),
-        (26.0, -1.0, 1.0, RegulatorSettings(26.0, -1.0, 1.0)),
+        (18.0, RegulatorSettings(18.0)),
+        (26.0, RegulatorSettings(26.0)),
         # 23.3 % 0.1 is not 0, so a remainder check would refuse it.
-        (23.3, -1.0, 1.0, RegulatorSettings(23.3, -1.0, 1.0)),
+        (23.3, RegulatorSettings(23.3)),
         # 18.1 + 0.1 == 18.200000000000003: times 10 it is not a whole number, so an
         # exact check would refuse it. It is stored rounded to the step.
-        (18.1 + 0.1, -1.0, 1.0, RegulatorSettings(18.2, -1.0, 1.0)),
-        # Both bounds 0 switch the comfort correction off.
-        (23.5, 0.0, 0.0, RegulatorSettings(23.5, 0.0, 0.0)),
-        # 0.1 + 0.2 == 0.30000000000000004.
-        (23.5, -1.0, 0.1 + 0.2, RegulatorSettings(23.5, -1.0, 0.3)),
-        # Asymmetric bounds stay as stored, not as one absolute value.
-        (23.5, -0.5, 1.5, RegulatorSettings(23.5, -0.5, 1.5)),
-        (23.5, -1.5, 1.5, RegulatorSettings(23.5, -1.5, 1.5)),
+        (18.1 + 0.1, RegulatorSettings(18.2)),
         # A whole number, as a hand-edited file may hold, is a valid temperature.
-        (20, -1, 1, RegulatorSettings(20.0, -1.0, 1.0)),
+        (20, RegulatorSettings(20.0)),
     ],
 )
-def test_valid_settings_are_read(
-    setpoint: float, lower: float, upper: float, expected: RegulatorSettings
-) -> None:
-    """Values in range and on the 0.1 step make the settings, with no exclusion."""
-    model = _build(_options(setpoint, lower, upper))
+def test_valid_setpoint_is_read(setpoint: float, expected: RegulatorSettings) -> None:
+    """A value in range and on the 0.1 step makes the settings, with no exclusion."""
+    model = _build(_options(setpoint))
 
     assert model == InstallationModel(settings=expected)
 
 
 @pytest.mark.parametrize(
-    ("setpoint", "lower", "upper"),
+    "setpoint",
     [
         # Out of range, just past each bound.
-        (17.9, -1.0, 1.0),
-        (26.1, -1.0, 1.0),
-        (23.5, -1.6, 1.0),
-        (23.5, 0.1, 1.0),
-        (23.5, -1.0, -0.1),
-        (23.5, -1.0, 1.6),
+        17.9,
+        26.1,
         # Off the 0.1 step.
-        (23.25, -1.0, 1.0),
-        (23.5, -0.55, 1.0),
-        (23.5, -1.0, 0.05),
+        23.25,
         # Wrong type: a bool is an int in Python, text is not a number.
-        (True, -1.0, 1.0),
-        (23.5, False, 1.0),
-        ("23.5", -1.0, 1.0),
-        (None, -1.0, 1.0),
-        ([23.5], -1.0, 1.0),
-        ({"value": 23.5}, -1.0, 1.0),
+        True,
+        "23.5",
+        None,
+        [23.5],
+        {"value": 23.5},
         # Damaged numbers.
-        (float("nan"), -1.0, 1.0),
-        (float("inf"), -1.0, 1.0),
-        (23.5, float("-inf"), 1.0),
+        float("nan"),
+        float("inf"),
         # A whole number too large for a float.
-        (10**400, -1.0, 1.0),
+        pytest.param(10**400, id="whole number too large for a float"),
     ],
 )
-def test_invalid_stored_value_gives_defaults_and_exclusion(
-    setpoint: object, lower: object, upper: object
+def test_invalid_stored_setpoint_gives_the_default_and_exclusion(
+    setpoint: object,
 ) -> None:
-    """Any invalid value replaces all settings by the defaults, without raising."""
-    model = _build(_options(setpoint, lower, upper))
+    """An invalid value gives way to the default setpoint, without raising."""
+    model = _build(_options(setpoint))
 
     assert model == InstallationModel(settings=DEFAULTS, exclusions=(INVALID_SETTINGS,))
+
+
+@pytest.mark.parametrize(
+    "offsets",
+    [
+        {"offset_lower": -0.5, "offset_upper": 1.5},
+        {"offset_lower": 9.0, "offset_upper": "warm"},
+    ],
+)
+def test_offset_of_the_options_does_not_reach_the_model(
+    offsets: dict[str, object],
+) -> None:
+    """The offset lives in the parameter registry: the model neither reads it nor
+    reports a damaged one.
+    """
+    model = _build({CONF_SETPOINT: 21.0} | offsets)
+
+    assert model == InstallationModel(settings=RegulatorSettings(21.0))
 
 
 @pytest.mark.parametrize(
@@ -168,14 +152,6 @@ def test_invalid_stored_value_gives_defaults_and_exclusion(
 def test_value_without_a_number_of_steps_is_off_the_step(value: float) -> None:
     """The step check answers for any number instead of raising."""
     assert is_on_step(value, SETTING_STEP) is False
-
-
-def test_one_invalid_value_drops_the_valid_ones_too() -> None:
-    """The settings are left out as a whole: no valid value is kept beside defaults."""
-    model = _build(_options(21.0, -0.5, 1.6))
-
-    assert model.settings == DEFAULTS
-    assert model.exclusions == (INVALID_SETTINGS,)
 
 
 def _circuit(subentry_id: str, title: str = "Ground floor") -> SubentryRecord:
@@ -413,7 +389,7 @@ def test_damaged_settings_keep_the_items() -> None:
     """Invalid settings exclude only the settings; items are built as usual."""
     records = [_circuit("c1"), _zone("z1", {})]
 
-    model = build_model(records, _options(99.0, -1.0, 1.0), {})
+    model = build_model(records, _options(99.0), {})
 
     assert model.settings == DEFAULTS
     assert model.circuits == (Circuit("c1", "Ground floor"),)
@@ -425,12 +401,10 @@ def test_damaged_settings_keep_the_items() -> None:
 
 def test_options_read_back_from_json_build_the_same_model() -> None:
     """Options stored as JSON by Home Assistant give the same settings read back."""
-    text = json.dumps(_options(18.1 + 0.1, -0.5, 1.5))
+    text = json.dumps(_options(18.1 + 0.1))
     stored = cast("dict[str, object]", json.loads(text))
 
-    assert _build(stored) == InstallationModel(
-        settings=RegulatorSettings(18.2, -0.5, 1.5)
-    )
+    assert _build(stored) == InstallationModel(settings=RegulatorSettings(18.2))
 
 
 # --- Rooms (rule N6) --------------------------------------------------------------

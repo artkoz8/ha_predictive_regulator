@@ -13,18 +13,13 @@ from .const import (
     CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
     CONF_KIND,
-    CONF_OFFSET_LOWER,
-    CONF_OFFSET_UPPER,
     CONF_OPEN_STATE,
     CONF_SETPOINT,
     CONF_ZONE_A,
     CONF_ZONE_B,
     CONF_ZONE_ID,
-    OFFSET_LOWER_LIMITS,
-    OFFSET_UPPER_LIMITS,
     SETPOINT_LIMITS,
     SETTING_STEP,
-    SETTINGS_LIMITS,
     SUBENTRY_CIRCUIT,
     SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
@@ -134,11 +129,7 @@ DEVICE_ENTITIES: Final[Mapping[DeviceKind, EntityRequirement]] = {
 }
 
 
-DEFAULT_SETTINGS = RegulatorSettings(
-    setpoint=SETPOINT_LIMITS.default,
-    offset_lower=OFFSET_LOWER_LIMITS.default,
-    offset_upper=OFFSET_UPPER_LIMITS.default,
-)
+DEFAULT_SETTINGS = RegulatorSettings(setpoint=SETPOINT_LIMITS.default)
 
 
 def _setting_value(
@@ -155,43 +146,26 @@ def read_settings(raw: Mapping[str, object]) -> RegulatorSettings | InvalidSetti
     """Return the settings, or the keys of every invalid value.
 
     A missing key takes its default. A present value must be a number (not a bool)
-    within the range of its setting and on the step; it is rounded to the step.
+    within the range of its setting and on the step; it is rounded to the step. Keys
+    of no setting are ignored.
     """
     setpoint = _setting_value(raw, CONF_SETPOINT, SETPOINT_LIMITS)
-    offset_lower = _setting_value(raw, CONF_OFFSET_LOWER, OFFSET_LOWER_LIMITS)
-    offset_upper = _setting_value(raw, CONF_OFFSET_UPPER, OFFSET_UPPER_LIMITS)
-    if setpoint is None or offset_lower is None or offset_upper is None:
-        return InvalidSettings(
-            keys=tuple(
-                key
-                for key, limits in SETTINGS_LIMITS.items()
-                if _setting_value(raw, key, limits) is None
-            )
-        )
-    return RegulatorSettings(
-        setpoint=setpoint, offset_lower=offset_lower, offset_upper=offset_upper
-    )
+    if setpoint is None:
+        return InvalidSettings(keys=(CONF_SETPOINT,))
+    return RegulatorSettings(setpoint=setpoint)
+
+
+def effective_setpoint(raw: Mapping[str, object]) -> float:
+    """Return the setpoint in use: the stored one, the default when it is invalid."""
+    settings = read_settings(raw)
+    if isinstance(settings, InvalidSettings):
+        return DEFAULT_SETTINGS.setpoint
+    return settings.setpoint
 
 
 def settings_options(settings: RegulatorSettings) -> dict[str, object]:
     """Return the settings in the stored form of the entry options."""
-    return {
-        CONF_SETPOINT: settings.setpoint,
-        CONF_OFFSET_LOWER: settings.offset_lower,
-        CONF_OFFSET_UPPER: settings.offset_upper,
-    }
-
-
-def settings_with_setpoint(
-    raw: Mapping[str, object], setpoint: float
-) -> RegulatorSettings | InvalidSettings:
-    """Return the stored settings with a new setpoint, or the keys still invalid.
-
-    The new setpoint replaces the stored one, even an invalid one, and passes the
-    same rules, so it comes back rounded to the step. An invalid stored bound of the
-    offset is reported, not replaced by its default.
-    """
-    return read_settings({**raw, CONF_SETPOINT: setpoint})
+    return {CONF_SETPOINT: settings.setpoint}
 
 
 # --- Items: one set of rules for the forms and the model --------------------------

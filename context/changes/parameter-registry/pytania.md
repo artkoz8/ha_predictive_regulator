@@ -220,3 +220,137 @@
 - **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
 - **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
 - **Zapisano w**: —
+
+### P14 — Czy ostrzeżenie o uszkodzonym ustawieniu ma zostać po odmowie zapisu
+
+- **Status**: zamknięte
+- **Krok**: phase-review p4
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 4 z 6 (formularz, w którym administrator zmienia ustawienia domu), pierwsza z siedmiu drobnych uwag z przeglądu kodu. Gdy zapisane ustawienie się uszkodzi, formularz pokazuje wartość domyślną z ostrzeżeniem przy polu. Ostrzeżenie widać jednak tylko przy otwarciu formularza (`custom_components/predictive_regulator/config_flow.py:343-347`). Przykład: czas nagrzewania był ustawiony na 28 minut i się uszkodził, więc formularz pokazuje domyślne 20 minut z ostrzeżeniem. Administrator myli się w innym polu i dostaje odmowę, a ostrzeżenia już nie ma. Poprawia tamto pole, zapisuje i razem z nim zatwierdza 20 minut, bez przypomnienia, że to nie jego wartość. Czy ostrzeżenie ma zostać po odmowie?
+- **Opcje**:
+  - A: Zostaje przy polu aż do udanego zapisu. Zmienia `config_flow.py` i testy.
+  - B: Znika po pierwszym zatwierdzeniu, tak jak dziś. Kod się nie zmienia, a wyjątek trafia do raportu przeglądu jako świadoma decyzja. Uszkodzenie pokażą też Naprawy, które powstaną w ostatniej fazie, ale tylko do zapisu formularza.
+  - Rekomendacja: opcja A, bo reguła przyjętego planu mówi, że administrator widzi uszkodzoną wartość przy polu, dopóki sam jej nie zatwierdzi (`plan.md:73`; opis samego formularza w `plan.md:398` mówi tylko o otwarciu), a poprawka na kopii działa. Przegrywa, gdy ma przeszkadzać, że po odmowie ostrzeżenie stoi także przy polu, które administrator już poprawił.
+- **Odpowiedź**: „Zostaje do zapisu” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: reviews/impl-review-phase-4.md: Zastosowane po decyzjach właściciela; plan.md: faza 4, menu i formularze domu
+
+### P15 — Czy zaznaczać drugie błędne pole, gdy formularz nie umie podać jego powodu
+
+- **Status**: zamknięte
+- **Krok**: phase-review p4
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 4 z 6 (formularz, w którym administrator zmienia ustawienia domu), druga z siedmiu drobnych uwag z przeglądu kodu. Gdy dwa pola mają ten sam rodzaj błędu z różnymi liczbami, formularz zaznacza tylko pierwsze (`custom_components/predictive_regulator/config_flow.py:206-209`). Przykład: administrator wpisuje czas nagrzewania 31 minut, a dozwolone jest do 30, i czas stygnięcia 91 minut, a dozwolone jest do 90. Zaznaczone jest tylko nagrzewanie, a stygnięcie wygląda na przyjęte. Zła wartość się nie zapisuje, ale administrator dowie się o niej dopiero po następnym zatwierdzeniu. Powód techniczny: teksty błędów w formularzu HA dzielą jeden zestaw liczb. Czy zaznaczać też drugie pole?
+- **Opcje**:
+  - A: Zaznaczać. Drugie pole dostaje ogólny tekst, że ta wartość też jest odrzucona, a powód będzie widać po poprawieniu poprzedniej. Zmienia `config_flow.py`, `const.py`, `translations/en.json` i testy.
+  - B: Nie zaznaczać, tak jak dziś. Kod się nie zmienia, a wyjątek trafia do `plan.md`.
+  - Rekomendacja: opcja A, bo żadne odrzucone pole nie wygląda wtedy na przyjęte, a formularz strefy z następnej fazy skorzysta z tego samego kodu. Według raportu przeglądu poprawka działa na kopii. Przegrywa, gdy nie warto dokładać tekstu dla dwóch pomyłek naraz.
+- **Odpowiedź**: „Zaznaczać oba pola” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: reviews/impl-review-phase-4.md: Zastosowane po decyzjach właściciela; plan.md: faza 4, menu i formularze domu
+
+### P16 — Co pokazać po odmowie, gdy ktoś zmienił ustawienie w drugim oknie
+
+- **Status**: zamknięte
+- **Krok**: phase-review p4
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 4 z 6 (formularz, w którym administrator zmienia ustawienia domu), trzecia z siedmiu drobnych uwag z przeglądu kodu. Dotyczy dwóch okien otwartych naraz. Przykład: formularz pokazuje dozwolony zakres czasu nagrzewania od 15 do 30 minut, a w drugim oknie ktoś zapisał zakres od 10 do 18. Administrator zmienia w swoim oknie dolną granicę na 19 i dostaje błąd, że górna granica nie może być niższa niż 19, przy polu, które nadal pokazuje 30. Ponowne wpisanie 30 nic nie daje, bo formularz nie widzi w tym zmiany (`custom_components/predictive_regulator/config_flow.py:363`). Pomaga dopiero inna liczba albo ponowne otwarcie formularza. Zapisane dane są cały czas poprawne. Co formularz ma pokazać po takiej odmowie?
+- **Opcje**:
+  - A: Bieżące wartości w polach, których administrator nie ruszył. W przykładzie górna granica zmieni się na 18 i błąd będzie zrozumiały. Zmienia `config_flow.py` i testy.
+  - B: Stare wartości, tak jak dziś. Kod się nie zmienia, a administrator musi otworzyć formularz ponownie.
+  - Rekomendacja: opcja A, bo błąd zgadza się wtedy z tym, co widać, i da się go poprawić w tym samym oknie. Według raportu przeglądu poprawka działa na kopii, ale nikt nie klikał jej w panelu. Przegrywa, gdy ustawienia zmienia jedna osoba w jednym oknie albo gdy liczby zmieniające się po odmowie bez wyjaśnienia mają mylić bardziej niż sam błąd.
+- **Odpowiedź**: „Bieżące wartości” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: reviews/impl-review-phase-4.md: Zastosowane po decyzjach właściciela; plan.md: faza 4, menu i formularze domu
+
+### P17 — Czy zapis formularza może zatwierdzić uszkodzenie, którego formularz nie pokazał
+
+- **Status**: zamknięte
+- **Krok**: phase-review p4
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 4 z 6 (formularz, w którym administrator zmienia ustawienia domu), czwarta z siedmiu drobnych uwag z przeglądu kodu. Zapis formularza zatwierdza wszystkie jego ustawienia, więc zdejmuje też ostrzeżenia o uszkodzonych (`custom_components/predictive_regulator/config_flow.py:357`). Przykład: administrator ma otwarty formularz z czasem nagrzewania 25 minut. W tym czasie plik ustawień się uszkadza, a integracja się przeładowuje i używa domyślnych 20 minut. Administrator zapisuje formularz bez zmian. Obowiązuje 20 minut, a uszkodzenie znika z listy, choć nikt go nie widział. Ślad zostaje w dzienniku HA i w historii zmian w pliku ustawień. Muszą się zbiec trzy zdarzenia: otwarty formularz, uszkodzenie pliku przy działającym HA i przeładowanie integracji. Czy zapis może zatwierdzić uszkodzenie, którego formularz nie pokazał?
+- **Opcje**:
+  - A: Nie może. Formularz pamięta, które uszkodzenia pokazał, i zatwierdza tylko te. Zmienia `config_flow.py` i testy, a formularz strefy z następnej fazy musi robić to samo. Poprawki nikt jeszcze nie próbował.
+  - B: Może, tak jak dziś. Kod się nie zmienia, a decyzja trafia do raportu przeglądu jako świadoma.
+  - Rekomendacja: opcja B, bo przypadek wymaga trzech zdarzeń naraz, a dodatkowa pamięć formularza doszłaby w dwóch miejscach. Przegrywa, gdy żadne uszkodzenie nie może zniknąć bez wiedzy administratora, także w tak rzadkim przypadku.
+- **Odpowiedź**: „Może, bez zmian” (opcja B)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: reviews/impl-review-phase-4.md: Świadome decyzje
+
+### P18 — Czy ograniczyć liczbę nazw uszkodzonego pliku, gdy dysk nie przyjmuje zapisu
+
+- **Status**: zamknięte
+- **Krok**: phase-review p4
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 4 z 6 (formularz ustawień domu i przeniesienie granic korekty komfortu do pliku ustawień), piąta z siedmiu drobnych uwag z przeglądu kodu. Dotyczy aktualizacji ze starszej wersji, gdy naraz plik ustawień jest uszkodzony, a dysk nie przyjmuje nowego, na przykład jest pełny. Przeniesienie granic korekty się wtedy nie udaje i HA ponawia je samo, najrzadziej co 10 minut. Każda próba nadaje temu samemu uszkodzonemu plikowi kolejną nazwę zapasową i pisze błąd w dzienniku (`custom_components/predictive_regulator/parameter_store.py:371`). To około 144 nazwy na dobę, dopóki ktoś nie naprawi dysku. Dane nie giną, a nazwy nie zajmują dodatkowego miejsca na dane, bo wskazują jeden plik. Właściciel zgodził się wcześniej na kolejną nazwę przy każdym starcie HA. Nowe jest to, że nazwy przybywają także bez restartu. Czy to ograniczyć?
+- **Opcje**:
+  - A: Ograniczyć. Integracja sprawdza, czy uszkodzony plik ma już nazwę zapasową, i jej używa. Zmienia `parameter_store.py` i testy. Poprawki nikt jeszcze nie próbował.
+  - B: Zostawić. Kod się nie zmienia, a decyzja trafia do raportu przeglądu jako świadoma. Po takiej awarii zbędne nazwy trzeba usunąć ręcznie.
+  - Rekomendacja: opcja B, bo dotyczy tylko instalacji sprzed tej wersji, a jedyna znana to testowe HA, w którym przeniesienie wykona się raz. Przegrywa, gdy starsza wersja integracji trafi wcześniej na więcej instalacji.
+- **Odpowiedź**: „Zostawić bez zmian” (opcja B)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: reviews/impl-review-phase-4.md: Świadome decyzje
+
+### P19 — Kiedy poprawić mylący błąd przy zakresie, który przesuwa wartość wyuczoną przez regulator
+
+- **Status**: zamknięte
+- **Krok**: phase-review p4
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 4 z 6 (formularz, w którym administrator zmienia ustawienia domu), szósta z siedmiu drobnych uwag z przeglądu kodu. Regulator ma kiedyś sam uczyć się niektórych wartości w zakresie podanym przez administratora. Przykład: wyuczony horyzont przewidywania domu to 76 minut, a jedna strefa ma własny zakres od 70 do 80. Administrator zmienia dolną granicę zakresu domu na 82. Wartość musiałaby przejść na 82, czyli poza zakres strefy, więc odmowa jest słuszna. Błąd stoi jednak przy wartości, której nikt nie ruszał, i mówi, że leży ona poza zakresem do 80, choć pole pokazuje 76 (`custom_components/predictive_regulator/registry.py:503-528`). Dziś nikt tego nie zobaczy, bo żaden kod produkcyjny jeszcze niczego nie uczy. Uczenie wartości to osobna, późniejsza zmiana z roadmapy (S-18). Kiedy to poprawić?
+- **Opcje**:
+  - A: Teraz. Błąd stanie przy granicy, którą administrator zmienił, i poda wartość po przesunięciu. Zmienia `registry.py`, `translations/en.json` i testy. Poprawki nikt jeszcze nie próbował.
+  - B: Razem z uczeniem wartości. Kod się teraz nie zmienia, a uwaga trafia do `follow-ups/review-fixes.md` w folderze zmiany, z odesłaniem do uczenia (S-18).
+  - Rekomendacja: opcja B, bo tekst da się dobrze napisać dopiero wtedy, gdy będzie wiadomo, jak uczenie wygląda dla administratora. Przegrywa, gdy zapisana uwaga może zostać zapomniana przed zmianą o uczeniu.
+- **Odpowiedź**: „Poprawić teraz” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: reviews/impl-review-phase-4.md: Zastosowane po decyzjach właściciela; plan.md: faza 4, menu i formularze domu
+
+### P20 — Czy dopisać test przeniesienia granic korekty przy uszkodzonym pliku i pełnym dysku
+
+- **Status**: zamknięte
+- **Krok**: phase-review p4
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 4 z 6 (formularz ustawień domu i przeniesienie granic korekty komfortu do pliku ustawień), ostatnia z siedmiu drobnych uwag z przeglądu kodu. Dotyczy aktualizacji ze starszej wersji, gdy plik ustawień ma złą budowę, a dysk nie przyjmuje nowego. Kod działa dziś dobrze: granice korekty zostają na starym miejscu, a HA ponawia start, aż dysk zacznie działać (`custom_components/predictive_regulator/parameter_store.py:232-238`). Nie pilnuje tego jednak żaden test. Późniejsza zmiana kodu mogłaby po cichu zamienić ponawianie w trwały błąd startu, a testy byłyby zielone. Czy dopisać taki test?
+- **Opcje**:
+  - A: Dopisać jeden test z trzema rodzajami złego pliku: bez wersji, z wersją zapisaną jako tekst i z wersją 0. Zmienia tylko `tests/test_migration.py`.
+  - B: Nie dopisywać. Kod i testy się nie zmieniają, a brak testu trafia do raportu przeglądu jako świadoma decyzja.
+  - Rekomendacja: opcja A, bo koszt to jeden test, a według raportu przeglądu na kopii przechodzi on na dzisiejszym kodzie i pada po każdym z trzech celowych błędów. Przegrywa, gdy nie warto testować dwóch awarii naraz.
+- **Odpowiedź**: „Dopisać test” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: reviews/impl-review-phase-4.md: Zastosowane po decyzjach właściciela; tests/test_migration.py
+
+### P21 — Commit formularza ustawień domu i przeniesienia granic korekty
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 4 z 6 (formularz, w którym administrator zmienia ustawienia domu, i przeniesienie granic korekty komfortu do pliku ustawień) jest gotowa i przejrzana. Lint, format, typy, 875 testów i kontrola integracji narzędziem HA są zielone dla tego samego kodu. Test ręczny w panelu testowego HA potwierdził cztery kryteria: granice korekty −0,5 i +1,5 przeszły do ustawień domu, zmiana w każdej z pięciu grup przetrwała restart, sprzeczna nastawa i granica bezpieczeństwa są odrzucane, a odstęp cyklu 1 minuta działa bez restartu. Dwie rzeczy do wiadomości. Teksty integracji są tylko po angielsku, więc w polskim panelu stoją obok polskich przycisków. Poprawka komunikatu o wartości wyuczonej objęła też wartości, które się wykluczają, więc doszło pięć tekstów, a nie jeden. Czy zacommitować tę pracę na lokalnej gałęzi `main`, bez wypychania, z wiadomością i plikami podanymi niżej?
+  Wiadomość:
+  `feat(parameter-registry): Add the home parameter forms and move the offset to the registry (p4)`
+  (pusta linia)
+  `- Turn Configure into a menu with the setpoint and five groups of home parameters`
+  `- Write only the changed fields and keep the entry running`
+  `- Keep the warning of a damaged value until its group is stored`
+  `- Mark every refused field and show current values in the untouched ones`
+  `- Name the changed end of a range that would move a tuned value out of bounds`
+  `- Refuse a setpoint that is not below every safety limit, in the form and the action`
+  `- End Configure with a message when the entry is not loaded`
+  `- Move the offset to the registry and drop it from the options after reading the file back`
+  `- Name the home in the log warnings about stored parameters`
+  `- Record the phase 4 review, its decisions and the manual test`
+  Pliki: w `custom_components/predictive_regulator/`: `__init__.py`, `config_flow.py`, `const.py`, `installation.py`, `models.py`, `parameter_store.py`, `registry.py`, `schema.py`, `translations/en.json`; w `tests/`: `conftest.py`, `test_init.py`, `test_installation_model.py`, `test_migration.py`, `test_options_flow.py`, `test_package.py`, `test_parameter_flow.py`, `test_parameters.py`, `test_services.py`; w `context/changes/parameter-registry/`: `plan.md`, `orkiestrator.md`, `pytania.md`, `follow-ups/review-fixes.md`, `reviews/impl-review-phase-4.md`, `evidence/wyniki-weryfikacji.jsonl`, `evidence/manual-panel-test-phase4-2026-12-23.md` i 19 logów `evidence/wynik-*-p4-*.log`.
+- **Opcje**:
+  - A: Zacommitować tę treść i te pliki na lokalnej gałęzi `main`, bez push, i przejść do formularza, w którym strefa dostaje własne ustawienia.
+  - B: Nie commitować jeszcze, najpierw poprawić wiadomość, listę plików albo kod według uwag właściciela.
+  - Rekomendacja: opcja A, bo wszystkie uwagi z przeglądu są zamknięte, a formularz strefy zmienia te same pliki i osobny commit ułatwia cofnięcie. Przegrywa, gdy właściciel chce najpierw sam obejrzeć formularz w testowym HA albo przeczytać kod.
+- **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: —

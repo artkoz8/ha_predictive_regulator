@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Predictive Regulator",
-        "description": "Add the Predictive Regulator. Set the setpoint and the comfort correction later with Configure."
+        "description": "Add the Predictive Regulator. Set the setpoint and the parameters later with Configure."
       }
     },
     "abort": {
@@ -206,22 +206,181 @@
     "step": {
       "init": {
         "title": "Regulator settings",
-        "description": "Main setpoint and bounds of the comfort correction. Every value is in steps of 0.1 °C.",
-        "data": {
+        "menu_options": {
           "setpoint": "Setpoint",
-          "offset_lower": "Lowest comfort correction",
-          "offset_upper": "Highest comfort correction"
+          "home": "Parameters of the home"
+        }
+      },
+      "setpoint": {
+        "title": "Setpoint",
+        "description": "Main setpoint of the regulator.",
+        "data": {
+          "setpoint": "Setpoint"
         },
         "data_description": {
-          "setpoint": "Main setpoint, from 18.0 to 26.0 °C.",
-          "offset_lower": "How far below the setpoint the regulator may correct for comfort, from -1.5 to 0 °C.",
-          "offset_upper": "How far above the setpoint the regulator may correct for comfort, from 0 to +1.5 °C."
+          "setpoint": "Main setpoint, from 18.0 to 26.0 °C, in steps of 0.1 °C. It is lower than every safety limit."
+        }
+      },
+      "home": {
+        "title": "Parameters of the home",
+        "menu_options": {
+          "home_comfort": "Comfort",
+          "home_base": "Basic control",
+          "home_valve": "Valve and safety",
+          "home_mass_protection": "Protection of the thermal mass",
+          "home_model": "Model and AI"
+        }
+      },
+      "home_comfort": {
+        "title": "Comfort",
+        "description": "Values for the whole home. Submit keeps what you did not change and approves every value shown.",
+        "data": {
+          "tolerance": "Tolerance",
+          "offset_lower": "Lowest comfort correction",
+          "offset_upper": "Highest comfort correction",
+          "humidity_weight": "Effect of humidity",
+          "humidity_weight_range_lower": "Effect of humidity: range from",
+          "humidity_weight_range_upper": "Effect of humidity: range to",
+          "humidity_reference": "Reference humidity",
+          "floor_weight": "Share of the floor",
+          "floor_weight_range_lower": "Share of the floor: range from",
+          "floor_weight_range_upper": "Share of the floor: range to"
+        },
+        "data_description": {
+          "tolerance": "How far the temperature may stray from the setpoint. From 0.1 to 1 °C, in steps of 0.1.",
+          "offset_lower": "How far below the setpoint the regulator may correct for comfort. From -1.5 to 0 °C, in steps of 0.1.",
+          "offset_upper": "How far above the setpoint the regulator may correct for comfort. From 0 to 1.5 °C, in steps of 0.1.",
+          "humidity_weight": "How much one point of relative humidity changes the felt temperature. From 0 to 0.1 °C per point, in steps of 0.01.",
+          "humidity_weight_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "humidity_weight_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "humidity_reference": "Relative humidity at which the felt temperature is not changed. From 30 to 60 %, in steps of 1.",
+          "floor_weight": "Share of the floor temperature in the felt temperature. From 0 to 0.8, in steps of 0.05.",
+          "floor_weight_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "floor_weight_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value."
+        }
+      },
+      "home_base": {
+        "title": "Basic control",
+        "description": "Values for the whole home. Submit keeps what you did not change and approves every value shown.",
+        "data": {
+          "base_hysteresis": "Hysteresis",
+          "base_hysteresis_range_lower": "Hysteresis: range from",
+          "base_hysteresis_range_upper": "Hysteresis: range to",
+          "base_lead": "Lead",
+          "base_lead_range_lower": "Lead: range from",
+          "base_lead_range_upper": "Lead: range to",
+          "cycle_interval": "Cycle interval"
+        },
+        "data_description": {
+          "base_hysteresis": "Hysteresis of the basic control. From 0.05 to 1 °C, in steps of 0.05.",
+          "base_hysteresis_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "base_hysteresis_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "base_lead": "How early the basic control acts; 0 switches the lead off. From 0 to 180 min, in steps of 1.",
+          "base_lead_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "base_lead_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "cycle_interval": "How often the regulator runs its control cycle. From 1 to 15 min, in steps of 1."
+        }
+      },
+      "home_valve": {
+        "title": "Valve and safety",
+        "description": "Values for the whole home. Submit keeps what you did not change and approves every value shown.",
+        "data": {
+          "safety_limit": "Safety limit",
+          "min_open_time": "Shortest open time",
+          "min_close_time": "Shortest closed time",
+          "valve_changes_per_hour": "Valve changes per hour",
+          "valve_delay": "Valve delay",
+          "min_pulse": "Shortest heating pulse"
+        },
+        "data_description": {
+          "safety_limit": "Upper temperature limit; it must be higher than the setpoint. From 20 to 30 °C, in steps of 0.1.",
+          "min_open_time": "Shortest time a valve stays open. From 5 to 60 min, in steps of 1.",
+          "min_close_time": "Shortest time a valve stays closed. From 5 to 60 min, in steps of 1.",
+          "valve_changes_per_hour": "Most changes of a valve in one hour. From 1 to 6, in steps of 1.",
+          "valve_delay": "Time a valve needs to open. From 0 to 15 min, in steps of 1.",
+          "min_pulse": "Shortest time of one heating. From 5 to 60 min, in steps of 1."
+        }
+      },
+      "home_mass_protection": {
+        "title": "Protection of the thermal mass",
+        "description": "Values for the whole home. Submit keeps what you did not change and approves every value shown.",
+        "data": {
+          "mass_protection_interval": "Interval",
+          "mass_protection_interval_range_lower": "Interval: range from",
+          "mass_protection_interval_range_upper": "Interval: range to",
+          "mass_protection_duration": "Length",
+          "mass_protection_duration_range_lower": "Length: range from",
+          "mass_protection_duration_range_upper": "Length: range to"
+        },
+        "data_description": {
+          "mass_protection_interval": "How long the floor may stay without heating before the protection warms it. From 0.5 to 24 h, in steps of 0.5.",
+          "mass_protection_interval_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "mass_protection_interval_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "mass_protection_duration": "Length of one protective heating; not shorter than the shortest heating pulse. From 5 to 60 min, in steps of 1.",
+          "mass_protection_duration_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "mass_protection_duration_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value."
+        }
+      },
+      "home_model": {
+        "title": "Model and AI",
+        "description": "Values for the whole home. Submit keeps what you did not change and approves every value shown.",
+        "data": {
+          "heating_time": "Heating time",
+          "heating_time_range_lower": "Heating time: range from",
+          "heating_time_range_upper": "Heating time: range to",
+          "cooling_time": "Cooling time",
+          "cooling_time_range_lower": "Cooling time: range from",
+          "cooling_time_range_upper": "Cooling time: range to",
+          "prediction_horizon": "Prediction horizon",
+          "prediction_horizon_range_lower": "Prediction horizon: range from",
+          "prediction_horizon_range_upper": "Prediction horizon: range to",
+          "veto_threshold": "Veto threshold",
+          "veto_threshold_range_lower": "Veto threshold: range from",
+          "veto_threshold_range_upper": "Veto threshold: range to"
+        },
+        "data_description": {
+          "heating_time": "Time the floor takes to warm up. From 5 to 120 min, in steps of 1.",
+          "heating_time_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "heating_time_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "cooling_time": "Time the floor takes to cool down. From 10 to 240 min, in steps of 1.",
+          "cooling_time_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "cooling_time_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "prediction_horizon": "How far ahead the regulator predicts. From 30 to 180 min, in steps of 1.",
+          "prediction_horizon_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "prediction_horizon_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "veto_threshold": "How far below the setpoint the veto acts; 0 switches it off and it is not greater than the tolerance. From 0 to 1 °C, in steps of 0.1.",
+          "veto_threshold_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
+          "veto_threshold_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value."
         }
       }
     },
     "error": {
-      "not_on_step": "Enter a value in steps of 0.1.",
-      "invalid_stored_value": "The stored value was invalid, so this field shows the default. Check it and submit."
+      "not_on_step": "Enter a value that fits the step named below the field.",
+      "invalid_stored_value": "The stored value was invalid and is not used. Check the value shown and submit.",
+      "setpoint_not_below_safety_limit": "The setpoint must be lower than the safety limit of {limit} °C.",
+      "setpoint_not_below_zone_safety_limit": "The setpoint must be lower than the safety limit of {limit} °C set for the zone \"{zone}\".",
+      "refused_too": "This value is refused too. Correct the other refused fields and submit to see the reason.",
+      "not_a_number": "Enter a number.",
+      "out_of_bounds": "Enter a value within the limits named below the field.",
+      "reversed_range": "The upper end cannot be lower than the lower end of {reversed_range_limit}.",
+      "value_out_of_range": "The value lies outside its range. The nearest end of the range is {value_out_of_range_limit}.",
+      "range_excludes_value": "The range leaves out the value {range_excludes_value_limit}. Change the range or the value.",
+      "safety_not_above_setpoint": "The safety limit must be higher than the setpoint of {safety_not_above_setpoint_limit} °C.",
+      "mass_shorter_than_pulse": "The protection cannot be shorter than the shortest heating pulse. This conflicts with {mass_shorter_than_pulse_limit} min.",
+      "veto_above_tolerance": "The veto threshold cannot be greater than the tolerance. This conflicts with {veto_above_tolerance_limit} °C.",
+      "value_out_of_range_zone": "The value lies outside the range of the zone \"{value_out_of_range_zone_zone}\". The nearest end of that range is {value_out_of_range_zone_limit}.",
+      "range_excludes_value_zone": "The range leaves out the value {range_excludes_value_zone_limit} of the zone \"{range_excludes_value_zone_zone}\".",
+      "safety_not_above_setpoint_zone": "The safety limit of the zone \"{safety_not_above_setpoint_zone_zone}\" would not be higher than the setpoint of {safety_not_above_setpoint_zone_limit} °C.",
+      "mass_shorter_than_pulse_zone": "In the zone \"{mass_shorter_than_pulse_zone_zone}\" the protection would be shorter than the shortest heating pulse. This conflicts with {mass_shorter_than_pulse_zone_limit} min.",
+      "veto_above_tolerance_zone": "In the zone \"{veto_above_tolerance_zone_zone}\" the veto threshold would be greater than the tolerance. This conflicts with {veto_above_tolerance_zone_limit} °C.",
+      "moved_value_out_of_range_zone": "This range would move the value tuned by the regulator to {moved_value_out_of_range_zone_moved}, outside the range of the zone \"{moved_value_out_of_range_zone_zone}\". The nearest end of that range is {moved_value_out_of_range_zone_limit}.",
+      "moved_mass_shorter_than_pulse": "This range would move the length tuned by the regulator to {moved_mass_shorter_than_pulse_moved} min, shorter than the shortest heating pulse of {moved_mass_shorter_than_pulse_limit} min.",
+      "moved_mass_shorter_than_pulse_zone": "In the zone \"{moved_mass_shorter_than_pulse_zone_zone}\" this range would move the length tuned by the regulator to {moved_mass_shorter_than_pulse_zone_moved} min, shorter than the shortest heating pulse of {moved_mass_shorter_than_pulse_zone_limit} min.",
+      "moved_veto_above_tolerance": "This range would move the threshold tuned by the regulator to {moved_veto_above_tolerance_moved} °C, greater than the tolerance of {moved_veto_above_tolerance_limit} °C.",
+      "moved_veto_above_tolerance_zone": "In the zone \"{moved_veto_above_tolerance_zone_zone}\" this range would move the threshold tuned by the regulator to {moved_veto_above_tolerance_zone_moved} °C, greater than the tolerance of {moved_veto_above_tolerance_zone_limit} °C."
+    },
+    "abort": {
+      "entry_not_loaded": "Predictive Regulator is not loaded, so nothing was changed. See the integration page for the reason."
     }
   },
   "services": {
@@ -246,11 +405,14 @@
     "entry_not_loaded": {
       "message": "Predictive Regulator is not loaded."
     },
-    "invalid_stored_offsets": {
-      "message": "The stored bounds of the comfort correction are invalid. Correct them with Configure, then set the setpoint again."
-    },
     "not_on_step": {
       "message": "Enter a value in steps of 0.1."
+    },
+    "setpoint_not_below_safety_limit": {
+      "message": "The setpoint must be lower than the safety limit of {limit} °C."
+    },
+    "setpoint_not_below_zone_safety_limit": {
+      "message": "The setpoint must be lower than the safety limit of {limit} °C set for the zone \"{zone}\"."
     }
   },
   "issues": {
@@ -260,7 +422,7 @@
     },
     "invalid_settings": {
       "title": "Regulator settings are invalid",
-      "description": "A stored regulator setting is not a valid value, so the regulator uses the default settings: a setpoint of 23.5 °C and a comfort correction from -1.0 to +1.0 °C. Select Configure on the integration page, check the values and submit."
+      "description": "The stored setpoint is not a valid value, so the regulator uses the default setpoint of 23.5 °C. Select Configure on the integration page, choose Setpoint, check the value and submit."
     },
     "invalid_data": {
       "title": "\"{name}\" has damaged data",

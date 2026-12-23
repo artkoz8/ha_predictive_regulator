@@ -1117,7 +1117,32 @@ def test_moved_home_value_outside_the_range_of_a_zone_refuses_the_write() -> Non
     errors = _refused(state, RangeEdit(HORIZON, 60, 70))
 
     assert errors == (
-        FieldError(HORIZON, Part.VALUE, RuleFault.OUT_OF_RANGE, "z1", 75.0),
+        FieldError(HORIZON, Part.UPPER, RuleFault.OUT_OF_RANGE, "z1", 75.0, moved=70.0),
+    )
+
+
+@pytest.mark.parametrize(
+    ("bounds", "part"),
+    [
+        pytest.param((65, 90), Part.LOWER, id="lower end"),
+        pytest.param((60, 88), Part.UPPER, id="upper end"),
+    ],
+)
+def test_refused_move_is_shown_at_the_end_that_was_changed(
+    bounds: tuple[float, float], part: Part
+) -> None:
+    """After an update a learned 95 can lie above its range, so any change moves it."""
+    state = _loaded(
+        home={HORIZON: _position(95, source="learned")},
+        zones={"z1": {HORIZON: _position(bounds=(70, 85))}},
+    )
+
+    errors = _refused(state, RangeEdit(HORIZON, *bounds))
+
+    assert errors == (
+        FieldError(
+            HORIZON, part, RuleFault.OUT_OF_RANGE, "z1", 85.0, moved=float(bounds[1])
+        ),
     )
 
 
@@ -1478,7 +1503,64 @@ def test_range_that_moves_a_learned_value_into_a_new_contradiction_is_refused() 
 
         assert errors == (
             FieldError(
-                DURATION, Part.VALUE, RuleFault.MASS_SHORTER_THAN_PULSE, place, 23.0
+                DURATION,
+                Part.UPPER,
+                RuleFault.MASS_SHORTER_THAN_PULSE,
+                place,
+                23.0,
+                moved=22.0,
+            ),
+        )
+
+
+@pytest.mark.parametrize(
+    ("learned", "bounds", "part", "limit", "moved"),
+    [
+        pytest.param(77, (89, 100), Part.LOWER, 88.0, 89.0, id="up to the lower end"),
+        pytest.param(85, (50, 70), Part.UPPER, 75.0, 70.0, id="down to the upper end"),
+    ],
+)
+def test_refused_move_by_a_new_range_is_shown_at_the_end_the_value_stops_at(
+    learned: float,
+    bounds: tuple[float, float],
+    part: Part,
+    limit: float,
+    moved: float,
+) -> None:
+    """Both ends are new, but only one of them moves the value."""
+    state = _loaded(
+        home={HORIZON: _position(learned, source="learned")},
+        zones={"z1": {HORIZON: _position(bounds=(75, 88))}},
+    )
+
+    errors = _refused(state, RangeEdit(HORIZON, *bounds))
+
+    assert errors == (
+        FieldError(HORIZON, part, RuleFault.OUT_OF_RANGE, "z1", limit, moved=moved),
+    )
+
+
+def test_refused_move_of_the_own_value_of_a_zone_is_shown_at_its_range() -> None:
+    """The range that moves it can be the one of the home or of the zone."""
+    positions: dict[str, object] = {
+        TOLERANCE: _position(0.3),
+        VETO: _position(0.2, source="learned"),
+    }
+    state = _loaded(zones={"z1": positions})
+
+    # The home value fits the new range, so only the zone refuses it.
+    state = _saved(state, ValueEdit(VETO, 0.4))
+    for place in (None, "z1"):
+        errors = _refused(state, RangeEdit(VETO, 0.4, 0.5), zone=place)
+
+        assert errors == (
+            FieldError(
+                VETO,
+                Part.LOWER,
+                RuleFault.VETO_ABOVE_TOLERANCE,
+                "z1",
+                0.3,
+                moved=0.4,
             ),
         )
 
@@ -1495,7 +1577,9 @@ def test_range_that_moves_the_home_further_from_the_range_of_a_zone_is_refused()
     errors = _refused(state, RangeEdit(DURATION, 30, 50))
 
     assert errors == (
-        FieldError(DURATION, Part.VALUE, RuleFault.OUT_OF_RANGE, "z1", 22.0),
+        FieldError(
+            DURATION, Part.LOWER, RuleFault.OUT_OF_RANGE, "z1", 22.0, moved=30.0
+        ),
     )
 
 
@@ -1762,6 +1846,23 @@ def test_parameter_without_a_field_is_logged_and_not_listed(
     assert result.state.zones == {}
     assert "removed_parameter" in caplog.text
     assert "cycle_interval" in caplog.text
+
+
+def test_log_names_the_home_and_the_zone_of_an_ignored_parameter(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Whoever reads the log learns where the value was stored."""
+    data = _stored(
+        home={HORIZON: _damaged(value=181), "removed_parameter": _position(1)},
+        zones={"z1": {HORIZON: _damaged(value=181)}},
+    )
+
+    read_state(data, "unused")
+
+    assert f"Ignoring damaged parameter {HORIZON} of the home" in caplog.text
+    assert f"Ignoring damaged parameter {HORIZON} of zone z1" in caplog.text
+    assert "Ignoring stored parameter removed_parameter of the home" in caplog.text
+    assert "None:" not in caplog.text
 
 
 @pytest.mark.parametrize("raw", [None, [], "gone", 3])
