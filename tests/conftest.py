@@ -171,7 +171,7 @@ class Configure:
         return result
 
     def suggested_values(self, form: FlowOutcome) -> dict[str, object]:
-        """Return the value the form shows in each field, by field name."""
+        """Return the value the form shows in each filled field, by field name."""
         assert "data_schema" in form
         fields = cast("Mapping[object, object]", form["data_schema"].schema)
         values: dict[str, object] = {}
@@ -180,7 +180,9 @@ class Configure:
             name = marker.schema
             assert isinstance(name, str)
             description = cast("Mapping[str, object] | None", marker.description)
-            assert description is not None
+            # An empty field, which only the form of a zone has.
+            if description is None:
+                continue
             assert "suggested_value" in description
             values[name] = description["suggested_value"]
         return values

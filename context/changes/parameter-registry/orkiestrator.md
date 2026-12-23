@@ -5,29 +5,26 @@
 - **Status**: rozpoczęty
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 4 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit p4, implement p5, implement p6, impl-review, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
+- **Postęp**: faza 5 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit p5, implement p6, impl-review, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: `origin/main` (9ba99763ef962d6615c78b7cd659ffd423aa8605)
-- **Drzewo przy zapisie**: 602d45df756f01b2ecb3b8a0a82cfb968468527e
-- **HEAD przy zapisie**: 7de321ace5e1a2ae5ff4cc41f01f34ad3820bb6c
-- **Drzewo przed fazą**: f001a22021f94a64989d76e66ee9b3c01de9634c
+- **Drzewo przy zapisie**: b24ae7406aa636d159a2b09a1ea949040857c320
+- **HEAD przy zapisie**: 24e64fd4b4f4f39c689a466f870758f8f3423712
+- **Drzewo przed fazą**: 602d45df756f01b2ecb3b8a0a82cfb968468527e
 - **Opis MR zapisany**: —
 - **Repo zmiany**: —
 - **Cechy repo**: —
 
 ## Notatki do wznowienia
 
-Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P21), uwagi z przeglądów w `reviews/`.
+Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P22), uwagi z przeglądów w `reviews/`.
 
-- **Do fazy 5** (`follow-ups/review-fixes.md`): przed użyciem wspólnych funkcji formularza w formularzu strefy trzeba je rozszerzyć o strefę uszkodzoną w całości i o teksty zwykłych pomyłek w strefie; poprawić komentarz o błędach stref w `const.py`.
-- **NASTĘPNY KROK: commit fazy 4 po odpowiedzi na P21**, wiadomość i pliki stoją w P21. Po „tak” zlecić commit wykonawcy (`faza.py zamknij --faza 4 …`) i ustawić w `change.md` `status: implementing`, potem faza 5.
+- **NASTĘPNY KROK: commit fazy 5 po odpowiedzi na P22**, wiadomość i pliki stoją w P22. Po „tak” zlecić commit wykonawcy (`faza.py zamknij --faza 5 …`), potem faza 6 (ostatnia).
+- **Test ręczny fazy 5** zrobiony: `evidence/manual-panel-test-phase5-2026-12-23.md`. Testowe HA przywrócone, ma kod fazy 5 w pamięci. Kopia `.dev/ha-dev/config.bak-p5-2026-12-23`.
 - **Test ręczny fazy 4** zrobiony: `evidence/manual-panel-test-phase4-2026-12-23.md`. Testowe HA przywrócone, ma już przeniesiony offset (`minor_version` 2) i kod fazy 4 w pamięci. Kopia sprzed przeniesienia: `.dev/ha-dev/config.bak-p4-2026-12-23`.
 - **Commity** są lokalne na `main`, bez push i bez tagów (repo nie ma reguły tagowania), bez atrybucji AI. Wykonawca commita dostaje wiadomość z pliku w scratchpadzie bieżącej sesji.
 - **Test ręczny fazy 3** zrobiony: `evidence/manual-panel-test-phase3-2026-12-23.md`. Testowe HA ma przywróconą konfigurację; kopia `.dev/ha-dev/config.bak-p3-2026-12-23`, katalog z testu `.dev/ha-dev/config.test-p3-2026-12-23`.
-- **Dla faz 4 i 5 (z raportu wykonawcy fazy 3):**
-  - formularz musi przekazać klucze całej zatwierdzonej grupy w argumencie `confirmed`, inaczej uszkodzona pozycja nie zejdzie z listy; migracja offsetu go nie przekazuje;
-  - zatwierdzenie bez zmiany dla nieistniejącej strefy nie jest odrzucane przez rejestr, więc formularz strefy sam sprawdza, czy strefa istnieje;
-  - `tests/test_migration.py` ma sprawdzić, że pochodzenie „migracja” trafia do rejestru.
+- **Do przeglądu całości z fazy 5 (teksty, potwierdzone w panelu):** przy uszkodzonej wartości strefy błąd mówi „Check the value shown and submit”, a pole strefy jest puste; menu grup strefy nie podaje jej nazwy; błąd zakresu z jedną granicą stoi przy pustym polu, nie przy wypełnionym.
 - **Zmiana formatu pliku rejestru w przyszłości** musi podnieść wersję główną: plik z wyższą tylko wersją drugorzędną HA przepisuje przy odczycie.
 - **Do przeglądu całości** przeszły z przeglądu fazy 3 listy kontrolne: obsługa błędów i bezpieczeństwo.
 - **Pytania do właściciela:** od skutku dla użytkownika, prostym językiem, opcje bez szczegółów technicznych. Pierwsza wersja P10 była dla niego niejasna.
@@ -88,3 +85,10 @@ Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela s�
 | 2026-12-23 22:30 | implement p4 | ukończony | 602d45df | 7de321ac | Kroki ręczne 4.5–4.8 `[x]`, raport w `evidence/manual-panel-test-phase4-2026-12-23.md`, sesja sprawdziła dzienniki i pliki testowego HA |
 | 2026-12-23 22:30 | commit | czeka na właściciela: P21 | 602d45df | 7de321ac | Commit fazy 4; `tag: brak reguły tagowania w repo` |
 | 2026-12-23 23:03 | commit | rozpoczęty | 602d45df | 7de321ac | Zgoda właściciela na treść i pliki (P21) |
+| 2026-12-23 23:03 | commit | ukończony | 602d45df | 24e64fd4 | Commit fazy 4: 24e64fd, lokalnie, bez push i bez tagu |
+| 2026-12-23 23:03 | implement p5 | rozpoczęty | 602d45df | 24e64fd4 | Formularz strefy. Kroki ręczne 5.5–5.7 zlecane osobnemu testerowi po implementacji |
+| 2026-12-23 23:46 | implement p5 | rozpoczęty | b24ae740 | 24e64fd4 | Wiersze 5.1–5.4 `[x]`. Sesja sprawdziła: lint, format, typy, 978 testów i hassfest zielone. Kroki ręczne 5.5–5.7 zlecone osobnemu testerowi (DM-2), raport w `evidence/manual-panel-test-phase5-2026-12-23.md` |
+| 2026-12-23 23:46 | wyzwalacze p5 | ukończony | b24ae740 | 24e64fd4 | 0 trafień skryptu; nowego wzorca brak: formularz strefy używa funkcji formularza domu |
+| 2026-12-23 23:57 | implement p5 | ukończony | b24ae740 | 24e64fd4 | Kroki ręczne 5.5–5.7 `[x]`, raport w `evidence/manual-panel-test-phase5-2026-12-23.md`, sesja sprawdziła dzienniki i pliki testowego HA |
+| 2026-12-23 23:57 | commit | czeka na właściciela: P22 | b24ae740 | 24e64fd4 | Commit fazy 5; `tag: brak reguły tagowania w repo` |
+| 2026-12-24 00:21 | commit | rozpoczęty | b24ae740 | 24e64fd4 | Zgoda właściciela na treść i pliki (P22) |

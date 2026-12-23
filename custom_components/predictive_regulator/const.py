@@ -108,6 +108,8 @@ ABORT_NO_CIRCUITS: Final = "no_circuits"
 ABORT_UNKNOWN_KIND: Final = "unknown_kind"
 ABORT_NO_ZONES: Final = "no_zones"
 ABORT_NOT_ENOUGH_ZONES: Final = "not_enough_zones"
+# The zone whose parameters "Configure" was changing is gone.
+ABORT_ZONE_REMOVED: Final = "zone_removed"
 # Raised by Home Assistant for a second subentry with the unique_id of a coupling.
 ABORT_ALREADY_CONFIGURED: Final = "already_configured"
 
@@ -133,7 +135,7 @@ ERROR_ZONE_SUFFIX: Final = "_zone"
 # The key of an error of a range that would move a learned value begins with this. The
 # moved value then breaks the rule named by the rest of the key.
 ERROR_MOVED_PREFIX: Final = "moved_"
-# The errors that a change of the home can find in a zone.
+# The errors of the registry that have a second text, which names a zone.
 ZONE_PARAMETER_ERRORS: Final = (
     ERROR_VALUE_OUT_OF_RANGE,
     ERROR_RANGE_EXCLUDES_VALUE,
@@ -150,6 +152,7 @@ OPTIONS_ERRORS: Final = (
     "not_a_number",
     "out_of_bounds",
     "reversed_range",
+    "incomplete_range",
     *ZONE_PARAMETER_ERRORS,
     *(f"{key}{ERROR_ZONE_SUFFIX}" for key in ZONE_PARAMETER_ERRORS),
     # A range moves a value into itself, so only a zone can have it out of range.

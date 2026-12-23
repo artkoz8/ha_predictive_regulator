@@ -637,32 +637,32 @@ Brak. Migracja wykonuje się sama przy starcie wpisu, a integracja nie jest zain
 
 #### Automated
 
-- [x] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [x] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_migration.py tests/test_options_flow.py tests/test_services.py tests/test_installation_model.py tests/test_init.py tests/test_package.py`
-- [x] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 4.4 Reguły N1, N2, N7, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"` — 24e64fd
+- [x] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_migration.py tests/test_options_flow.py tests/test_services.py tests/test_installation_model.py tests/test_init.py tests/test_package.py` — 24e64fd
+- [x] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — 24e64fd
+- [x] 4.4 Reguły N1, N2, N7, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji) — 24e64fd
 
 #### Manual
 
-- [x] 4.5 E5 — Offset ustawiony w testowym HA przed aktualizacją kodu na wartość inną niż domyślna ma po restarcie tę samą wartość w parametrach domu, a formularz nastawy już go nie pokazuje
-- [x] 4.6 E1 — W każdej z pięciu grup zmiana jednego parametru zapisuje się, jest widoczna po ponownym otwarciu i po restarcie testowego HA
-- [x] 4.7 E4 — Granica bezpieczeństwa 23,0 °C przy nastawie 23,5 °C jest odrzucona z komunikatem, a akcja i formularz odrzucają nastawę równą granicy
-- [x] 4.8 E10 — Po zmianie odstępu cyklu na 1 minutę dziennik testowego HA pokazuje cykle co minutę bez restartu
+- [x] 4.5 E5 — Offset ustawiony w testowym HA przed aktualizacją kodu na wartość inną niż domyślna ma po restarcie tę samą wartość w parametrach domu, a formularz nastawy już go nie pokazuje — 24e64fd
+- [x] 4.6 E1 — W każdej z pięciu grup zmiana jednego parametru zapisuje się, jest widoczna po ponownym otwarciu i po restarcie testowego HA — 24e64fd
+- [x] 4.7 E4 — Granica bezpieczeństwa 23,0 °C przy nastawie 23,5 °C jest odrzucona z komunikatem, a akcja i formularz odrzucają nastawę równą granicy — 24e64fd
+- [x] 4.8 E10 — Po zmianie odstępu cyklu na 1 minutę dziennik testowego HA pokazuje cykle co minutę bez restartu — 24e64fd
 
 ### Phase 5: Formularz strefy
 
 #### Automated
 
-- [ ] 5.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [ ] 5.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_package.py`
-- [ ] 5.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 5.4 Reguły N1, N2, N6, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 5.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [x] 5.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_package.py`
+- [x] 5.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 5.4 Reguły N1, N2, N6, N8, N9, N10, N11 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 5.5 E2 — Strefa z własną histerezą zachowuje ją po zmianie wartości domu, a po wyczyszczeniu pola pokazuje w opisie wartość domu
-- [ ] 5.6 E5 — Strefa ma własny offset, inny niż dom, także po restarcie testowego HA
-- [ ] 5.7 E9 — Po usunięciu strefy i dodaniu nowej o tej samej nazwie jej pola są puste
+- [x] 5.5 E2 — Strefa z własną histerezą zachowuje ją po zmianie wartości domu, a po wyczyszczeniu pola pokazuje w opisie wartość domu
+- [x] 5.6 E5 — Strefa ma własny offset, inny niż dom, także po restarcie testowego HA
+- [x] 5.7 E9 — Po usunięciu strefy i dodaniu nowej o tej samej nazwie jej pola są puste
 
 ### Phase 6: Zgłoszenia w Naprawach
 

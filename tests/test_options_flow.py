@@ -53,7 +53,7 @@ def _assert_aborted_as_not_loaded(result: FlowOutcome) -> None:
     assert result["reason"] == "entry_not_loaded"
 
 
-async def test_configure_offers_the_setpoint_and_the_parameters_of_the_home(
+async def test_configure_offers_the_setpoint_and_the_parameters(
     configure: Configure, config_entry: PredictiveRegulatorConfigEntry
 ) -> None:
     """The first step is a menu."""
@@ -64,7 +64,7 @@ async def test_configure_offers_the_setpoint_and_the_parameters_of_the_home(
     assert "type" in menu
     assert menu["type"] is FlowResultType.MENU
     assert "menu_options" in menu
-    assert menu["menu_options"] == ["setpoint", "home"]
+    assert menu["menu_options"] == ["setpoint", "home", "zone"]
 
 
 @pytest.mark.parametrize(

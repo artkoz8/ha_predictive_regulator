@@ -354,3 +354,29 @@
 - **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
 - **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
 - **Zapisano w**: —
+
+### P22 — Commit formularza ustawień strefy
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 5 z 6 (formularz, w którym strefa dostaje własne ustawienia, a puste pole oznacza wartość domu) jest gotowa. Lint, format, typy, 978 testów i kontrola integracji narzędziem HA są zielone dla tego samego kodu. Test ręczny w panelu testowego HA potwierdził trzy kryteria: własna histereza strefy zostaje po zmianie domu i znika po wyczyszczeniu pola, własne granice korekty strefy przetrwały restart, a strefa dodana ponownie pod tą samą nazwą ma puste pola. Plan nie przewiduje osobnego przeglądu kodu tej fazy, obejmie ją przegląd całości. Do tego przeglądu trafiają trzy drobne uwagi o tekstach z testu: ostrzeżenie o uszkodzonym ustawieniu strefy każe sprawdzić pokazaną wartość, choć pole jest puste; menu grup strefy nie podaje jej nazwy; błąd zakresu z jedną granicą stoi przy pustym polu, a nie przy wypełnionym. Czy zacommitować tę pracę na lokalnej gałęzi `main`, bez wypychania, z wiadomością i plikami podanymi niżej?
+  Wiadomość:
+  `feat(parameter-registry): Add the zone parameter forms (p5)`
+  (pusta linia)
+  `- Add the choice of a zone and five groups of its parameters to Configure`
+  `- Show only the own values of a zone and name the values of the home below the fields`
+  `- Remove an own value with a cleared field and keep the rest following the home`
+  `- Mark every field of a zone whose stored data was damaged as a whole`
+  `- Use the plain texts for mistakes in a number of a zone and add one for a range with one end`
+  `- End Configure with a message when there is no zone or the chosen one is gone`
+  `- Record the manual test`
+  Pliki: w `custom_components/predictive_regulator/`: `config_flow.py`, `const.py`, `schema.py`, `translations/en.json`; w `tests/`: `conftest.py`, `test_options_flow.py`, `test_package.py`, `test_parameter_flow.py`; w `context/changes/parameter-registry/`: `change.md`, `plan.md`, `orkiestrator.md`, `pytania.md`, `follow-ups/review-fixes.md`, `evidence/wyniki-weryfikacji.jsonl`, `evidence/manual-panel-test-phase5-2026-12-23.md` i 8 logów `evidence/wynik-implement-p5-*.log`.
+- **Opcje**:
+  - A: Zacommitować tę treść i te pliki na lokalnej gałęzi `main`, bez push, i przejść do ostatniej fazy: zgłoszeń w Naprawach.
+  - B: Nie commitować jeszcze, najpierw poprawić teksty, wiadomość, listę plików albo kod według uwag właściciela.
+  - Rekomendacja: opcja A, bo kryteria są potwierdzone, a uwagi o tekstach są drobne i przegląd całości i tak wróci do tego formularza. Przegrywa, gdy właściciel chce mieć poprawione teksty już w tym commicie.
+- **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: —

@@ -208,7 +208,8 @@
         "title": "Regulator settings",
         "menu_options": {
           "setpoint": "Setpoint",
-          "home": "Parameters of the home"
+          "home": "Parameters of the home",
+          "zone": "Parameters of a zone"
         }
       },
       "setpoint": {
@@ -352,6 +353,142 @@
           "veto_threshold_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
           "veto_threshold_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value."
         }
+      },
+      "zone": {
+        "title": "Parameters of a zone",
+        "data": {
+          "zone_id": "Zone"
+        }
+      },
+      "zone_groups": {
+        "title": "Parameters of the zone",
+        "menu_options": {
+          "zone_comfort": "Comfort",
+          "zone_base": "Basic control",
+          "zone_valve": "Valve and safety",
+          "zone_mass_protection": "Protection of the thermal mass",
+          "zone_model": "Model and AI"
+        }
+      },
+      "zone_comfort": {
+        "title": "Comfort",
+        "description": "Own values of the zone \"{zone_name}\". An empty field takes the value of the home, named below the field. Submit keeps what you did not change and approves the whole group.",
+        "data": {
+          "tolerance": "Tolerance",
+          "offset_lower": "Lowest comfort correction",
+          "offset_upper": "Highest comfort correction",
+          "humidity_weight": "Effect of humidity",
+          "humidity_weight_range_lower": "Effect of humidity: range from",
+          "humidity_weight_range_upper": "Effect of humidity: range to",
+          "humidity_reference": "Reference humidity",
+          "floor_weight": "Share of the floor",
+          "floor_weight_range_lower": "Share of the floor: range from",
+          "floor_weight_range_upper": "Share of the floor: range to"
+        },
+        "data_description": {
+          "tolerance": "How far the temperature may stray from the setpoint. Value of the home: {tolerance_home} °C. From 0.1 to 1 °C, in steps of 0.1.",
+          "offset_lower": "How far below the setpoint the regulator may correct for comfort. Value of the home: {offset_lower_home} °C. From -1.5 to 0 °C, in steps of 0.1.",
+          "offset_upper": "How far above the setpoint the regulator may correct for comfort. Value of the home: {offset_upper_home} °C. From 0 to 1.5 °C, in steps of 0.1.",
+          "humidity_weight": "How much one point of relative humidity changes the felt temperature. Value of the home: {humidity_weight_home} °C per point. From 0 to 0.1 °C per point, in steps of 0.01.",
+          "humidity_weight_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {humidity_weight_range_lower_home} °C per point. Same limits and step as the value.",
+          "humidity_weight_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {humidity_weight_range_upper_home} °C per point. Same limits and step as the value.",
+          "humidity_reference": "Relative humidity at which the felt temperature is not changed. Value of the home: {humidity_reference_home} %. From 30 to 60 %, in steps of 1.",
+          "floor_weight": "Share of the floor temperature in the felt temperature. Value of the home: {floor_weight_home}. From 0 to 0.8, in steps of 0.05.",
+          "floor_weight_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {floor_weight_range_lower_home}. Same limits and step as the value.",
+          "floor_weight_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {floor_weight_range_upper_home}. Same limits and step as the value."
+        }
+      },
+      "zone_base": {
+        "title": "Basic control",
+        "description": "Own values of the zone \"{zone_name}\". An empty field takes the value of the home, named below the field. Submit keeps what you did not change and approves the whole group.",
+        "data": {
+          "base_hysteresis": "Hysteresis",
+          "base_hysteresis_range_lower": "Hysteresis: range from",
+          "base_hysteresis_range_upper": "Hysteresis: range to",
+          "base_lead": "Lead",
+          "base_lead_range_lower": "Lead: range from",
+          "base_lead_range_upper": "Lead: range to"
+        },
+        "data_description": {
+          "base_hysteresis": "Hysteresis of the basic control. Value of the home: {base_hysteresis_home} °C. From 0.05 to 1 °C, in steps of 0.05.",
+          "base_hysteresis_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {base_hysteresis_range_lower_home} °C. Same limits and step as the value.",
+          "base_hysteresis_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {base_hysteresis_range_upper_home} °C. Same limits and step as the value.",
+          "base_lead": "How early the basic control acts; 0 switches the lead off. Value of the home: {base_lead_home} min. From 0 to 180 min, in steps of 1.",
+          "base_lead_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {base_lead_range_lower_home} min. Same limits and step as the value.",
+          "base_lead_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {base_lead_range_upper_home} min. Same limits and step as the value."
+        }
+      },
+      "zone_valve": {
+        "title": "Valve and safety",
+        "description": "Own values of the zone \"{zone_name}\". An empty field takes the value of the home, named below the field. Submit keeps what you did not change and approves the whole group.",
+        "data": {
+          "safety_limit": "Safety limit",
+          "min_open_time": "Shortest open time",
+          "min_close_time": "Shortest closed time",
+          "valve_changes_per_hour": "Valve changes per hour",
+          "valve_delay": "Valve delay",
+          "min_pulse": "Shortest heating pulse"
+        },
+        "data_description": {
+          "safety_limit": "Upper temperature limit; it must be higher than the setpoint. Value of the home: {safety_limit_home} °C. From 20 to 30 °C, in steps of 0.1.",
+          "min_open_time": "Shortest time a valve stays open. Value of the home: {min_open_time_home} min. From 5 to 60 min, in steps of 1.",
+          "min_close_time": "Shortest time a valve stays closed. Value of the home: {min_close_time_home} min. From 5 to 60 min, in steps of 1.",
+          "valve_changes_per_hour": "Most changes of a valve in one hour. Value of the home: {valve_changes_per_hour_home}. From 1 to 6, in steps of 1.",
+          "valve_delay": "Time a valve needs to open. Value of the home: {valve_delay_home} min. From 0 to 15 min, in steps of 1.",
+          "min_pulse": "Shortest time of one heating. Value of the home: {min_pulse_home} min. From 5 to 60 min, in steps of 1."
+        }
+      },
+      "zone_mass_protection": {
+        "title": "Protection of the thermal mass",
+        "description": "Own values of the zone \"{zone_name}\". An empty field takes the value of the home, named below the field. Submit keeps what you did not change and approves the whole group.",
+        "data": {
+          "mass_protection_interval": "Interval",
+          "mass_protection_interval_range_lower": "Interval: range from",
+          "mass_protection_interval_range_upper": "Interval: range to",
+          "mass_protection_duration": "Length",
+          "mass_protection_duration_range_lower": "Length: range from",
+          "mass_protection_duration_range_upper": "Length: range to"
+        },
+        "data_description": {
+          "mass_protection_interval": "How long the floor may stay without heating before the protection warms it. Value of the home: {mass_protection_interval_home} h. From 0.5 to 24 h, in steps of 0.5.",
+          "mass_protection_interval_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {mass_protection_interval_range_lower_home} h. Same limits and step as the value.",
+          "mass_protection_interval_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {mass_protection_interval_range_upper_home} h. Same limits and step as the value.",
+          "mass_protection_duration": "Length of one protective heating; not shorter than the shortest heating pulse. Value of the home: {mass_protection_duration_home} min. From 5 to 60 min, in steps of 1.",
+          "mass_protection_duration_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {mass_protection_duration_range_lower_home} min. Same limits and step as the value.",
+          "mass_protection_duration_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {mass_protection_duration_range_upper_home} min. Same limits and step as the value."
+        }
+      },
+      "zone_model": {
+        "title": "Model and AI",
+        "description": "Own values of the zone \"{zone_name}\". An empty field takes the value of the home, named below the field. Submit keeps what you did not change and approves the whole group.",
+        "data": {
+          "heating_time": "Heating time",
+          "heating_time_range_lower": "Heating time: range from",
+          "heating_time_range_upper": "Heating time: range to",
+          "cooling_time": "Cooling time",
+          "cooling_time_range_lower": "Cooling time: range from",
+          "cooling_time_range_upper": "Cooling time: range to",
+          "prediction_horizon": "Prediction horizon",
+          "prediction_horizon_range_lower": "Prediction horizon: range from",
+          "prediction_horizon_range_upper": "Prediction horizon: range to",
+          "veto_threshold": "Veto threshold",
+          "veto_threshold_range_lower": "Veto threshold: range from",
+          "veto_threshold_range_upper": "Veto threshold: range to"
+        },
+        "data_description": {
+          "heating_time": "Time the floor takes to warm up. Value of the home: {heating_time_home} min. From 5 to 120 min, in steps of 1.",
+          "heating_time_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {heating_time_range_lower_home} min. Same limits and step as the value.",
+          "heating_time_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {heating_time_range_upper_home} min. Same limits and step as the value.",
+          "cooling_time": "Time the floor takes to cool down. Value of the home: {cooling_time_home} min. From 10 to 240 min, in steps of 1.",
+          "cooling_time_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {cooling_time_range_lower_home} min. Same limits and step as the value.",
+          "cooling_time_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {cooling_time_range_upper_home} min. Same limits and step as the value.",
+          "prediction_horizon": "How far ahead the regulator predicts. Value of the home: {prediction_horizon_home} min. From 30 to 180 min, in steps of 1.",
+          "prediction_horizon_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {prediction_horizon_range_lower_home} min. Same limits and step as the value.",
+          "prediction_horizon_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {prediction_horizon_range_upper_home} min. Same limits and step as the value.",
+          "veto_threshold": "How far below the setpoint the veto acts; 0 switches it off and it is not greater than the tolerance. Value of the home: {veto_threshold_home} °C. From 0 to 1 °C, in steps of 0.1.",
+          "veto_threshold_range_lower": "Lower end of the range the regulator tunes the value in. Value of the home: {veto_threshold_range_lower_home} °C. Same limits and step as the value.",
+          "veto_threshold_range_upper": "Upper end of the range the regulator tunes the value in. Value of the home: {veto_threshold_range_upper_home} °C. Same limits and step as the value."
+        }
       }
     },
     "error": {
@@ -363,6 +500,7 @@
       "not_a_number": "Enter a number.",
       "out_of_bounds": "Enter a value within the limits named below the field.",
       "reversed_range": "The upper end cannot be lower than the lower end of {reversed_range_limit}.",
+      "incomplete_range": "Enter both ends of the range, or leave both empty.",
       "value_out_of_range": "The value lies outside its range. The nearest end of the range is {value_out_of_range_limit}.",
       "range_excludes_value": "The range leaves out the value {range_excludes_value_limit}. Change the range or the value.",
       "safety_not_above_setpoint": "The safety limit must be higher than the setpoint of {safety_not_above_setpoint_limit} °C.",
@@ -380,7 +518,9 @@
       "moved_veto_above_tolerance_zone": "In the zone \"{moved_veto_above_tolerance_zone_zone}\" this range would move the threshold tuned by the regulator to {moved_veto_above_tolerance_zone_moved} °C, greater than the tolerance of {moved_veto_above_tolerance_zone_limit} °C."
     },
     "abort": {
-      "entry_not_loaded": "Predictive Regulator is not loaded, so nothing was changed. See the integration page for the reason."
+      "entry_not_loaded": "Predictive Regulator is not loaded, so nothing was changed. See the integration page for the reason.",
+      "no_zones": "There is no zone yet. Add a zone first.",
+      "zone_removed": "This zone does not exist any more, so nothing was changed."
     }
   },
   "services": {

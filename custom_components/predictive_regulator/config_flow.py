@@ -18,6 +18,7 @@ from .const import (
     ABORT_NO_ZONES,
     ABORT_NOT_ENOUGH_ZONES,
     ABORT_UNKNOWN_KIND,
+    ABORT_ZONE_REMOVED,
     CONF_CIRCUIT_ID,
     CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
@@ -46,6 +47,7 @@ from .const import (
     SUBENTRY_DEVICE,
     SUBENTRY_ROOM,
     SUBENTRY_ZONE,
+    ZONE_PARAMETER_ERRORS,
 )
 from .installation import (
     DEFAULT_SETTINGS,
@@ -87,12 +89,20 @@ if TYPE_CHECKING:
     from .parameters import ParameterDefinition
     from .registry import FieldError, ParameterEdit, RegistryState, SkippedPosition
 
-# Steps of the options flow. The step of a group of the home is the prefix and the
-# value of the group.
+# Steps of the options flow. The step of a group of the home or of a zone is the
+# prefix and the value of the group.
 _STEP_INIT: Final = "init"
 _STEP_SETPOINT: Final = "setpoint"
 _STEP_HOME: Final = "home"
+_STEP_ZONE: Final = "zone"
+_STEP_ZONE_GROUPS: Final = "zone_groups"
 _HOME_GROUP_PREFIX: Final = "home_"
+_ZONE_GROUP_PREFIX: Final = "zone_"
+
+# What the texts of the form of a zone name: the zone, and for every field the value
+# of the home, under the name of the field with this ending.
+_ZONE_NAME: Final = "zone_name"
+_HOME_VALUE_SUFFIX: Final = "_home"
 
 
 class PredictiveRegulatorConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -133,47 +143,66 @@ class PredictiveRegulatorConfigFlow(ConfigFlow, domain=DOMAIN):
         }
 
 
-def _shown_fields(
-    state: RegistryState, definitions: Iterable[ParameterDefinition]
+def _form_values(
+    state: RegistryState,
+    definitions: Iterable[ParameterDefinition],
+    zone_id: str | None,
 ) -> dict[str, float]:
-    """Return what a form of the home shows: the values and ranges in force."""
+    """Return what a form of a place shows, by field.
+
+    The home (zone_id None) shows the values and ranges in force, a zone only its own
+    ones: an empty field of a zone stands for the value of the home.
+    """
     shown: dict[str, float] = {}
     for definition in definitions:
         key = definition.key
-        shown[schema.parameter_field(key, Part.VALUE)] = state.value(key)
-        if (bounds := state.value_range(key)) is not None:
+        if zone_id is None:
+            value: float | None = state.value(key)
+            bounds = state.value_range(key)
+        elif (position := state.position(key, zone_id)) is not None:
+            value, bounds = position.value, position.value_range
+        else:
+            continue
+        if value is not None:
+            shown[schema.parameter_field(key, Part.VALUE)] = value
+        if bounds is not None:
             shown[schema.parameter_field(key, Part.LOWER)] = bounds.lower
             shown[schema.parameter_field(key, Part.UPPER)] = bounds.upper
     return shown
 
 
 def _edits(
-    state: RegistryState,
     definitions: Iterable[ParameterDefinition],
+    current: Mapping[str, float],
     shown: Mapping[str, float],
     entered: Mapping[str, object],
 ) -> list[ParameterEdit]:
     """Return the changes the administrator made to what the form showed.
 
     shown is what the form took from the registry when it was last shown, without what
-    was entered and refused. A field equal to it writes nothing, so it does not undo a
-    change made while the form was open. An end of a range left alone takes the current
-    one.
+    was entered and refused; current is the same now. A field equal to shown writes
+    nothing, so it does not undo a change made while the form was open. An end of a
+    range left alone takes the current one. A field missing on one side is empty.
     """
     edits: list[ParameterEdit] = []
     for definition in definitions:
         key = definition.key
+        fields = {
+            part: schema.parameter_field(key, part)
+            for part in schema.parameter_parts(definition)
+        }
         changed = {
             part: entered.get(field)
-            for part in schema.parameter_parts(definition)
-            if entered.get(field := schema.parameter_field(key, part)) != shown[field]
+            for part, field in fields.items()
+            if entered.get(field) != shown.get(field)
         }
         if Part.VALUE in changed:
             edits.append(ValueEdit(key, changed[Part.VALUE]))
-        current = state.value_range(key)
-        if current is not None and (Part.LOWER in changed or Part.UPPER in changed):
-            lower = changed.get(Part.LOWER, current.lower)
-            upper = changed.get(Part.UPPER, current.upper)
+        if Part.LOWER in changed or Part.UPPER in changed:
+            lower, upper = (
+                changed[part] if part in changed else current.get(fields[part])
+                for part in (Part.LOWER, Part.UPPER)
+            )
             edits.append(RangeEdit(key, lower, upper))
     return edits
 
@@ -208,13 +237,14 @@ def _damage_marks(
     """Return the errors of the fields whose stored value in a place is damaged.
 
     zone_id None is the home. A damaged position loses its value and its range, so
-    every field of the parameter has the error.
+    every field of the parameter has the error. A zone damaged as a whole is listed
+    with no parameter, so every field of it has the error.
     """
     damaged = {item.key for item in skipped if item.zone_id == zone_id}
     return {
         schema.parameter_field(item.key, part): ERROR_INVALID_STORED_VALUE
         for item in definitions
-        if item.key in damaged
+        if None in damaged or item.key in damaged
         for part in schema.parameter_parts(item)
     }
 
@@ -226,9 +256,11 @@ def _error_key(error: FieldError) -> str:
         # The value is wrong when it was entered or when the range would move it.
         about_value = error.part is Part.VALUE or error.moved is not None
         key = ERROR_VALUE_OUT_OF_RANGE if about_value else ERROR_RANGE_EXCLUDES_VALUE
-    if error.moved is not None:
-        key = f"{ERROR_MOVED_PREFIX}{key}"
-    return key if error.zone_id is None else f"{key}{ERROR_ZONE_SUFFIX}"
+    # A mistake in a number entered for a zone has no text of its own: the form of
+    # the zone names it.
+    if error.zone_id is not None and key in ZONE_PARAMETER_ERRORS:
+        key = f"{key}{ERROR_ZONE_SUFFIX}"
+    return key if error.moved is None else f"{ERROR_MOVED_PREFIX}{key}"
 
 
 def _field_errors(
@@ -251,7 +283,7 @@ def _field_errors(
             named[f"{key}_limit"] = f"{error.limit:g}"
         if error.moved is not None:
             named[f"{key}_moved"] = f"{error.moved:g}"
-        if error.zone_id is not None:
+        if error.zone_id is not None and key.endswith(ERROR_ZONE_SUFFIX):
             named[f"{key}_zone"] = zone_titles[error.zone_id]
         if field in shown:
             continue
@@ -263,8 +295,20 @@ def _field_errors(
     return shown, placeholders
 
 
+def _zone_placeholders(
+    state: RegistryState,
+    definitions: Iterable[ParameterDefinition],
+    zone_title: str,
+) -> dict[str, str]:
+    """Return what the texts of the form of a zone name besides the errors."""
+    home = _form_values(state, definitions, None)
+    return {_ZONE_NAME: zone_title} | {
+        f"{field}{_HOME_VALUE_SUFFIX}": f"{value:g}" for field, value in home.items()
+    }
+
+
 class PredictiveRegulatorOptionsFlow(OptionsFlow):
-    """Change the main setpoint or the parameters of the home.
+    """Change the main setpoint, or the parameters of the home or of a zone.
 
     A new setpoint is stored in the options, which fires the update listener of the
     entry and reloads it. Parameters are stored in the parameter registry; the flow
@@ -275,21 +319,39 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
     # What the open form of a group took from the registry when it was last shown, by
     # field. A field that comes back with another value was changed.
     _shown: dict[str, float]
+    # The zone chosen at the step of the zones.
+    _zone_id: str
 
     def _loaded_entry(self) -> PredictiveRegulatorConfigEntry | None:
         entry = schema.options_flow_entry(self)
         return entry if entry.state is ConfigEntryState.LOADED else None
 
-    def _menu(self, step_id: str, options: Sequence[str]) -> schema.FlowStep:
-        if self._loaded_entry() is None:
-            return schema.abort_options(self, ERROR_ENTRY_NOT_LOADED)
+    def _target(self, zone_id: str | None) -> PredictiveRegulatorConfigEntry | str:
+        """Return the entry to change, or why the flow ends without saving.
+
+        zone_id None is the home. The registry takes a submit with nothing changed
+        also for a zone that does not exist, so the zone is checked here.
+        """
+        entry = self._loaded_entry()
+        if entry is None:
+            return ERROR_ENTRY_NOT_LOADED
+        if zone_id is not None and zone_id not in schema.zone_titles(entry):
+            return ABORT_ZONE_REMOVED
+        return entry
+
+    def _menu(
+        self, step_id: str, options: Sequence[str], zone_id: str | None = None
+    ) -> schema.FlowStep:
+        target = self._target(zone_id)
+        if isinstance(target, str):
+            return schema.abort_options(self, target)
         return schema.show_options_menu(self, step_id, list(options))
 
     async def async_step_init(
         self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
         """Ask what to change."""
-        return self._menu(_STEP_INIT, (_STEP_SETPOINT, _STEP_HOME))
+        return self._menu(_STEP_INIT, (_STEP_SETPOINT, _STEP_HOME, _STEP_ZONE))
 
     async def async_step_setpoint(
         self, user_input: Mapping[str, object] | None = None
@@ -346,55 +408,122 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
         self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
         """Change the parameters of comfort of the home."""
-        return await self._async_home_group(ParameterGroup.COMFORT, user_input)
+        return await self._async_group(ParameterGroup.COMFORT, user_input, None)
 
     async def async_step_home_base(
         self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
         """Change the parameters of the basic control of the home."""
-        return await self._async_home_group(ParameterGroup.BASE, user_input)
+        return await self._async_group(ParameterGroup.BASE, user_input, None)
 
     async def async_step_home_valve(
         self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
         """Change the parameters of valves and safety of the home."""
-        return await self._async_home_group(ParameterGroup.VALVE, user_input)
+        return await self._async_group(ParameterGroup.VALVE, user_input, None)
 
     async def async_step_home_mass_protection(
         self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
         """Change the protection of the thermal mass of the home."""
-        return await self._async_home_group(ParameterGroup.MASS_PROTECTION, user_input)
+        return await self._async_group(ParameterGroup.MASS_PROTECTION, user_input, None)
 
     async def async_step_home_model(
         self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
         """Change the parameters of the model and the AI of the home."""
-        return await self._async_home_group(ParameterGroup.MODEL, user_input)
+        return await self._async_group(ParameterGroup.MODEL, user_input, None)
 
-    async def _async_home_group(
-        self, group: ParameterGroup, user_input: Mapping[str, object] | None
+    async def async_step_zone(
+        self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
-        """Show the form of a group of the home and store what was changed.
-
-        Submitting approves every parameter of the group, changed or not, which takes
-        its damaged stored value off the list.
-        """
+        """Ask which zone to change."""
         entry = self._loaded_entry()
         if entry is None:
             return schema.abort_options(self, ERROR_ENTRY_NOT_LOADED)
+        titles = schema.zone_titles(entry)
+        # A list without options refuses every value, so there is no form to show.
+        if not titles:
+            return schema.abort_options(self, ABORT_NO_ZONES)
+        if user_input is not None:
+            self._zone_id = _text(user_input, CONF_ZONE_ID)
+            return await self.async_step_zone_groups()
+        return schema.show_options_form(
+            self, _STEP_ZONE, schema.zone_choice_schema(titles), {}, {}
+        )
+
+    async def async_step_zone_groups(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Ask which group of parameters of the zone to change."""
+        groups = [f"{_ZONE_GROUP_PREFIX}{group.value}" for group in ParameterGroup]
+        return self._menu(_STEP_ZONE_GROUPS, groups, self._zone_id)
+
+    async def async_step_zone_comfort(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Change the parameters of comfort of the zone."""
+        return await self._async_group(
+            ParameterGroup.COMFORT, user_input, self._zone_id
+        )
+
+    async def async_step_zone_base(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Change the parameters of the basic control of the zone."""
+        return await self._async_group(ParameterGroup.BASE, user_input, self._zone_id)
+
+    async def async_step_zone_valve(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Change the parameters of valves and safety of the zone."""
+        return await self._async_group(ParameterGroup.VALVE, user_input, self._zone_id)
+
+    async def async_step_zone_mass_protection(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Change the protection of the thermal mass of the zone."""
+        return await self._async_group(
+            ParameterGroup.MASS_PROTECTION, user_input, self._zone_id
+        )
+
+    async def async_step_zone_model(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Change the parameters of the model and the AI of the zone."""
+        return await self._async_group(ParameterGroup.MODEL, user_input, self._zone_id)
+
+    async def _async_group(
+        self,
+        group: ParameterGroup,
+        user_input: Mapping[str, object] | None,
+        zone_id: str | None,
+    ) -> schema.FlowStep:
+        """Show the form of a group of a place and store what was changed.
+
+        zone_id None is the home. A zone has no field for a parameter of the home only.
+        Submitting approves every parameter of the form, changed or not, which takes
+        its damaged stored value off the list.
+        """
+        entry = self._target(zone_id)
+        if isinstance(entry, str):
+            return schema.abort_options(self, entry)
         # Read at every step: a reload gives the entry a new registry.
         registry = entry.runtime_data.parameters
-        definitions = [item for item in PARAMETERS.values() if item.group is group]
+        definitions = [
+            item
+            for item in PARAMETERS.values()
+            if item.group is group and (zone_id is None or not item.home_only)
+        ]
+        titles = schema.zone_titles(entry)
         refused: dict[str, str] = {}
         placeholders: dict[str, str] | None = None
-        current = _shown_fields(registry.state, definitions)
+        current = _form_values(registry.state, definitions, zone_id)
         suggested: Mapping[str, object] = current
         if user_input is not None:
-            titles = schema.zone_titles(entry)
             rejection = await registry.async_change_by_administrator(
-                _edits(registry.state, definitions, self._shown, user_input),
-                zone_id=None,
+                _edits(definitions, current, self._shown, user_input),
+                zone_id=zone_id,
                 setpoint=effective_setpoint(schema.entry_options(entry)),
                 zone_ids=titles,
                 confirmed=[item.key for item in definitions],
@@ -406,11 +535,16 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
             suggested = _refilled(self._shown, current, user_input)
         self._shown = current
         # A mark stays until a submit is saved; an error of the field itself wins.
-        errors = _damage_marks(registry.skipped, definitions, None) | refused
+        errors = _damage_marks(registry.skipped, definitions, zone_id) | refused
+        prefix = _HOME_GROUP_PREFIX
+        if zone_id is not None:
+            prefix = _ZONE_GROUP_PREFIX
+            named = _zone_placeholders(registry.state, definitions, titles[zone_id])
+            placeholders = named | (placeholders or {})
         return schema.show_options_form(
             self,
-            f"{_HOME_GROUP_PREFIX}{group.value}",
-            schema.parameter_schema(definitions),
+            f"{prefix}{group.value}",
+            schema.parameter_schema(definitions, optional=zone_id is not None),
             suggested,
             errors,
             placeholders,

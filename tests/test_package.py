@@ -22,6 +22,7 @@ from custom_components.predictive_regulator.const import (
     ABORT_NO_ZONES,
     ABORT_NOT_ENOUGH_ZONES,
     ABORT_UNKNOWN_KIND,
+    ABORT_ZONE_REMOVED,
     CONF_CIRCUIT_ID,
     CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
@@ -249,30 +250,51 @@ def _assert_options_texts(translations: dict[str, object]) -> None:
     options = _table(translations, "options")
     steps = _table(options, "step")
     groups = [f"home_{group.value}" for group in ParameterGroup]
-    assert set(steps) == {"init", "setpoint", "home", *groups}
+    zone_groups = [f"zone_{group.value}" for group in ParameterGroup]
+    assert set(steps) == {
+        "init",
+        "setpoint",
+        "home",
+        "zone",
+        "zone_groups",
+        *groups,
+        *zone_groups,
+    }
     for step_id in steps:
         assert _table(steps, step_id)["title"]
-    _assert_texts(_table(_table(steps, "init"), "menu_options"), {"setpoint", "home"})
+    _assert_texts(
+        _table(_table(steps, "init"), "menu_options"), {"setpoint", "home", "zone"}
+    )
     _assert_texts(_table(_table(steps, "home"), "menu_options"), set(groups))
+    _assert_texts(
+        _table(_table(steps, "zone_groups"), "menu_options"), set(zone_groups)
+    )
+    _assert_texts(_table(_table(steps, "zone"), "data"), {CONF_ZONE_ID})
     setpoint = _table(steps, "setpoint")
     _assert_texts(_table(setpoint, "data"), {CONF_SETPOINT})
     _assert_texts(_table(setpoint, "data_description"), {CONF_SETPOINT})
 
     # A parameter added to the catalog fails here until it has its texts.
     for group in ParameterGroup:
-        fields: set[str] = set()
-        for key, definition in PARAMETERS.items():
-            if definition.group is not group:
-                continue
-            fields.add(key)
-            if definition.learning is not None:
-                fields |= {f"{key}_range_lower", f"{key}_range_upper"}
-        step = _table(steps, f"home_{group.value}")
-        _assert_texts(_table(step, "data"), fields)
-        _assert_texts(_table(step, "data_description"), fields)
+        for place in ("home", "zone"):
+            fields: set[str] = set()
+            for key, definition in PARAMETERS.items():
+                if definition.group is not group:
+                    continue
+                if place == "zone" and definition.home_only:
+                    continue
+                fields.add(key)
+                if definition.learning is not None:
+                    fields |= {f"{key}_range_lower", f"{key}_range_upper"}
+            step = _table(steps, f"{place}_{group.value}")
+            _assert_texts(_table(step, "data"), fields)
+            _assert_texts(_table(step, "data_description"), fields)
 
     _assert_texts(_table(options, "error"), set(OPTIONS_ERRORS))
-    _assert_texts(_table(options, "abort"), {ERROR_ENTRY_NOT_LOADED})
+    _assert_texts(
+        _table(options, "abort"),
+        {ERROR_ENTRY_NOT_LOADED, ABORT_NO_ZONES, ABORT_ZONE_REMOVED},
+    )
 
 
 @pytest.mark.parametrize("key", list(PARAMETERS))
@@ -300,19 +322,55 @@ def test_text_below_a_field_names_the_limits_and_the_step_of_the_catalog(
     )
 
 
+def _placeholders(text: object) -> set[str]:
+    """Return the names a text asks the flow for."""
+    assert isinstance(text, str)
+    return {part.split("}")[0] for part in text.split("{")[1:]}
+
+
+@pytest.mark.parametrize(
+    "key", [key for key, item in PARAMETERS.items() if not item.home_only]
+)
+def test_text_below_a_field_of_a_zone_names_the_value_of_the_home(key: str) -> None:
+    """An empty field shows nothing else; the limits stay named as in the home."""
+    definition = PARAMETERS[key]
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    steps = _table(_table(translations, "options"), "step")
+    home = _table(steps, f"home_{definition.group.value}")
+    zone = _table(steps, f"zone_{definition.group.value}")
+    fields = [key]
+    if definition.learning is not None:
+        fields += [f"{key}_range_lower", f"{key}_range_upper"]
+
+    assert _placeholders(zone["description"]) == {"zone_name"}
+    for field in fields:
+        text = _table(zone, "data_description")[field]
+        assert _placeholders(text) == {f"{field}_home"}
+        assert isinstance(text, str)
+        assert _table(zone, "data")[field] == _table(home, "data")[field]
+        home_text = _table(home, "data_description")[field]
+        assert isinstance(home_text, str)
+        # The same sentences as in the home, with the value of the home between.
+        before, value, after = text.partition(" Value of the home: ")
+        assert value
+        assert home_text.startswith(before)
+        assert home_text.endswith(after[after.index(". ") + 1 :])
+
+
 @pytest.mark.parametrize("key", OPTIONS_ERRORS)
 def test_error_text_names_only_what_the_flow_gives(key: str) -> None:
     """The panel shows no text for an error that names a placeholder it did not get."""
     translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
     text = _table(_table(translations, "options"), "error")[key]
     assert isinstance(text, str)
-    named = {part.split("}")[0] for part in text.split("{")[1:]}
+    named = _placeholders(text)
     plain = (
         "not_on_step",
         "invalid_stored_value",
         "refused_too",
         "not_a_number",
         "out_of_bounds",
+        "incomplete_range",
     )
 
     if key == "setpoint_not_below_safety_limit":

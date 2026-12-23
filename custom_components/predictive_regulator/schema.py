@@ -125,14 +125,28 @@ def _parameter_selector(definition: ParameterDefinition) -> selector.NumberSelec
 
 
 def parameter_schema(
-    definitions: Iterable[ParameterDefinition],
+    definitions: Iterable[ParameterDefinition], *, optional: bool
 ) -> probatio.Schema:
-    """Return the form of a group of parameters; values come as suggestions."""
+    """Return the form of a group of parameters; values come as suggestions.
+
+    The fields of a zone are optional, with no default: only then does a cleared field
+    send no key.
+    """
     fields: dict[probatio.Marker, object] = {}
     for definition in definitions:
         number = _parameter_selector(definition)
         for part in parameter_parts(definition):
-            fields[probatio.Required(parameter_field(definition.key, part))] = number
+            name = parameter_field(definition.key, part)
+            marker = probatio.Optional(name) if optional else probatio.Required(name)
+            fields[marker] = number
+    return probatio.Schema(fields)
+
+
+def zone_choice_schema(zone_names: Mapping[str, str]) -> probatio.Schema:
+    """Return the choice of the zone to set; zone_names maps subentry_id to title."""
+    fields: dict[probatio.Marker, object] = {
+        probatio.Required(CONF_ZONE_ID): _item_selector(zone_names)
+    }
     return probatio.Schema(fields)
 
 
