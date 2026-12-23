@@ -1,7 +1,6 @@
 """Constants of the Predictive Regulator integration."""
 
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
@@ -13,8 +12,16 @@ DOMAIN: Final = "predictive_regulator"
 # because a manual install skips the threshold of the Marketplace.
 MIN_HA_VERSION: Final = "2026.12.0"
 
-# Interval of the control cycle. The parameter registry will replace this constant.
-CYCLE_INTERVAL: Final = timedelta(minutes=5)
+# --- Parameter registry file (.storage) -------------------------------------------
+
+PARAMETERS_STORE_KEY: Final = f"{DOMAIN}.parameters"
+# A file of a higher version stops the start and stays as it is.
+PARAMETERS_STORE_VERSION: Final = 1
+
+# Translation keys of the errors of the setup of the entry.
+ERROR_NEWER_PARAMETER_FILE: Final = "newer_parameter_file"
+ERROR_PARAMETER_FILE: Final = "parameter_file_error"
+SETUP_ERRORS: Final = (ERROR_NEWER_PARAMETER_FILE, ERROR_PARAMETER_FILE)
 
 ISSUE_UNSUPPORTED_HA_VERSION: Final = "unsupported_ha_version"
 

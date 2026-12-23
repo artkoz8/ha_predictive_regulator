@@ -9,7 +9,8 @@ the integration that uses ``cast``.
 
 The forms and the schemas of the service actions are built here too, from probatio,
 which Home Assistant's API expects. The entity registry is read here as well, into
-the plain data the rules of the model take.
+the plain data the rules of the model take. The data of the parameter registry file
+and its storage are defined here too.
 """
 
 from typing import TYPE_CHECKING, TypedDict, cast
@@ -17,6 +18,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 import probatio
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
+from homeassistant.helpers.storage import Store
 
 from .const import (
     CONF_CIRCUIT_ID,
@@ -30,6 +32,8 @@ from .const import (
     CONF_ZONE_B,
     CONF_ZONE_ID,
     DOMAIN,
+    PARAMETERS_STORE_KEY,
+    PARAMETERS_STORE_VERSION,
     SETPOINT_LIMITS,
     SETTING_STEP,
     SETTINGS_LIMITS,
@@ -50,6 +54,8 @@ if TYPE_CHECKING:
 
     from . import PredictiveRegulatorConfigEntry
     from .const import SettingLimits
+    from .parameters import Bounds
+    from .registry import Position, RegistryState, SkippedPosition
 
 
 class FlowStep(TypedDict, total=False):
@@ -300,6 +306,132 @@ def loaded_entry(hass: HomeAssistant) -> PredictiveRegulatorConfigEntry | None:
 def service_setpoint(call: ServiceCall) -> float:
     """Return the setpoint of a call that passed set_setpoint_schema."""
     return cast("Mapping[str, float]", call.data)[CONF_SETPOINT]
+
+
+# --- Parameter registry file -------------------------------------------------
+
+# The written form; registry.read_state() takes apart what comes back, so nothing
+# here is trusted on reading.
+
+
+class StoredPosition(TypedDict):
+    """Own value and range of one parameter in one place."""
+
+    value: float | None
+    range: list[float] | None
+    value_source: str | None
+    range_source: str | None
+    changed_at: str
+    changed_version: int
+
+
+class StoredRecord(TypedDict):
+    """One change of the history."""
+
+    version: int
+    time: str
+    key: str | None
+    zone_id: str | None
+    old_value: float | None
+    new_value: float | None
+    old_range: list[float] | None
+    new_range: list[float] | None
+    source: str
+
+
+class StoredSkipped(TypedDict):
+    """A damaged position the administrator has not approved yet."""
+
+    key: str | None
+    zone_id: str | None
+    raw: object
+
+
+class StoredRegistry(TypedDict):
+    """Data of the registry file; every section is there, also an empty one."""
+
+    registry_id: str
+    version: int
+    home: dict[str, StoredPosition]
+    zones: dict[str, dict[str, StoredPosition]]
+    history: list[StoredRecord]
+    skipped: list[StoredSkipped]
+    # Name of the damaged file the registry replaced, until the home is approved.
+    rebuilt_from: str | None
+
+
+def parameter_store(hass: HomeAssistant) -> Store[StoredRegistry]:
+    """Return the storage of the parameter registry."""
+    # The bound of the type variable of Store carries Any.
+    return cast(
+        "Store[StoredRegistry]",
+        Store(hass, PARAMETERS_STORE_VERSION, PARAMETERS_STORE_KEY, atomic_writes=True),
+    )
+
+
+async def async_load_stored(store: Store[StoredRegistry]) -> object:
+    """Return the data of the file, which may be anything: HA does not check it."""
+    return await store.async_load()
+
+
+def _stored_bounds(bounds: Bounds | None) -> list[float] | None:
+    return None if bounds is None else [bounds.lower, bounds.upper]
+
+
+def _stored_positions(
+    positions: Mapping[str, Position],
+) -> dict[str, StoredPosition]:
+    return {
+        key: StoredPosition(
+            value=position.value,
+            range=_stored_bounds(position.value_range),
+            value_source=(
+                None if position.value_source is None else position.value_source.value
+            ),
+            range_source=(
+                None if position.range_source is None else position.range_source.value
+            ),
+            changed_at=position.changed_at.isoformat(),
+            changed_version=position.changed_version,
+        )
+        for key, position in positions.items()
+    }
+
+
+def stored_registry(
+    state: RegistryState,
+    skipped: Iterable[SkippedPosition],
+    rebuilt_from: str | None,
+) -> StoredRegistry:
+    """Return the registry as the data of its file."""
+    return StoredRegistry(
+        registry_id=state.registry_id,
+        version=state.version,
+        home=_stored_positions(state.home),
+        zones={
+            zone_id: _stored_positions(positions)
+            for zone_id, positions in state.zones.items()
+        },
+        history=[
+            StoredRecord(
+                version=record.version,
+                time=record.time.isoformat(),
+                key=record.key,
+                zone_id=record.zone_id,
+                old_value=record.old_value,
+                new_value=record.new_value,
+                old_range=_stored_bounds(record.old_range),
+                new_range=_stored_bounds(record.new_range),
+                source=record.source.value,
+            )
+            for record in state.history
+        ],
+        skipped=[
+            StoredSkipped(key=item.key, zone_id=item.zone_id, raw=item.raw)
+            for item in skipped
+        ],
+        rebuilt_from=rebuilt_from,
+    )
 
 
 # --- Flow results ------------------------------------------------------------

@@ -18,7 +18,6 @@ from custom_components.predictive_regulator.const import (
     CONF_OFFSET_LOWER,
     CONF_OFFSET_UPPER,
     CONF_SETPOINT,
-    CYCLE_INTERVAL,
     DOMAIN,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
@@ -32,6 +31,8 @@ from custom_components.predictive_regulator.models import (
     ItemKind,
     RegulatorSettings,
 )
+from custom_components.predictive_regulator.parameters import PARAMETERS
+from custom_components.predictive_regulator.registry import ValueEdit
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
@@ -40,6 +41,10 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from custom_components.predictive_regulator import PredictiveRegulatorConfigEntry
+    from custom_components.predictive_regulator.parameter_store import ParameterRegistry
+
+# The interval of the cycle of an entry with no own parameters.
+CYCLE = timedelta(minutes=PARAMETERS["cycle_interval"].default)
 
 
 class FlowOutcome(TypedDict, total=False):
@@ -214,12 +219,12 @@ async def test_cycle_runs_once_per_interval(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """No run before the interval, one at it, three after three intervals."""
-    assert timedelta(minutes=5) == CYCLE_INTERVAL
+    assert timedelta(minutes=5) == CYCLE
     assert await hass.config_entries.async_setup(config_entry.entry_id) is True
     await hass.async_block_till_done()
     runtime = config_entry.runtime_data
 
-    await _advance(hass, freezer, CYCLE_INTERVAL - timedelta(seconds=1))
+    await _advance(hass, freezer, CYCLE - timedelta(seconds=1))
     assert runtime.cycle_count == 0
     assert runtime.last_cycle_at is None
 
@@ -227,8 +232,8 @@ async def test_cycle_runs_once_per_interval(
     assert runtime.cycle_count == 1
     assert runtime.last_cycle_at == dt_util.utcnow()
 
-    await _advance(hass, freezer, CYCLE_INTERVAL)
-    await _advance(hass, freezer, CYCLE_INTERVAL)
+    await _advance(hass, freezer, CYCLE)
+    await _advance(hass, freezer, CYCLE)
     assert runtime.cycle_count == 3
     assert runtime.last_cycle_at == dt_util.utcnow()
 
@@ -241,7 +246,7 @@ async def test_no_entities_and_no_issue_after_cycle(
     """The integration creates no entities or states, also after a cycle ran."""
     assert await hass.config_entries.async_setup(config_entry.entry_id) is True
     await hass.async_block_till_done()
-    await _advance(hass, freezer, CYCLE_INTERVAL)
+    await _advance(hass, freezer, CYCLE)
     assert config_entry.runtime_data.cycle_count == 1
 
     entity_registry = er.async_get(hass)
@@ -265,7 +270,7 @@ async def test_unload_stops_cycle_and_drops_runtime_data(
     assert await hass.config_entries.async_setup(config_entry.entry_id) is True
     await hass.async_block_till_done()
     runtime = config_entry.runtime_data
-    await _advance(hass, freezer, CYCLE_INTERVAL)
+    await _advance(hass, freezer, CYCLE)
     assert runtime.cycle_count == 1
 
     assert await hass.config_entries.async_unload(config_entry.entry_id) is True
@@ -274,7 +279,7 @@ async def test_unload_stops_cycle_and_drops_runtime_data(
     assert config_entry.state is ConfigEntryState.NOT_LOADED
     assert not hasattr(config_entry, "runtime_data")
     for _ in range(3):
-        await _advance(hass, freezer, CYCLE_INTERVAL)
+        await _advance(hass, freezer, CYCLE)
     assert runtime.cycle_count == 1
 
 
@@ -287,7 +292,7 @@ async def test_reload_starts_new_counter_with_single_timer(
     assert await hass.config_entries.async_setup(config_entry.entry_id) is True
     await hass.async_block_till_done()
     old_runtime = config_entry.runtime_data
-    await _advance(hass, freezer, CYCLE_INTERVAL)
+    await _advance(hass, freezer, CYCLE)
     assert old_runtime.cycle_count == 1
 
     assert await hass.config_entries.async_reload(config_entry.entry_id) is True
@@ -298,9 +303,137 @@ async def test_reload_starts_new_counter_with_single_timer(
     assert new_runtime is not old_runtime
     assert new_runtime.cycle_count == 0
 
-    await _advance(hass, freezer, CYCLE_INTERVAL)
+    await _advance(hass, freezer, CYCLE)
     assert new_runtime.cycle_count == 1
     assert old_runtime.cycle_count == 1
+
+
+async def _set_parameter(
+    hass: HomeAssistant, registry: ParameterRegistry, key: str, value: float
+) -> None:
+    """Change a parameter of the home, as a form will."""
+    assert (
+        await registry.async_change_by_administrator(
+            (ValueEdit(key, value),), zone_id=None, setpoint=23.5, zone_ids=()
+        )
+        is None
+    )
+    await hass.async_block_till_done()
+
+
+async def _run_minutes(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, minutes: int
+) -> None:
+    """Let time pass minute by minute, so that no run of a timer is merged."""
+    for _ in range(minutes):
+        await _advance(hass, freezer, timedelta(minutes=1))
+
+
+async def test_new_interval_replaces_the_timer_at_once(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The new interval counts from the change and the old timer is gone."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id) is True
+    await hass.async_block_till_done()
+    runtime = config_entry.runtime_data
+    await _run_minutes(hass, freezer, 3)
+
+    await _set_parameter(hass, runtime.parameters, "cycle_interval", 1.0)
+
+    # No reload: the same runtime keeps running.
+    assert config_entry.runtime_data is runtime
+    await _advance(hass, freezer, timedelta(seconds=59))
+    assert runtime.cycle_count == 0
+    await _advance(hass, freezer, timedelta(seconds=1))
+    assert runtime.cycle_count == 1
+    # The first timer would have run in the second of these minutes.
+    await _run_minutes(hass, freezer, 4)
+    assert runtime.cycle_count == 5
+
+
+async def test_interval_changed_twice_keeps_one_timer(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Only the last interval runs the cycle."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id) is True
+    await hass.async_block_till_done()
+    runtime = config_entry.runtime_data
+
+    await _set_parameter(hass, runtime.parameters, "cycle_interval", 1.0)
+    await _set_parameter(hass, runtime.parameters, "cycle_interval", 15.0)
+
+    await _run_minutes(hass, freezer, 14)
+    assert runtime.cycle_count == 0
+    await _run_minutes(hass, freezer, 1)
+    assert runtime.cycle_count == 1
+    await _run_minutes(hass, freezer, 15)
+    assert runtime.cycle_count == 2
+
+
+async def test_change_of_another_parameter_keeps_the_timer(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The next run stays where it was."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id) is True
+    await hass.async_block_till_done()
+    runtime = config_entry.runtime_data
+    await _run_minutes(hass, freezer, 4)
+
+    await _set_parameter(hass, runtime.parameters, "tolerance", 0.7)
+
+    await _run_minutes(hass, freezer, 1)
+    assert runtime.cycle_count == 1
+
+
+async def test_reload_starts_with_the_stored_interval(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The interval of the file runs the cycle of the next setup."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id) is True
+    await hass.async_block_till_done()
+    await _set_parameter(
+        hass, config_entry.runtime_data.parameters, "cycle_interval", 2.0
+    )
+
+    assert await hass.config_entries.async_reload(config_entry.entry_id) is True
+    await hass.async_block_till_done()
+
+    runtime = config_entry.runtime_data
+    await _run_minutes(hass, freezer, 1)
+    assert runtime.cycle_count == 0
+    await _run_minutes(hass, freezer, 3)
+    assert runtime.cycle_count == 2
+
+
+async def test_no_cycle_after_unload_also_when_the_interval_changed(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Unload cancels the current timer, and a held registry starts no new one."""
+    assert await hass.config_entries.async_setup(config_entry.entry_id) is True
+    await hass.async_block_till_done()
+    runtime = config_entry.runtime_data
+    await _set_parameter(hass, runtime.parameters, "cycle_interval", 1.0)
+    await _run_minutes(hass, freezer, 1)
+    assert runtime.cycle_count == 1
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id) is True
+    await hass.async_block_till_done()
+
+    await _run_minutes(hass, freezer, 3)
+    assert runtime.cycle_count == 1
+    await _set_parameter(hass, runtime.parameters, "cycle_interval", 2.0)
+    await _run_minutes(hass, freezer, 5)
+    assert runtime.cycle_count == 1
 
 
 @pytest.mark.parametrize(
@@ -356,7 +489,7 @@ async def test_too_old_ha_does_not_start_and_reports_issue(
         "current_version": running_version,
     }
 
-    await _advance(hass, freezer, CYCLE_INTERVAL)
+    await _advance(hass, freezer, CYCLE)
     assert not hasattr(config_entry, "runtime_data")
 
 

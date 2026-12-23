@@ -34,7 +34,6 @@ from custom_components.predictive_regulator.const import (
     CONF_ZONE_A,
     CONF_ZONE_B,
     CONF_ZONE_ID,
-    CYCLE_INTERVAL,
     DOMAIN,
     ISSUE_UNSUPPORTED_HA_VERSION,
     SUBENTRY_CIRCUIT,
@@ -43,6 +42,7 @@ from custom_components.predictive_regulator.const import (
     SUBENTRY_ROOM,
     SUBENTRY_ZONE,
 )
+from custom_components.predictive_regulator.parameters import PARAMETERS
 
 if TYPE_CHECKING:
     from collections.abc import Coroutine
@@ -61,6 +61,9 @@ TRANSLATIONS = (
     / "translations"
     / "en.json"
 )
+
+# The interval of the cycle of an entry with no own parameters.
+CYCLE = timedelta(minutes=PARAMETERS["cycle_interval"].default)
 
 # The key and the placeholders of the issue of an item, by the id of the issue.
 type Issues = dict[str, tuple[str, dict[str, str]]]
@@ -248,7 +251,7 @@ async def test_consistent_installation_has_no_issue_and_no_entity(
 ) -> None:
     """Every item is in the model, nothing is reported and nothing is created."""
     await _setup(hass, config_entry, _installation(hass))
-    freezer.tick(CYCLE_INTERVAL + timedelta(seconds=1))
+    freezer.tick(CYCLE + timedelta(seconds=1))
     async_fire_time_changed(hass, dt_util.utcnow())
     await hass.async_block_till_done()
 

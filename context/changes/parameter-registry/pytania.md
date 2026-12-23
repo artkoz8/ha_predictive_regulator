@@ -131,3 +131,92 @@
 - **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
 - **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
 - **Zapisano w**: —
+
+### P9 — Co zrobić, gdy integracja przeładuje się w trakcie zapisu ustawień
+
+- **Status**: zamknięte
+- **Krok**: phase-review p3
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 3 z 6 (trwały zapis ustawień i odstęp cyklu), pierwsza z czterech uwag z przeglądu kodu. Zmiana nastawy albo strefy przeładowuje integrację, a przeładowanie nie czeka na zapis pliku, który jeszcze trwa (`custom_components/predictive_regulator/__init__.py:389`). Przykład: administrator obniża granicę bezpieczeństwa do 24,0 °C i w tej samej chwili integracja się przeładowuje. Wczytuje jeszcze stary plik z 26,5 °C, a następna zmiana ustawień kasuje 24,0 bez żadnego błędu. Recenzent odtworzył to w próbie, w której zapis i przeładowanie ruszały razem: zginęło 29 zmian na 30. Dziś nikt tego nie zobaczy, bo formularz zmiany parametrów powstaje dopiero w następnej fazie. Co ma się dziać, gdy integracja przeładuje się w trakcie zapisu?
+- **Opcje**:
+  - A: Przeładowanie czeka na koniec zapisu, a zerwane połączenie z przeglądarką zapisu nie przerywa. Nie dochodzą żadne dodatkowe zapisy na dysk. Zapis, który się nie udał, nie jest ponawiany. Zmienia `parameter_store.py`, `__init__.py` i testy.
+  - B: Przed każdym przeładowaniem plik zapisuje się jeszcze raz. To jedna linia kodu, która ponawia też zapis nieudany wcześniej, ale każde przeładowanie pisze na dysk, a po zerwanym połączeniu dwa zapisy mogą iść równolegle i starszy może wygrać. Zmienia `__init__.py` i testy.
+  - Rekomendacja: opcja A, bo usuwa przyczynę zamiast ją przykrywać, a według raportu przeglądu przeszła na kopii wszystkie próby: przeładowanie, usunięcie integracji i zerwane połączenie. Przeładowanie trwa wtedy dłużej o czas trwającego zapisu. Przegrywa, gdy ważniejsze jest ponowienie zapisu, który wcześniej się nie udał.
+- **Odpowiedź**: „Czeka na koniec zapisu” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: parameter_store.py i __init__.py (kod fazy 3); reviews/impl-review-phase-3.md
+
+### P10 — Czy ostrzegać o powrocie do wartości domyślnych także przy pełnym dysku
+
+- **Status**: zamknięte
+- **Krok**: phase-review p3
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: (Wersja druga, pierwsza była niejasna.) Zmiana `parameter-registry`, faza 3 z 6: zapis ustawień regulatora na dysku. Gdy plik z ustawieniami się uszkodzi, regulator wraca do wartości domyślnych i ma o tym ostrzec w panelu. Jest jeden rzadki wyjątek: plik jest uszkodzony, a dysk jednocześnie pełny. Po ponownym uruchomieniu HA regulator nadal używa wartości domyślnych, ale ostrzeżenia w panelu już nie będzie (`custom_components/predictive_regulator/parameter_store.py:281-283`). Przykład: ustawiona granica bezpieczeństwa 24,0 °C zmienia się w 26,5 °C i nikt o tym nie wie. Czy dopilnować ostrzeżenia także w tym przypadku?
+- **Opcje**:
+  - A: Tak, dopilnować. Ostrzeżenie wraca po każdym uruchomieniu HA, dopóki nowy plik się nie zapisze. Uszkodzony plik zostaje do tego czasu na swoim miejscu. Zmienia `parameter_store.py`, testy i jedno zdanie w `plan.md`.
+  - B: Nie, zostawić jak jest. W tym jednym przypadku ślad zostaje tylko w dzienniku HA, a ograniczenie trafia do `docs/adr/0003-rejestr-parametrow-pracy.md`. Kod się nie zmienia.
+  - Rekomendacja: opcja A, bo poprawka jest mała, a bez niej ochrona domu słabnie po cichu. Przegrywa, gdy nie warto dokładać kodu dla dwóch awarii naraz; przy dysku pełnym na stałe każdy start dokłada też kolejną nazwę uszkodzonego pliku.
+- **Odpowiedź**: „Tak, ostrzegać” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 doprecyzowano (właściciel: pytanie i odpowiedzi niejasne), 2026-12-23 odpowiedziano
+- **Zapisano w**: plan.md: faza 3, magazyn rejestru; reviews/impl-review-phase-3.md
+
+### P11 — Co pokazać po zapisie ustawienia, gdy zawiedzie coś obok
+
+- **Status**: zamknięte
+- **Krok**: phase-review p3
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 3 z 6: zapis ustawień regulatora na dysku. Po każdej zmianie ustawienia regulator powiadamia swoje inne części, na przykład zegar cyklu, a w przyszłości zgłoszenia w Naprawach. Dziś błąd programu w takiej części przerywa zapis: nowe ustawienie działa do restartu HA, a potem znika (`custom_components/predictive_regulator/parameter_store.py:203-205`). To poprawiamy w obu opcjach, ustawienie zapisze się zawsze. Do ustalenia zostaje, co zobaczy administrator w formularzu, gdy ustawienie się zapisało, a zawiodła inna część. Realnego błędu tego rodzaju dziś nie ma, recenzent wywołał go sztucznie. Co pokazać?
+- **Opcje**:
+  - A: Pokazać, że zapis się udał. Błąd trafia do dziennika HA, a pozostałe części dostają nową wartość. Zmienia `parameter_store.py` i testy.
+  - B: Pokazać błąd. Administrator od razu widzi, że coś zawiodło, ale formularz wygląda na nieudany, choć ustawienie jest zapisane, a części powiadamiane później nie dostają nowej wartości. Zmienia `parameter_store.py` i testy.
+  - Rekomendacja: opcja A, bo formularz mówi wtedy prawdę o zapisie, a awaria jednej części nie psuje pozostałych; HA robi tak samo we własnym kodzie. Przegrywa, gdy administrator ma od razu wiedzieć o każdym błędzie, bez zaglądania do dziennika.
+- **Odpowiedź**: „Zapis udany” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: parameter_store.py (kod fazy 3); reviews/impl-review-phase-3.md
+
+### P12 — Czy obsługiwać plik ustawień wgrany przy działającym HA
+
+- **Status**: zamknięte
+- **Krok**: phase-review p3
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 3 z 6: zapis ustawień regulatora na dysku, ostatnia uwaga z przeglądu kodu. Ktoś przywraca plik ustawień regulatora z kopii: wgrywa go ręcznie do katalogu HA, gdy HA działa, i dopiero potem dodaje integrację. HA sprawdza, jakie pliki istnieją, tylko przy swoim starcie, więc nie widzi wgranego pliku. Integracja uznaje wtedy dobry plik za uszkodzony, odkłada go pod inną nazwą i startuje z wartościami domyślnymi (`custom_components/predictive_regulator/parameter_store.py:273-281`). Plik nie ginie, a ostrzeżenie w panelu powstanie w ostatniej fazie. Przy zatrzymanym HA wgranie działa poprawnie. Czy obsługiwać też wgranie przy działającym HA?
+- **Opcje**:
+  - A: Nie obsługiwać. Plik wgrywa się przy zatrzymanym HA, a kod zostaje bez zmian. Decyzja trafia do raportu przeglądu jako świadoma.
+  - B: Obsłużyć. Integracja przed odłożeniem pliku sama czyta go z dysku, więc wgrany plik zadziała od razu. Zmienia `parameter_store.py` i testy, powtarza część odczytu, który robi HA, i nikt tej poprawki jeszcze nie próbował.
+  - Rekomendacja: opcja A, bo przypadek wymaga ręcznego wgrania pliku w złej chwili, a dane da się odzyskać z odłożonego pliku. Przegrywa, gdy ręczne przenoszenie ustawień między instalacjami ma być zwykłą czynnością.
+- **Odpowiedź**: „Nie obsługiwać” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: reviews/impl-review-phase-3.md: Świadome decyzje
+
+### P13 — Commit trwałego zapisu ustawień i odstępu cyklu
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 3 z 6 (trwały zapis ustawień regulatora na dysku i odstęp cyklu brany z ustawień) jest gotowa i przejrzana. Lint, format, typy, 717 testów i kontrola integracji narzędziem HA są zielone dla tego samego kodu. Test ręczny w testowym HA potwierdził, że integracja startuje bez pliku ustawień i z uszkodzonym plikiem, a plik z nowszej wersji integracji zatrzymuje start z czytelnym komunikatem i zostaje nietknięty. Trzy rzeczy do wiadomości. Wykonawca dodał jedną zmianę spoza opisu poprawek: przerwany start integracji też czeka na koniec zapisu. Na dysku, który nie obsługuje twardych dowiązań, ostrzeżenie o uszkodzonym pliku nadal ginie, gdy nie uda się zapisać nowego pliku, a na Raspberry Pi nikt tego nie sprawdził. Ostrzeżenie w dzienniku o uszkodzonym ustawieniu domu ma mylący dopisek „of zone None” (`custom_components/predictive_regulator/registry.py:983`), do poprawy w następnej fazie. Czy zacommitować tę pracę na lokalnej gałęzi `main`, bez wypychania, z wiadomością i plikami podanymi niżej?
+  Wiadomość:
+  `feat(parameter-registry): Persist the parameter registry and run the cycle from it (p3)`
+  (pusta linia)
+  `- Keep the registry in its own storage file and save it after every change`
+  `- Start with defaults when the file is missing or damaged and keep the damaged file`
+  `- Report a damaged file again at every start until a new one is written`
+  `- List damaged positions until the administrator approves them`
+  `- Stop the setup on a file of a newer version and retry it on a disk error`
+  `- Finish a write when the request is dropped and wait for writes before unload and removal`
+  `- Log a failing listener without losing the change or skipping the others`
+  `- Drop the values of removed zones at setup and the file with the entry`
+  `- Take the cycle interval from the registry and replace the timer when it changes`
+  `- Record the phase 3 review, its decisions and the manual test`
+  Pliki: w `custom_components/predictive_regulator/`: `__init__.py`, `const.py`, `parameter_store.py`, `parameters.py`, `schema.py`, `translations/en.json`; w `tests/`: `test_init.py`, `test_package.py`, `test_parameter_store.py`, `test_repairs.py`, `test_subentry_flows.py`; w `context/changes/parameter-registry/`: `plan.md`, `orkiestrator.md`, `pytania.md`, `reviews/impl-review-phase-3.md`, `evidence/wyniki-weryfikacji.jsonl`, `evidence/manual-panel-test-phase3-2026-12-23.md` i 19 logów `evidence/wynik-*-p3-*.log`.
+- **Opcje**:
+  - A: Zacommitować tę treść i te pliki na lokalnej gałęzi `main`, bez push, i przejść do formularza, w którym administrator zmienia ustawienia domu.
+  - B: Nie commitować jeszcze, najpierw poprawić wiadomość, listę plików albo kod według uwag właściciela.
+  - Rekomendacja: opcja A, bo uwagi z przeglądu są zamknięte, a następna faza zmienia te same pliki i osobny commit ułatwia cofnięcie. Przegrywa, gdy właściciel chce najpierw sam przeczytać kod albo sprawdzić dowiązania na Raspberry Pi.
+- **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: —

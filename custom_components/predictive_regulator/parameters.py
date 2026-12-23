@@ -15,7 +15,8 @@ from .const import CONF_OFFSET_LOWER, CONF_OFFSET_UPPER, SETTING_STEP_TOLERANCE
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-# Keys the rules of the registry name; the other keys appear in the catalog only.
+# Keys the code names; the other keys appear in the catalog only.
+CYCLE_INTERVAL: Final = "cycle_interval"
 TOLERANCE: Final = "tolerance"
 MIN_PULSE: Final = "min_pulse"
 SAFETY_LIMIT: Final = "safety_limit"
@@ -229,7 +230,7 @@ _CATALOG: Final = (
         learning=Learning(default_range=Bounds(0.0, 90.0), max_step=15.0),
     ),
     ParameterDefinition(
-        key="cycle_interval",
+        key=CYCLE_INTERVAL,
         group=ParameterGroup.BASE,
         role=ParameterRole.HARD_LIMIT,
         unit=ParameterUnit.MINUTES,

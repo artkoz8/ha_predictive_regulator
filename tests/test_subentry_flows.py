@@ -31,7 +31,6 @@ from custom_components.predictive_regulator.const import (
     CONF_ZONE_A,
     CONF_ZONE_B,
     CONF_ZONE_ID,
-    CYCLE_INTERVAL,
     DOMAIN,
     SUBENTRY_CIRCUIT,
     SUBENTRY_COUPLING,
@@ -53,6 +52,7 @@ from custom_components.predictive_regulator.models import (
     Room,
     Zone,
 )
+from custom_components.predictive_regulator.parameters import PARAMETERS
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Mapping
@@ -68,6 +68,9 @@ if TYPE_CHECKING:
 VALVE = DeviceKind.VALVE_SWITCH.value
 TEMPERATURE = DeviceKind.TEMPERATURE_SENSOR.value
 HUMIDITY = DeviceKind.HUMIDITY_SENSOR.value
+
+# The interval of the cycle of an entry with no own parameters.
+CYCLE = timedelta(minutes=PARAMETERS["cycle_interval"].default)
 
 
 class FlowOutcome(TypedDict, total=False):
@@ -2566,7 +2569,7 @@ async def test_configured_installation_creates_no_entities(
     assert (len(model.circuits), len(model.zones), len(model.devices)) == (1, 2, 3)
     assert (len(model.rooms), len(model.couplings)) == (1, 1)
 
-    freezer.tick(CYCLE_INTERVAL + timedelta(seconds=1))
+    freezer.tick(CYCLE + timedelta(seconds=1))
     async_fire_time_changed(hass, dt_util.utcnow())
     await hass.async_block_till_done()
 

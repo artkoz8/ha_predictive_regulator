@@ -333,7 +333,7 @@ Przegląd fazy: zalecany — trwałość danych i zachowanie przy uszkodzonym pl
 
 **Intent**: połączyć czyste reguły z plikiem HA.
 
-**Contract**: `Store` w wersji 1, klucz `predictive_regulator.parameters`, `atomic_writes=True`, dane jako `TypedDict` utworzone w `schema.py`. Obiekt rejestru ma bieżący stan, metody zmiany z fazy 2, zapis pliku po każdej zmianie i listę słuchaczy zmian w procesie. Brak pliku i plik uszkodzony dają pusty rejestr z nowym identyfikatorem, zapisany od razu z wersją 0, więc następny start ma ten sam identyfikator. Plik, który jest JSON-em o złej budowie, integracja rozpoznaje sama, bo HA rzuca wtedy wyjątek: przed zapisem nowego rejestru zmienia mu nazwę na `<plik>.corrupt.<czas>`, tak jak HA. Zła budowa to także poprawna koperta HA z `data`, które nie jest obiektem albo nie ma poprawnego identyfikatora, wersji, sekcji domu lub sekcji stref. Dlatego zapis zawsze zawiera obie sekcje, także puste. Nowy plik ma wtedy znacznik „odtworzony po uszkodzeniu” z nazwą odłożonego pliku, także gdy uszkodzenie wykryła migracja. Znacznik znika, gdy administrator zatwierdzi dowolną grupę parametrów domu. Pominięte pozycje zostają w pliku na osobnej liście (parametr, miejsce, surowa wartość) mimo kolejnych zapisów. Strefa uszkodzona w całości ma na niej jeden wpis bez nazwy parametru, więc nie wskazuje żadnego pola. Pozycja schodzi z listy, gdy administrator zatwierdzi grupę z tym parametrem w tym samym miejscu, także bez zmiany wartości, albo gdy znika jej strefa. Wpis o całej strefie schodzi po zatwierdzeniu dowolnej grupy parametrów tej strefy albo gdy strefa znika. Zdjęcie z listy nie podnosi wersji. Każdy odczyt pliku, także w migracji, który coś pominął, woła `record_skipped` tylko dla pozycji pominiętych w tym odczycie, przed czyszczeniem stref, i od razu zapisuje wynik jednym zapisem: nową wersję z historią, pozycje bez uszkodzonych i uzupełnioną listę. Następny start nie znajduje już tej pozycji wśród zapisanych, a pozycje z listy nie tworzą wersji, więc numer rośnie raz (N5).
+**Contract**: `Store` w wersji 1, klucz `predictive_regulator.parameters`, `atomic_writes=True`, dane jako `TypedDict` utworzone w `schema.py`. Obiekt rejestru ma bieżący stan, metody zmiany z fazy 2, zapis pliku po każdej zmianie i listę słuchaczy zmian w procesie. Brak pliku i plik uszkodzony dają pusty rejestr z nowym identyfikatorem, zapisany od razu z wersją 0, więc następny start ma ten sam identyfikator. Plik, który jest JSON-em o złej budowie, integracja rozpoznaje sama, bo HA rzuca wtedy wyjątek: przed zapisem nowego rejestru daje mu drugą nazwę `<plik>.corrupt.<czas>` twardym dowiązaniem, a pod dotychczasową nazwą plik zostaje, dopóki nie zastąpi go udany zapis nowego. Po nieudanym zapisie następny start znów widzi uszkodzenie i znów ustawia znacznik opisany niżej. Gdzie system plików nie ma twardych dowiązań, integracja zmienia plikowi nazwę, tak jak HA, więc po nieudanym zapisie znacznik tam przepada. Zła budowa to także poprawna koperta HA z `data`, które nie jest obiektem albo nie ma poprawnego identyfikatora, wersji, sekcji domu lub sekcji stref. Dlatego zapis zawsze zawiera obie sekcje, także puste. Nowy plik ma wtedy znacznik „odtworzony po uszkodzeniu” z nazwą odłożonego pliku, także gdy uszkodzenie wykryła migracja. Znacznik znika, gdy administrator zatwierdzi dowolną grupę parametrów domu. Pominięte pozycje zostają w pliku na osobnej liście (parametr, miejsce, surowa wartość) mimo kolejnych zapisów. Strefa uszkodzona w całości ma na niej jeden wpis bez nazwy parametru, więc nie wskazuje żadnego pola. Pozycja schodzi z listy, gdy administrator zatwierdzi grupę z tym parametrem w tym samym miejscu, także bez zmiany wartości, albo gdy znika jej strefa. Wpis o całej strefie schodzi po zatwierdzeniu dowolnej grupy parametrów tej strefy albo gdy strefa znika. Zdjęcie z listy nie podnosi wersji. Każdy odczyt pliku, także w migracji, który coś pominął, woła `record_skipped` tylko dla pozycji pominiętych w tym odczycie, przed czyszczeniem stref, i od razu zapisuje wynik jednym zapisem: nową wersję z historią, pozycje bez uszkodzonych i uzupełnioną listę. Następny start nie znajduje już tej pozycji wśród zapisanych, a pozycje z listy nie tworzą wersji, więc numer rośnie raz (N5).
 
 #### 2. Start, wyładowanie i usunięcie wpisu
 
@@ -614,22 +614,22 @@ Brak. Migracja wykonuje się sama przy starcie wpisu, a integracja nie jest zain
 
 #### Automated
 
-- [x] 2.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [x] 2.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameters.py tests/test_installation_model.py tests/test_package.py`
-- [x] 2.3 Reguły N1, N2, N3, N5, N8, N10 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 2.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"` — 4d24e9f
+- [x] 2.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameters.py tests/test_installation_model.py tests/test_package.py` — 4d24e9f
+- [x] 2.3 Reguły N1, N2, N3, N5, N8, N10 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji) — 4d24e9f
 
 ### Phase 3: Trwały zapis i cykl
 
 #### Automated
 
-- [ ] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [ ] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_store.py tests/test_init.py tests/test_package.py tests/test_repairs.py tests/test_subentry_flows.py`
-- [ ] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 3.4 Reguły N2, N5, N6, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [x] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_store.py tests/test_init.py tests/test_package.py tests/test_repairs.py tests/test_subentry_flows.py`
+- [x] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 3.4 Reguły N2, N5, N6, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 3.5 E8 — W testowym HA integracja startuje bez pliku rejestru i z celowo uszkodzonym plikiem, a dziennik nie ma wyjątków `predictive_regulator`
+- [x] 3.5 E8 — W testowym HA integracja startuje bez pliku rejestru i z celowo uszkodzonym plikiem, a dziennik nie ma wyjątków `predictive_regulator`
 
 ### Phase 4: Formularz domu i przeniesienie offsetu
 

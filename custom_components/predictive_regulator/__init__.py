@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from awesomeversion import AwesomeVersion
@@ -19,7 +20,6 @@ from homeassistant.helpers.event import async_track_time_interval
 from . import schema
 from .const import (
     CONF_SETPOINT,
-    CYCLE_INTERVAL,
     DOMAIN,
     ERROR_ENTRY_NOT_LOADED,
     ERROR_INVALID_STORED_OFFSETS,
@@ -31,6 +31,7 @@ from .const import (
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     SERVICE_SET_SETPOINT,
+    SUBENTRY_ZONE,
 )
 from .installation import (
     InvalidSettings,
@@ -41,14 +42,17 @@ from .installation import (
     settings_with_setpoint,
 )
 from .models import ExclusionReason, ItemKind
+from .parameter_store import async_load_registry
+from .parameters import CYCLE_INTERVAL
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Mapping
+    from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
     from datetime import datetime
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
     from .models import Exclusion, InstallationModel
+    from .parameter_store import ParameterRegistry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,15 +61,52 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # type: ignore[misc]
 
 @dataclass(slots=True)
 class RuntimeData:
-    """State of a loaded config entry, kept in memory only."""
+    """State of a loaded config entry."""
 
     # Frozen; a change of the configuration reloads the entry with a new model.
     model: InstallationModel
+    # Saved in its own file; a change of a parameter does not reload the entry.
+    parameters: ParameterRegistry
     cycle_count: int = 0
     last_cycle_at: datetime | None = None
 
 
 type PredictiveRegulatorConfigEntry = ConfigEntry[RuntimeData]
+
+
+class _CycleTimer:
+    """The one timer of the control cycle."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        action: Callable[[datetime], Coroutine[object, object, None]],
+    ) -> None:
+        self._hass = hass
+        self._action = action
+        self._interval: timedelta | None = None
+        self._cancel: Callable[[], None] | None = None
+
+    def set_interval(self, interval: timedelta) -> None:
+        """Run the action at the interval; the same interval keeps the timer.
+
+        A new interval counts from now. The new timer is registered before the old
+        one is cancelled, so the cycle never stays without one.
+        """
+        if interval == self._interval:
+            return
+        cancel = async_track_time_interval(
+            self._hass, self._action, interval, name=f"{DOMAIN} cycle"
+        )
+        self.cancel()
+        self._interval = interval
+        self._cancel = cancel
+
+    def cancel(self) -> None:
+        """Stop the current timer."""
+        if self._cancel is not None:
+            self._cancel()
+            self._cancel = None
 
 
 def is_supported_ha_version(current: str, minimum: str) -> bool:
@@ -169,11 +210,25 @@ def _async_refresh_coupling_titles(
         )
 
 
+def _zone_ids(entry: PredictiveRegulatorConfigEntry) -> set[str]:
+    """Return the subentry_ids of the zones, also of those the model leaves out."""
+    return {
+        item.subentry_id
+        for item in entry.subentries.values()
+        if item.subentry_type == SUBENTRY_ZONE
+    }
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
 ) -> None:
-    """Build the installation model, then start the control cycle."""
-    # First, so that the model and the issues carry the current titles.
+    """Read the parameters, build the installation model, then start the cycle."""
+    parameters = await async_load_registry(hass, entry)
+    await parameters.async_remove_zones(_zone_ids(entry))
+    # No await from here on: a change of the configuration made during one of those
+    # above has no listener yet, so the subentries are read only now.
+
+    # Before the subentries are read: the model and the issues carry current titles.
     _async_refresh_coupling_titles(hass, entry)
     subentries = [schema.subentry_record(item) for item in entry.subentries.values()]
     # The registry knows the entities of other integrations before they load, so it
@@ -181,7 +236,7 @@ async def async_setup_entry(
     # next reload of the entry.
     registry_view = schema.registry_view(hass, device_entity_ids(subentries))
     model = build_model(subentries, schema.entry_options(entry), registry_view)
-    runtime = RuntimeData(model=model)
+    runtime = RuntimeData(model=model, parameters=parameters)
     entry.runtime_data = runtime
     titles = {item.subentry_id: item.title for item in subentries}
     _async_report_exclusions(hass, model.exclusions, titles)
@@ -201,11 +256,23 @@ async def async_setup_entry(
         runtime.last_cycle_at = now
         _LOGGER.debug("Cycle %d ran at %s", runtime.cycle_count, now.isoformat())
 
-    entry.async_on_unload(
-        async_track_time_interval(
-            hass, _async_run_cycle, CYCLE_INTERVAL, name=f"{DOMAIN} cycle"
-        )
-    )
+    timer = _CycleTimer(hass, _async_run_cycle)
+
+    def _async_follow_interval() -> None:
+        minutes = parameters.state.value(CYCLE_INTERVAL)
+        timer.set_interval(timedelta(minutes=minutes))
+
+    _async_follow_interval()
+    entry.async_on_unload(timer.cancel)
+    # A registry somebody still holds after the unload must not start a new timer.
+    entry.async_on_unload(parameters.async_add_listener(_async_follow_interval))
+
+
+async def async_remove_entry(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Delete the parameter file; a new entry starts with a new registry."""
+    await schema.parameter_store(hass).async_remove()
 
 
 def _issue_key(exclusion: Exclusion) -> str:
@@ -322,4 +389,9 @@ async def _async_reload_on_update(
 async def async_unload_entry(
     hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
 ) -> None:
-    """Unload the entry; Home Assistant cancels the cycle registered for unload."""
+    """Unload the entry; Home Assistant cancels the cycle registered for unload.
+
+    A reload then reads the parameter file and a removal deletes it, so both have to
+    come after the writes in progress. Home Assistant itself waits only 10 s.
+    """
+    await entry.runtime_data.parameters.async_wait_for_writes()

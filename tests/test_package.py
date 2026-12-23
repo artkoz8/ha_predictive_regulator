@@ -46,6 +46,7 @@ from custom_components.predictive_regulator.const import (
     SETPOINT_LIMITS,
     SETTING_STEP,
     SETTINGS_LIMITS,
+    SETUP_ERRORS,
     SUBENTRY_CIRCUIT,
     SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
@@ -235,8 +236,8 @@ def test_translations_have_required_keys() -> None:
         assert isinstance(texts["description"], str)
         assert texts["description"]
     exceptions = _table(translations, "exceptions")
-    assert set(exceptions) == set(SERVICE_ERRORS)
-    for key in SERVICE_ERRORS:
+    assert set(exceptions) == set(SERVICE_ERRORS) | set(SETUP_ERRORS)
+    for key in (*SERVICE_ERRORS, *SETUP_ERRORS):
         message = _table(exceptions, key)["message"]
         assert isinstance(message, str)
         assert message

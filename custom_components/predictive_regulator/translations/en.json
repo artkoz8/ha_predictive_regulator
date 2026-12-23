@@ -237,6 +237,12 @@
     }
   },
   "exceptions": {
+    "newer_parameter_file": {
+      "message": "The parameter file {file} has format version {found}, but this version of Predictive Regulator reads version {supported}. Update the integration. The file was not changed."
+    },
+    "parameter_file_error": {
+      "message": "The parameter file {file} cannot be read or written: {error}. Home Assistant tries again later."
+    },
     "entry_not_loaded": {
       "message": "Predictive Regulator is not loaded."
     },
