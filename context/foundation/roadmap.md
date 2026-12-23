@@ -3,7 +3,7 @@ project: "Predykcyjny Regulator Temperatury"
 version: 1
 status: draft
 created: 2026-11-29
-updated: 2026-12-15
+updated: 2026-12-23
 prd_version: 1
 main_goal: other  # kanban bez terminu: kolejność wyznaczają zależności i bezpieczeństwo zaworów
 top_blocker: decisions
@@ -37,7 +37,7 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 | ID | Change ID | Outcome (user can …) | Prerequisites | PRD refs | Status |
 |---|---|---|---|---|---|
 | F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | done |
-| S-01 | installation-config | administrator opisuje instalację konfiguracją: obiegi, strefy, pomieszczenia, sprzężenie stref, przełączniki zaworów ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | ready |
+| S-01 | installation-config | administrator opisuje instalację konfiguracją: obiegi, strefy, pomieszczenia, sprzężenie stref, przełączniki zaworów ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | done |
 | S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | proposed |
 | S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło i zapisuje zmianę źródła | S-01 | FR-007, FR-008 | proposed |
 | S-04 | base-and-lockout | podstawa otwiera zawór strefy, gdy robi się chłodno, a blokada zamyka go po przekroczeniu górnej granicy bezpieczeństwa | S-02, S-03 | US-01, US-02, FR-011, FR-012, FR-013 | proposed |
@@ -112,7 +112,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
   - Rozstrzygnięte 2026-12-15: pomieszczenie jest własnym bytem regulatora, nie obszarem HA. — Owner: właściciel. Block: no.
   - Rozstrzygnięte 2026-12-15: nastawę (zakres 18,0–26,0 °C) administrator zmienia w ustawieniach regulatora albo akcją, która przyjmuje tylko wywołanie użytkownika-administratora i odrzuca wywołanie z automatyzacji. Wybór średniej albo mediany czujników strefy i miejsce łączenia pomiarów przejmuje `S-04`; `S-01` tylko przypisuje czujniki pomieszczeniom. — Owner: właściciel. Block: no.
 - **Risk:** Każda decyzja regulatora czyta strefę z konfiguracji, więc konfiguracja idzie przed sterowaniem. Ryzyko: założenia o konkretnym domu wcieknące do kodu.
-- **Status:** ready
+- **Status:** done
 
 ### S-02: Rejestr parametrów pracy
 
@@ -414,3 +414,4 @@ Nowe, z tej roadmapy:
 (Empty on first generation. `/10x-archive` appends an entry here — and flips that item's `Status` to `done` — when a change whose `Change ID` matches the item is archived.)
 
 - **F-01: (foundation) integracja ładuje się w testowym HA z pustego wpisu konfiguracji, sama sprawdza wersję HA przy starcie, uruchamia własny cykl niezależny od encji, a testy przechodzą w kontenerze z obrazem HA.** — Archived 2026-12-15 → `context/archive/2026-12-14-integration-skeleton/`. Lesson: —.
+- **S-01: administrator opisuje instalację wyłącznie konfiguracją według modelu instalacji z PRD: obiegi grzewcze, strefy (wspólne kubatury) z pomieszczeniami, sprzężenie cieplne między strefami, urządzenia regulatora wskazujące encje HA (przełączniki zaworów ze znaczeniem stanu „otwarty”, czujniki temperatury i wilgotności), główną nastawę (cel zmieniany tylko przez administratora) i offset jako granicę korekty odczucia. Pozycja z martwym odwołaniem wypada z modelu i jest zgłaszana w Naprawach HA.** — Archived 2026-12-23 → `context/archive/2026-12-15-installation-config/`. Lesson: —.
