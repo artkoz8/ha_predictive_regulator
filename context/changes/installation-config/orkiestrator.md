@@ -2,14 +2,14 @@
 # Orkiestrator: installation-config
 
 - **Krok**: commit
-- **Status**: czeka na właściciela: P15
+- **Status**: ukończony
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 7 z 7 · poprawki: — · bramki: — · zostało: gates, pre-mr, gotowe
+- **Postęp**: faza 7 z 7 · poprawki: — · bramki: — · zostało: nic
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: — (repo nie ma zdalnego; praca na lokalnej `main`)
 - **Drzewo przy zapisie**: a32e61d413f66f0969482d0b74b18ed0f20d27e5
-- **HEAD przy zapisie**: 14c8b4dee5a5356cf8df4b0fa07e5c36e30b23a3
+- **HEAD przy zapisie**: e16a8525de2e0d1a0a88d6714cf81f0a981287b8
 - **Drzewo przed fazą**: bb65b5e1eabffc87fbe9812ca7f34c978314589b
 - **Opis MR zapisany**: —
 
@@ -78,3 +78,9 @@
 | 2026-12-23 07:18 | fix-loop | rozpoczęty | a32e61d4 | 14c8b4d | Iteracja 1: faza 7 zaimplementowana, kontrole powtórzone w sesji (400 testów), wyzwalacze: 0 trafień. Równolegle przegląd delty (tylko odczyt) i test ręczny 7.7–7.8 na zrestartowanym `ha-dev` |
 | 2026-12-23 07:25 | fix-loop | ukończony | a32e61d4 | 14c8b4d | Przegląd delty: pięć uwag zamkniętych, 0 nowych blokujących i ważnych, jedna drobna odłożona (F17: urządzenie usunięte w czasie edycji pomieszczenia). Przed commitem trwa test ręczny 7.7–7.8 |
 | 2026-12-23 07:26 | commit | czeka na właściciela: P15 | a32e61d4 | 14c8b4d | Kroki ręczne 7.7–7.8 zaliczone, dowód: evidence/manual-panel-test-phase7-2026-12-23.md. Poprawki po przeglądzie całości jednym commitem |
+| 2026-12-23 07:37 | commit | ukończony | a32e61d4 | e16a8525 | Poprawki po przeglądzie całości |
+| 2026-12-23 07:37 | gates | ukończony | a32e61d4 | e16a8525 | Pominięte: repo nie ma pliku pre-push (reguła N7 ewaluatora). Lint, typy, testy i hassfest zielone dla tego drzewa. |
+| 2026-12-23 07:37 | pre-mr | rozpoczęty | a32e61d4 | e16a8525 | Baza porównania: brak (praca wprost na gałęzi docelowej main), oczekiwany werdykt POMINIĘTY |
+| 2026-12-23 07:39 | pre-mr | ukończony | a32e61d4 | e16a8525 | reviews/pre-mr.md: POMINIĘTY, praca wprost na gałęzi docelowej main. Archiwizacja wymaga tylko commita dokumentów zmiany |
+| 2026-12-23 07:39 | commit | czeka na właściciela: P16 | a32e61d4 | e16a8525 | Końcowe dokumenty zmiany |
+| 2026-12-23 07:44 | commit | ukończony | a32e61d4 | e16a8525 | Ten wpis wchodzi do końcowego commita dokumentów. Nie ma czego wystawiać: repo bez zdalnego, praca na `main`. Następny krok właściciela: /10x:11x-archive installation-config |

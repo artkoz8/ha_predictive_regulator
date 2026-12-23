@@ -2,8 +2,8 @@
 # Implementation Review: Konfiguracja instalacji — cała zmiana
 
 - **Plan**: context/changes/installation-config/plan.md
-- **Scope**: wszystkie fazy (6 z 6)
-- **Range**: 4aab90eaeb2d741ba4041ea95a1d7dbe970f2802..14c8b4dee5a5356cf8df4b0fa07e5c36e30b23a3
+- **Scope**: wszystkie fazy (7 z 7); fazę 7 objął przegląd delty na drzewie a32e61d4, zacommitowanym w e16a852
+- **Range**: 4aab90eaeb2d741ba4041ea95a1d7dbe970f2802..e16a8525de2e0d1a0a88d6714cf81f0a981287b8
 - **Drzewo**: 833403226dfd95431e31c79c6905ddc16669a071
 - **Date**: 2026-12-23
 - **Verdict**: APPROVED (po poprawkach, drzewo a32e61d4; przed nimi NEEDS ATTENTION)
@@ -14,7 +14,7 @@
 - **Zasady fazy niesprawdzone**: — (plan nie ma linii `Zasady fazy:`)
 - słabe testy: niesprawdzone (brak wzorców w konfiguracji projektu)
 
-Gałąź docelowa: lokalna `main` (repo nie ma zdalnego). Numery linii w uwagach dotyczą kodu z 14c8b4d, sprzed poprawek. Poprawki są niezacommitowane.
+Gałąź docelowa: lokalna `main` (repo nie ma zdalnego). Numery linii w uwagach dotyczą kodu z 14c8b4d, sprzed poprawek. Poprawki są w commicie e16a852.
 
 ## Verdicts
 

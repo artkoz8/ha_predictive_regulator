@@ -860,14 +860,14 @@ Brak. Integracja nie jest instalowana na produkcji (minimum HA 2026.12.0, produk
 
 #### Automated
 
-- [x] 7.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"`
-- [x] 7.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests`
-- [x] 7.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest`
-- [x] 7.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 7.5 Reguły N10, N11 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji)
-- [x] 7.6 `CLAUDE.md`, reguła HA, roadmapa i ADR 0002 nie mają nieaktualnych zdań z punktu 4: `grep -n "kondygnacje" CLAUDE.md`, `grep -n "konfiguracja, rejestr" .claude/rules/integracja-ha.md` i `grep -n "na konfigurację)\|odróżnia ją od strefy" context/foundation/roadmap.md` nic nie zwracają, a `grep -n "bieżących nazw stref" docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md` zwraca zdanie o nazwie sprzężenia
+- [x] 7.1 Lint i format przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests"` — e16a852
+- [x] 7.2 Typy przechodzą w trybie strict: `docker compose -f docker-compose.yaml run --rm ha-test mypy custom_components tests` — e16a852
+- [x] 7.3 Testy przechodzą w kontenerze: `docker compose -f docker-compose.yaml run --rm ha-test pytest` — e16a852
+- [x] 7.4 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — e16a852
+- [x] 7.5 Reguły N10, N11 przypięte testami z klasami danych z mapy (test pada na najprostszej błędnej implementacji) — e16a852
+- [x] 7.6 `CLAUDE.md`, reguła HA, roadmapa i ADR 0002 nie mają nieaktualnych zdań z punktu 4: `grep -n "kondygnacje" CLAUDE.md`, `grep -n "konfiguracja, rejestr" .claude/rules/integracja-ha.md` i `grep -n "na konfigurację)\|odróżnia ją od strefy" context/foundation/roadmap.md` nic nie zwracają, a `grep -n "bieżących nazw stref" docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md` zwraca zdanie o nazwie sprzężenia — e16a852
 
 #### Manual
 
-- [x] 7.7 W testowym HA po usunięciu urządzenia formularz jego pomieszczenia otwiera się z komunikatem przy liście urządzeń, a zapis przechodzi
-- [x] 7.8 Zmiana nazwy strefy zmienia nazwę jej sprzężenia na stronie integracji, a wpis jest załadowany bez błędów w dzienniku
+- [x] 7.7 W testowym HA po usunięciu urządzenia formularz jego pomieszczenia otwiera się z komunikatem przy liście urządzeń, a zapis przechodzi — e16a852
+- [x] 7.8 Zmiana nazwy strefy zmienia nazwę jej sprzężenia na stronie integracji, a wpis jest załadowany bez błędów w dzienniku — e16a852

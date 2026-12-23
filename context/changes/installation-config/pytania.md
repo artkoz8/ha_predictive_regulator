@@ -280,3 +280,26 @@
 - **Odpowiedź**: „tak comituj”
 - **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
 - **Zapisano w**: —
+
+### P16 — Zgoda na końcowy commit dokumentów zmiany
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Kod zmiany installation-config jest skończony i zacommitowany (`e16a852`). Zostały same dokumenty w `context/changes/installation-config/`: `plan.md` (numery commitów przy krokach ostatniej fazy), `reviews/impl-review.md` (zakres przeglądu do ostatniego commita), `reviews/pre-mr.md` (samoprzegląd pominięty, bo praca idzie wprost na `main`), `orkiestrator.md` i `pytania.md`. Bez tego commita archiwizacja się zatrzyma. Czy zacommitować je lokalnie z wiadomością niżej?
+
+  ```
+  docs(installation-config): Record skipped self-review and close phase 7 traces
+
+  - plan.md: commit of phase 7 in progress
+  - reviews: full review range up to the last commit, skipped self-review with its reason
+  - orkiestrator.md, pytania.md: final state of the orchestrator
+  ```
+- **Opcje**:
+  - A: Zacommitować tych pięć plików z tą wiadomością, bez pusha. Potem właściciel uruchamia archiwizację.
+  - B: Nie commitować i zostawić zmianę otwartą. Archiwizacja odmówi, dopóki pliki są niezacommitowane.
+  - Rekomendacja: A, bo to ostatni krok przed archiwizacją i nie dotyka kodu. Przegrywa, gdy właściciel chce jeszcze coś dołożyć do tej zmiany.
+- **Odpowiedź**: „tak comituj”
+- **Data**: 2026-12-23 zadano, 2026-12-23 odpowiedziano
+- **Zapisano w**: —
