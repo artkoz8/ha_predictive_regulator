@@ -835,3 +835,39 @@
 - **Odpowiedź**: „zacommituj lokalnie na main” (opcja A)
 - **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
 - **Zapisano w**: —
+
+### P50 — Commit końcowych dokumentów zmiany
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref): cały kod jest zacommitowany lokalnie na `main` (ostatni commit e87ca5b). Zostały cztery pliki z zapisem zmiany w `context/changes/parameter-registry/`: `orkiestrator.md` i `pytania.md` (stan końcowy), `reviews/pre-mr.md` (samoprzegląd pominięty, bo praca idzie wprost na `main`) i `change.md` (status zmiany: wdrożona i przejrzana). Bez tego commita archiwizacja się zatrzyma. Czy zacommitować je lokalnie z wiadomością niżej?
+  Wiadomość:
+  `docs(parameter-registry): Record the skipped self-review and the final state`
+  (pusta linia)
+  `- reviews: skipped self-review with its reason, for the last commit`
+  `- change.md: the change is implemented and reviewed`
+  `- orkiestrator.md, pytania.md: final state and the last owner decisions`
+- **Opcje**:
+  - A: Zacommitować te cztery pliki, bez push. Potem właściciel dostaje komendę push na `origin/main` z całą zmianą.
+  - B: Nie commitować. Kod można wypchnąć od razu, ale przed archiwizacją zmiany i tak potrzebny jest ten commit.
+  - Rekomendacja: opcja A, bo jeden push obejmie wtedy całą zmianę, a commit nie dotyka kodu. Przegrywa, gdy właściciel chce jeszcze coś dołożyć do tej zmiany.
+- **Odpowiedź**: „Zacommituj dokumenty” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: —
+
+### P51 — Gotowe do wystawienia: parameter-registry
+
+- **Status**: czeka
+- **Krok**: gotowe
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Werdykt push: TAK dla repo `/Users/artkoz8/Projects/HA/termostat`, gałąź `main`. Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref) jest zacommitowana w całości: osiem commitów kodu i dokumentów (od 9fb907e do e87ca5b) i końcowy commit dokumentów. Na `origin/main` nie ma commitów, których brakuje lokalnie, według stanu pobranego 2026-12-23 08:40. Bramki: pominięte (repo nie ma pliku pre-push). Samoprzegląd pominięty: praca wprost na gałęzi docelowej main. Komenda dla właściciela: `git push origin main:main`. Czy zmiana jest wypchnięta?
+- **Opcje**:
+  - A: Wypchnięte. Koniec pracy orkiestratora. Następny krok właściciela to archiwizacja: `/10x:11x-archive parameter-registry`.
+  - B: Zmiana w kodzie. Właściciel mówi, co poprawić, a orkiestrator wraca do kroków. Pliki zależą od poprawki.
+  - Rekomendacja: opcja A, bo wszystkie fazy są zrobione, sprawdzone testami i w panelu testowego HA. Po wypchnięciu historia trafia do zdalnego repo i zmienia się ją tylko nowym commitem. Przegrywa, gdy właściciel chce najpierw sam przeczytać kod.
+- **Odpowiedź**: —
+- **Data**: 2026-12-24 zadano
+- **Zapisano w**: —

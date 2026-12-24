@@ -1,15 +1,15 @@
 <!-- ORKIESTRATOR -->
 # Orkiestrator: parameter-registry
 
-- **Krok**: commit
-- **Status**: rozpoczęty
+- **Krok**: gotowe
+- **Status**: ukończony
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 8 z 8 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit poprawek, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji); samoprzegląd (praca wprost na gałęzi docelowej main)
+- **Postęp**: faza 8 z 8 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: nic · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji); samoprzegląd (praca wprost na gałęzi docelowej main)
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: `origin/main` (9ba99763ef962d6615c78b7cd659ffd423aa8605)
 - **Drzewo przy zapisie**: 7ba6071283074039479099c2312ad8ed56efcd8f
-- **HEAD przy zapisie**: eab79b6ada05569dfa1264b23e237519f9675843
+- **HEAD przy zapisie**: e87ca5bc0ba5451535ce344ecc71bbd659e8502a
 - **Drzewo przed fazą**: fa56d8bf6570b580c2aca0b218b6aceb8d257d1c
 - **Opis MR zapisany**: —
 - **Repo zmiany**: —
@@ -17,7 +17,7 @@
 
 ## Notatki do wznowienia
 
-Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P49), uwagi z przeglądów w `reviews/`.
+Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P51), uwagi z przeglądów w `reviews/`.
 
 - **Reguły uczenia, wersji z historią i przeniesienia offsetu (N3, N5, N7)** sprawdzone osobno 2026-12-24, poza raportem samoprzeglądu: 1013 testów i hassfest zielone, 35 celowych zepsuć wykrytych, 400 losowych przebiegów bez złamania reguły, dwie drobne luki w P40. Właściciel kazał je poprawić teraz: druga pętla w `petla-poprawek.md`. Po niej commit za zgodą, samoprzegląd od nowa (HEAD się zmieni) i pozycja końcowa z werdyktem push.
 - **Test ręczny fazy 6** zrobiony: `evidence/manual-panel-test-phase6-2026-12-24.md`. Testowe HA przywrócone, ma kod fazy 6 w pamięci. Kopia `.dev/ha-dev/config.bak-p6-2026-12-24`.
@@ -159,3 +159,9 @@ Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela s�
 | 2026-12-24 16:10 | fix-loop | ukończony | 7ba60712 | eab79b6a | Druga pętla zamknięta: brak uwag, po rundzie 1; przegląd porządków F19–F23 bez nowych uwag |
 | 2026-12-24 16:10 | commit | czeka na właściciela: P49 | 7ba60712 | eab79b6a | Commit fazy 8, 34 pliki; `tag: brak reguły tagowania w repo` |
 | 2026-12-24 16:30 | commit | rozpoczęty | 7ba60712 | eab79b6a | Zgoda właściciela na treść i pliki (P49) |
+| 2026-12-24 16:31 | commit | ukończony | 7ba60712 | e87ca5bc | Commit fazy 8: e87ca5b, lokalnie, bez push i bez tagu |
+| 2026-12-24 16:31 | pre-mr | rozpoczęty | 7ba60712 | e87ca5bc | Samoprzegląd od nowa dla nowego HEAD |
+| 2026-12-24 16:31 | pre-mr | ukończony | 7ba60712 | e87ca5bc | `reviews/pre-mr.md`: POMINIĘTY, praca wprost na gałęzi docelowej main; aktualny dla HEAD według skryptu |
+| 2026-12-24 16:31 | commit | czeka na właściciela: P50 | 7ba60712 | e87ca5bc | Końcowe dokumenty zmiany, 4 pliki |
+| 2026-12-24 16:32 | commit | ukończony | 7ba60712 | e87ca5bc | Zgoda P50. Ten wpis wchodzi do końcowego commita dokumentów |
+| 2026-12-24 16:32 | gotowe | ukończony | 7ba60712 | e87ca5bc | Werdykt push TAK (P51). Push wykonuje właściciel, potem `/10x:11x-archive parameter-registry` |
