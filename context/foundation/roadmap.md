@@ -38,7 +38,7 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 |---|---|---|---|---|---|
 | F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | done |
 | S-01 | installation-config | administrator opisuje instalację konfiguracją: obiegi, strefy, pomieszczenia, sprzężenie stref, przełączniki zaworów ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | done |
-| S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | proposed |
+| S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | done |
 | S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło i zapisuje zmianę źródła | S-01 | FR-007, FR-008 | proposed |
 | S-04 | base-and-lockout | podstawa otwiera zawór strefy, gdy robi się chłodno, a blokada zamyka go po przekroczeniu górnej granicy bezpieczeństwa | S-02, S-03 | US-01, US-02, FR-011, FR-012, FR-013 | proposed |
 | S-05 | restart-and-switch | administrator wyłącza i włącza regulator jedną akcją, a po restarcie HA regulator odczytuje stan zaworów przed pierwszą decyzją | S-04 | US-04, US-05, FR-014, FR-016 | proposed |
@@ -125,7 +125,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Rozstrzygnięte tymczasowo 2026-12-23: rejestr obejmuje od razu wszystkie parametry pracy, a wartości domyślne podaje sekcja „Parametry pracy” w PRD. Potwierdzenie przed pierwszym ruchem prawdziwego zaworu należy do `S-14`. — Owner: właściciel. Block: no.
 - **Risk:** Podstawa i blokada czytają granice i czasy z rejestru, więc rejestr idzie przed nimi. Ryzyko: kontrakt rejestru (role, zakresy, wersje) zmieniany później we wszystkich kawałkach.
-- **Status:** proposed
+- **Status:** done
 
 ### S-03: Podmienialne źródła wejść
 
@@ -422,3 +422,4 @@ Z PRD, dopisane 2026-12-23:
 
 - **F-01: (foundation) integracja ładuje się w testowym HA z pustego wpisu konfiguracji, sama sprawdza wersję HA przy starcie, uruchamia własny cykl niezależny od encji, a testy przechodzą w kontenerze z obrazem HA.** — Archived 2026-12-15 → `context/archive/2026-12-14-integration-skeleton/`. Lesson: —.
 - **S-01: administrator opisuje instalację wyłącznie konfiguracją według modelu instalacji z PRD: obiegi grzewcze, strefy (wspólne kubatury) z pomieszczeniami, sprzężenie cieplne między strefami, urządzenia regulatora wskazujące encje HA (przełączniki zaworów ze znaczeniem stanu „otwarty”, czujniki temperatury i wilgotności), główną nastawę (cel zmieniany tylko przez administratora) i offset jako granicę korekty odczucia. Pozycja z martwym odwołaniem wypada z modelu i jest zgłaszana w Naprawach HA.** — Archived 2026-12-23 → `context/archive/2026-12-15-installation-config/`. Lesson: —.
+- **S-02: administrator ustawia każdy parametr pracy globalnie i dla strefy; parametr ma wartość domyślną, rolę (twarda granica, uczony, hybryda) i zakres, rejestr zapisuje wersję, pochodzenie i maksymalny krok zmiany, a dojście wartości uczonej do granicy zakresu jest zgłaszane administratorowi. Offset (granica korekty odczucia) dostaje wartość dla strefy, a offset wspólny przechodzi z ustawień regulatora (`S-01`) do rejestru.** — Archived 2026-12-24 → `context/archive/2026-12-23-parameter-registry/`. Lesson: —.
