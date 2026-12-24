@@ -36,6 +36,38 @@ ISSUE_SEVERAL_DEVICES: Final = "several_devices"
 # one. No brackets, because in the text above they hold the rooms of a device.
 ISSUE_UNNAMED_ITEM: Final = "no name"
 
+# --- Repair issues of the parameters ----------------------------------------------
+
+# Their own prefix, so neither cleanup drops the issues of the other kind.
+ISSUE_PARAMETER_PREFIX: Final = "parameter_"
+# A learned value on a bound of its range: the prefix and the value of registry.Part.
+ISSUE_REACHED_PREFIX: Final = "reached_"
+# The key of an issue about a zone ends with this.
+ISSUE_ZONE_SUFFIX: Final = "_zone"
+ISSUE_DAMAGED_PARAMETERS: Final = "damaged_parameters"
+# Zones whose stored data was damaged as a whole.
+ISSUE_DAMAGED_ZONES: Final = "damaged_zones"
+ISSUE_DAMAGED_PARAMETERS_AND_ZONES: Final = "damaged_parameters_and_zones"
+ISSUE_REBUILT_REGISTRY: Final = "rebuilt_registry"
+# The issues about one parameter in one place, the home or a zone. The other keys than
+# the reached bounds are values of registry.RuleFault.
+PLACED_PARAMETER_ISSUES: Final = (
+    "reached_lower",
+    "reached_upper",
+    "out_of_range",
+    "safety_not_above_setpoint",
+    "mass_shorter_than_pulse",
+    "veto_above_tolerance",
+)
+PARAMETER_ISSUES: Final = (
+    *PLACED_PARAMETER_ISSUES,
+    *(f"{key}{ISSUE_ZONE_SUFFIX}" for key in PLACED_PARAMETER_ISSUES),
+    ISSUE_DAMAGED_PARAMETERS,
+    ISSUE_DAMAGED_ZONES,
+    ISSUE_DAMAGED_PARAMETERS_AND_ZONES,
+    ISSUE_REBUILT_REGISTRY,
+)
+
 # Version of the config entry. 2 moved the bounds of the offset from the options to
 # the parameter registry.
 ENTRY_MINOR_VERSION: Final = 2

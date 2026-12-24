@@ -5,21 +5,23 @@
 - **Status**: rozpoczęty
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 5 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit p5, implement p6, impl-review, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
+- **Postęp**: faza 6 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit p6, impl-review, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: `origin/main` (9ba99763ef962d6615c78b7cd659ffd423aa8605)
-- **Drzewo przy zapisie**: b24ae7406aa636d159a2b09a1ea949040857c320
-- **HEAD przy zapisie**: 24e64fd4b4f4f39c689a466f870758f8f3423712
-- **Drzewo przed fazą**: 602d45df756f01b2ecb3b8a0a82cfb968468527e
+- **Drzewo przy zapisie**: c6871807d3ca33001ba207067abd67000731f982
+- **HEAD przy zapisie**: 99fcaaddd3f2e08e118c4c5e7b0bd7010da56a2b
+- **Drzewo przed fazą**: b24ae7406aa636d159a2b09a1ea949040857c320
 - **Opis MR zapisany**: —
 - **Repo zmiany**: —
 - **Cechy repo**: —
 
 ## Notatki do wznowienia
 
-Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P22), uwagi z przeglądów w `reviews/`.
+Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P23), uwagi z przeglądów w `reviews/`.
 
-- **NASTĘPNY KROK: commit fazy 5 po odpowiedzi na P22**, wiadomość i pliki stoją w P22. Po „tak” zlecić commit wykonawcy (`faza.py zamknij --faza 5 …`), potem faza 6 (ostatnia).
+- **NASTĘPNY KROK: commit fazy 6 po odpowiedzi na P23**, wiadomość i pliki stoją w P23. Po „tak” zlecić commit wykonawcy (`faza.py zamknij --faza 6 …`), potem przegląd całości (impl-review), a po nim samoprzegląd (pre-mr).
+- **Test ręczny fazy 6** zrobiony: `evidence/manual-panel-test-phase6-2026-12-24.md`. Testowe HA przywrócone, ma kod fazy 6 w pamięci. Kopia `.dev/ha-dev/config.bak-p6-2026-12-24`.
+- **Do przeglądu całości z fazy 6:** teksty zgłoszeń każą wybrać „Configure”, a polski panel pokazuje ikonę z etykietą „Konfiguruj”; pomocnik czytający nazwy z tłumaczeń formularzy i cały kod zgłoszeń stoją w `__init__.py`, który urósł o około 250 linii.
 - **Test ręczny fazy 5** zrobiony: `evidence/manual-panel-test-phase5-2026-12-23.md`. Testowe HA przywrócone, ma kod fazy 5 w pamięci. Kopia `.dev/ha-dev/config.bak-p5-2026-12-23`.
 - **Test ręczny fazy 4** zrobiony: `evidence/manual-panel-test-phase4-2026-12-23.md`. Testowe HA przywrócone, ma już przeniesiony offset (`minor_version` 2) i kod fazy 4 w pamięci. Kopia sprzed przeniesienia: `.dev/ha-dev/config.bak-p4-2026-12-23`.
 - **Commity** są lokalne na `main`, bez push i bez tagów (repo nie ma reguły tagowania), bez atrybucji AI. Wykonawca commita dostaje wiadomość z pliku w scratchpadzie bieżącej sesji.
@@ -92,3 +94,10 @@ Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela s�
 | 2026-12-23 23:57 | implement p5 | ukończony | b24ae740 | 24e64fd4 | Kroki ręczne 5.5–5.7 `[x]`, raport w `evidence/manual-panel-test-phase5-2026-12-23.md`, sesja sprawdziła dzienniki i pliki testowego HA |
 | 2026-12-23 23:57 | commit | czeka na właściciela: P22 | b24ae740 | 24e64fd4 | Commit fazy 5; `tag: brak reguły tagowania w repo` |
 | 2026-12-24 00:21 | commit | rozpoczęty | b24ae740 | 24e64fd4 | Zgoda właściciela na treść i pliki (P22) |
+| 2026-12-24 00:22 | commit | ukończony | b24ae740 | 99fcaadd | Commit fazy 5: 99fcaad, lokalnie, bez push i bez tagu |
+| 2026-12-24 00:22 | implement p6 | rozpoczęty | b24ae740 | 99fcaadd | Zgłoszenia w Naprawach. Krok ręczny 6.4 zlecany osobnemu testerowi po implementacji |
+| 2026-12-24 00:31 | implement p6 | rozpoczęty | c6871807 | 99fcaadd | Wiersze 6.1–6.3 `[x]`. Sesja sprawdziła: lint, format, typy, 1007 testów i hassfest zielone. Krok ręczny 6.4 zlecony osobnemu testerowi (DM-2), raport w `evidence/manual-panel-test-phase6-2026-12-24.md` |
+| 2026-12-24 00:31 | wyzwalacze p6 | ukończony | c6871807 | 99fcaadd | 0 trafień skryptu; nowego wzorca brak: zgłoszenia liczone jak zgłoszenia pozycji, słuchacz jak zegar cyklu. Odczyt nazw z tłumaczeń formularzy (pomocnik w `__init__.py`) do obejrzenia w przeglądzie całości |
+| 2026-12-24 00:39 | implement p6 | ukończony | c6871807 | 99fcaadd | Krok ręczny 6.4 `[x]`, raport w `evidence/manual-panel-test-phase6-2026-12-24.md`, sesja sprawdziła dzienniki i pliki testowego HA |
+| 2026-12-24 00:39 | commit | czeka na właściciela: P23 | c6871807 | 99fcaadd | Commit fazy 6; `tag: brak reguły tagowania w repo` |
+| 2026-12-24 07:05 | commit | rozpoczęty | c6871807 | 99fcaadd | Zgoda właściciela na treść i pliki (P23) |

@@ -1,7 +1,11 @@
-"""Repair issues of the items the model leaves out (rule N2), through Home Assistant.
+"""Repair issues of the integration, through Home Assistant.
 
-The configuration changes the way it does in HA: subentries are added, changed and
-removed, the entity registry changes and the entry is reloaded.
+The items the model leaves out (rule N2 of the installation) and the parameters of the
+registry. The configuration changes the way it does in HA: subentries are added,
+changed and removed, the entity registry changes and the entry is reloaded.
+
+The parameter file is real, in a temporary config directory: the storage fixture of
+Home Assistant keeps data in memory, so it cannot hold a damaged file.
 """
 
 import json
@@ -21,7 +25,7 @@ from homeassistant.config_entries import (
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.predictive_regulator.const import (
     CONF_CIRCUIT_ID,
@@ -29,6 +33,7 @@ from custom_components.predictive_regulator.const import (
     CONF_ENTITY_ID,
     CONF_KIND,
     CONF_NAME,
+    CONF_OFFSET_LOWER,
     CONF_OPEN_STATE,
     CONF_SETPOINT,
     CONF_ZONE_A,
@@ -43,6 +48,7 @@ from custom_components.predictive_regulator.const import (
     SUBENTRY_ZONE,
 )
 from custom_components.predictive_regulator.parameters import PARAMETERS
+from custom_components.predictive_regulator.registry import RangeEdit, ValueEdit
 
 if TYPE_CHECKING:
     from collections.abc import Coroutine
@@ -52,7 +58,7 @@ if TYPE_CHECKING:
     from homeassistant.data_entry_flow import FlowResultType
 
     from custom_components.predictive_regulator import PredictiveRegulatorConfigEntry
-    from tests.conftest import AddEntry
+    from tests.conftest import AddEntry, Configure
 
 TRANSLATIONS = (
     Path(__file__).resolve().parent.parent
@@ -65,8 +71,20 @@ TRANSLATIONS = (
 # The interval of the cycle of an entry with no own parameters.
 CYCLE = timedelta(minutes=PARAMETERS["cycle_interval"].default)
 
-# The key and the placeholders of the issue of an item, by the id of the issue.
+# The key and the placeholders of an issue, by the id of the issue.
 type Issues = dict[str, tuple[str, dict[str, str]]]
+
+
+@pytest.fixture()
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Give each test its own, empty .storage directory."""
+    return hass_tmp_config_dir
+
+
+@pytest.fixture()
+def hass_storage() -> dict[str, object]:
+    """Leave the storage of Home Assistant unmocked."""
+    return {}
 
 
 class FlowOutcome(TypedDict, total=False):
@@ -934,3 +952,753 @@ async def test_ignored_issue_is_shown_again_after_a_reload(
     again = ir.async_get(hass).async_get_issue(DOMAIN, "item_r1")
     assert again is not None
     assert again.dismissed_version is None
+
+
+# --- Parameters: learned values on a bound of their range (N4) -----------------------
+
+PARAMETERS_KEY = "predictive_regulator.parameters"
+TIME = "2026-12-23T12:00:00+00:00"
+# A stored position nothing can read.
+DAMAGED: dict[str, object] = {"value": "warm"}
+
+
+async def _setup_zones(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Set the entry up with the zones "Day" (z1) and "Night" (z2), all in order."""
+    await _setup(
+        hass,
+        entry,
+        [
+            _circuit("c1", "Ground floor"),
+            _zone("z1", "Day", "c1"),
+            _zone("z2", "Night", "c1"),
+        ],
+    )
+
+
+def _zone_ids(entry: PredictiveRegulatorConfigEntry) -> list[str]:
+    return [
+        item.subentry_id
+        for item in entry.subentries.values()
+        if item.subentry_type == SUBENTRY_ZONE
+    ]
+
+
+async def _learn(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    key: str,
+    *targets: float,
+    zone_id: str | None = None,
+) -> None:
+    """Move the learned value toward each target in turn, one largest step at most."""
+    for target in targets:
+        rejection = await entry.runtime_data.parameters.async_change_learned(
+            key,
+            target,
+            zone_id=zone_id,
+            setpoint=23.5,
+            zone_ids=_zone_ids(entry),
+        )
+        assert rejection is None, rejection
+    await hass.async_block_till_done()
+
+
+def _limit(
+    parameter: str, group: str, value: str, lower: str, upper: str, **zone: str
+) -> dict[str, str]:
+    """Return the placeholders of an issue about a value and its range."""
+    return {
+        "parameter": parameter,
+        "group": group,
+        "value": value,
+        "lower": lower,
+        "upper": upper,
+        **zone,
+    }
+
+
+async def test_learned_value_on_a_bound_is_reported_until_it_leaves_it(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The upper and the lower end each have their own text, one issue at a time."""
+    await _setup_zones(hass, config_entry)
+    # From 20 by one step of 5: not on a bound yet.
+    await _learn(hass, config_entry, "heating_time", 100)
+    assert _issues(hass) == {}
+
+    await _learn(hass, config_entry, "heating_time", 100)
+
+    assert _issues(hass) == {
+        "parameter_reached_upper_heating_time_home": (
+            "reached_upper",
+            _limit("Heating time", "Model and AI", "30 min", "15 min", "30 min"),
+        )
+    }
+
+    await _learn(hass, config_entry, "heating_time", 25)
+    assert _issues(hass) == {}
+
+    await _learn(hass, config_entry, "heating_time", 0, 0)
+    assert _issues(hass) == {
+        "parameter_reached_lower_heating_time_home": (
+            "reached_lower",
+            _limit("Heating time", "Model and AI", "15 min", "15 min", "30 min"),
+        )
+    }
+
+
+async def test_bound_reached_by_a_sum_of_small_steps_is_reported(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """0.03 and three steps of 0.01 miss 0.06 in floating point."""
+    await _setup_zones(hass, config_entry)
+
+    await _learn(hass, config_entry, "humidity_weight", 1, 1, 1)
+
+    assert _issues(hass) == {
+        "parameter_reached_upper_humidity_weight_home": (
+            "reached_upper",
+            _limit(
+                "Effect of humidity",
+                "Comfort",
+                "0.06 °C per point",
+                "0 °C per point",
+                "0.06 °C per point",
+            ),
+        )
+    }
+
+
+async def test_share_of_the_floor_on_a_bound_is_shown_without_a_unit(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A share has none, as below its field in the form."""
+    await _setup_zones(hass, config_entry)
+
+    await _learn(hass, config_entry, "floor_weight", *[1] * 7)
+
+    assert _issues(hass) == {
+        "parameter_reached_upper_floor_weight_home": (
+            "reached_upper",
+            _limit("Share of the floor", "Comfort", "0.5", "0", "0.5"),
+        )
+    }
+
+
+async def test_value_of_the_administrator_on_a_bound_is_not_reported(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+) -> None:
+    """Only the regulator running into a bound is news to the administrator."""
+    await _setup_zones(hass, config_entry)
+
+    await configure.write(config_entry, ValueEdit("heating_time", 30))
+    await configure.write(config_entry, ValueEdit("cooling_time", 30), zone_id="z1")
+
+    assert _issues(hass) == {}
+
+
+async def test_home_and_every_zone_on_a_bound_have_an_issue_each(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A removed zone takes its issue with it; a restart brings the others back."""
+    await _setup_zones(hass, config_entry)
+    await _learn(hass, config_entry, "heating_time", 100, 100)
+    # Each zone starts from the 30 of the home.
+    await _learn(hass, config_entry, "heating_time", 25, zone_id="z1")
+    await _learn(hass, config_entry, "heating_time", 0, 0, zone_id="z1")
+    await _learn(hass, config_entry, "cooling_time", 0, 0, 0, 0, 0, 0, zone_id="z2")
+
+    home = (
+        "reached_upper",
+        _limit("Heating time", "Model and AI", "30 min", "15 min", "30 min"),
+    )
+    day = (
+        "reached_lower_zone",
+        _limit(
+            "Heating time", "Model and AI", "15 min", "15 min", "30 min", zone="Day"
+        ),
+    )
+    night = (
+        "reached_lower_zone",
+        _limit(
+            "Cooling time", "Model and AI", "30 min", "30 min", "90 min", zone="Night"
+        ),
+    )
+    expected = {
+        "parameter_reached_upper_heating_time_home": home,
+        "parameter_reached_lower_zone_heating_time_z1": day,
+        "parameter_reached_lower_zone_cooling_time_z2": night,
+    }
+    assert _issues(hass) == expected
+
+    await _reload(hass, config_entry)
+    assert _issues(hass) == expected
+
+    await _remove(hass, config_entry, "z2")
+    assert _issues(hass) == {
+        "parameter_reached_upper_heating_time_home": home,
+        "parameter_reached_lower_zone_heating_time_z1": day,
+    }
+
+
+async def test_narrowed_range_that_moves_a_learned_value_reports_it(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+) -> None:
+    """A second narrowing moves it again; a wider range ends the report."""
+    await _setup_zones(hass, config_entry)
+    await _learn(hass, config_entry, "heating_time", 25)
+    assert _issues(hass) == {}
+    issue_id = "parameter_reached_upper_heating_time_home"
+
+    for upper in (22, 21):
+        await configure.write(config_entry, RangeEdit("heating_time", 15, upper))
+        bound = f"{upper} min"
+        assert _issues(hass) == {
+            issue_id: (
+                "reached_upper",
+                _limit("Heating time", "Model and AI", bound, "15 min", bound),
+            )
+        }
+
+    await configure.write(config_entry, RangeEdit("heating_time", 15, 30))
+    assert _issues(hass) == {}
+
+
+async def test_learning_of_the_home_stopped_by_the_range_of_a_zone_is_reported_there(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+) -> None:
+    """The home is short of its own bound, so only the zone says why it stopped."""
+    await _setup_zones(hass, config_entry)
+    await configure.write(config_entry, RangeEdit("heating_time", 15, 25), zone_id="z1")
+
+    await _learn(hass, config_entry, "heating_time", 30, 30)
+
+    assert config_entry.runtime_data.parameters.state.value("heating_time") == 25
+    bounds = ("Heating time", "Model and AI", "25 min", "15 min", "25 min")
+    issue_id = "parameter_reached_upper_zone_heating_time_z1"
+    assert _issues(hass) == {
+        issue_id: ("reached_upper_zone", _limit(*bounds, zone="Day"))
+    }
+
+    # The rename dialog of HA accepts an empty name, which the issue must not show.
+    zone = config_entry.subentries["z1"]
+    assert hass.config_entries.async_update_subentry(config_entry, zone, title="")
+    await hass.async_block_till_done()
+
+    assert _issues(hass) == {
+        issue_id: ("reached_upper_zone", _limit(*bounds, zone="no name"))
+    }
+
+
+# --- Parameters: rules the stored values break (N2, N8) ------------------------------
+
+
+def _stored(
+    value: float | None = None,
+    value_range: tuple[float, float] | None = None,
+) -> dict[str, object]:
+    """Return a stored position of the administrator."""
+    return {
+        "value": value,
+        "range": None if value_range is None else list(value_range),
+        "value_source": None if value is None else "administrator",
+        "range_source": None if value_range is None else "administrator",
+        "changed_at": TIME,
+        "changed_version": 1,
+    }
+
+
+def _put_file(hass: HomeAssistant, text: str) -> None:
+    path = Path(hass.config.path(".storage", PARAMETERS_KEY))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _put_data(hass: HomeAssistant, data: object) -> None:
+    envelope: dict[str, object] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": PARAMETERS_KEY,
+        "data": data,
+    }
+    _put_file(hass, json.dumps(envelope))
+
+
+def _put_registry(
+    hass: HomeAssistant,
+    home: dict[str, object] | None = None,
+    zones: dict[str, object] | None = None,
+) -> None:
+    """Write a parameter file that was not made by the forms."""
+    data: dict[str, object] = {
+        "registry_id": "r1",
+        "version": 1,
+        "home": home or {},
+        "zones": zones or {},
+        "history": [],
+    }
+    _put_data(hass, data)
+
+
+async def test_stored_values_outside_their_range_are_reported_while_they_are(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+) -> None:
+    """Also an own range of a zone that leaves out the value of the home."""
+    _put_registry(
+        hass,
+        home={"heating_time": _stored(40)},
+        zones={
+            "z1": {"heating_time": _stored(value_range=(50, 60))},
+            "z2": {"cooling_time": _stored(120)},
+        },
+    )
+    await _setup_zones(hass, config_entry)
+    home = (
+        "out_of_range",
+        _limit("Heating time", "Model and AI", "40 min", "15 min", "30 min"),
+    )
+    day = (
+        "out_of_range_zone",
+        _limit(
+            "Heating time", "Model and AI", "40 min", "50 min", "60 min", zone="Day"
+        ),
+    )
+    night = (
+        "out_of_range_zone",
+        _limit(
+            "Cooling time", "Model and AI", "120 min", "30 min", "90 min", zone="Night"
+        ),
+    )
+    # "Night" reads the heating time of the home and has nothing of its own behind it.
+    assert _issues(hass) == {
+        "parameter_out_of_range_heating_time_home": home,
+        "parameter_out_of_range_zone_heating_time_z1": day,
+        "parameter_out_of_range_zone_cooling_time_z2": night,
+    }
+
+    await configure.write(config_entry, ValueEdit("tolerance", 0.4))
+    assert len(_issues(hass)) == 3
+
+    await configure.write(config_entry, ValueEdit("cooling_time", 60), zone_id="z2")
+    assert sorted(_issues(hass)) == [
+        "parameter_out_of_range_heating_time_home",
+        "parameter_out_of_range_zone_heating_time_z1",
+    ]
+
+    await configure.write(config_entry, RangeEdit("heating_time", 15, 45))
+    assert _issues(hass) == {"parameter_out_of_range_zone_heating_time_z1": day}
+
+
+def _pair(
+    parameter: str, group: str, value: str, limit: str, **more: str
+) -> dict[str, str]:
+    """Return the placeholders of an issue about two values that contradict."""
+    return {
+        "parameter": parameter,
+        "group": group,
+        "value": value,
+        "limit": limit,
+        **more,
+    }
+
+
+_PULSE = {"other": "Shortest heating pulse", "other_group": "Valve and safety"}
+_TOLERANCE = {"other": "Tolerance", "other_group": "Comfort"}
+
+
+@pytest.mark.parametrize(
+    ("broken", "mended", "key", "parameter", "placeholders"),
+    [
+        (
+            {"safety_limit": 23.0},
+            ValueEdit("safety_limit", 24.0),
+            "safety_not_above_setpoint",
+            "safety_limit",
+            _pair("Safety limit", "Valve and safety", "23 °C", "23.5 °C"),
+        ),
+        # A limit equal to the setpoint is not higher than it.
+        (
+            {"safety_limit": 23.5},
+            ValueEdit("safety_limit", 23.6),
+            "safety_not_above_setpoint",
+            "safety_limit",
+            _pair("Safety limit", "Valve and safety", "23.5 °C", "23.5 °C"),
+        ),
+        (
+            {"min_pulse": 30},
+            ValueEdit("min_pulse", 20),
+            "mass_shorter_than_pulse",
+            "mass_protection_duration",
+            _pair(
+                "Length",
+                "Protection of the thermal mass",
+                "20 min",
+                "30 min",
+                **_PULSE,
+            ),
+        ),
+        (
+            {"veto_threshold": 0.5, "tolerance": 0.1},
+            ValueEdit("tolerance", 0.5),
+            "veto_above_tolerance",
+            "veto_threshold",
+            _pair("Veto threshold", "Model and AI", "0.5 °C", "0.1 °C", **_TOLERANCE),
+        ),
+    ],
+)
+@pytest.mark.parametrize("zone_id", [None, "z1"], ids=["home", "zone"])
+async def test_contradicting_values_are_reported_until_they_agree(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+    broken: dict[str, float],
+    mended: ValueEdit,
+    key: str,
+    parameter: str,
+    placeholders: dict[str, str],
+    zone_id: str | None,
+) -> None:
+    """One issue for the place that holds them; the other places repeat nothing."""
+    positions: dict[str, object] = {
+        name: _stored(value) for name, value in broken.items()
+    }
+    if zone_id is None:
+        _put_registry(hass, home=positions)
+        issue_id = f"parameter_{key}_{parameter}_home"
+        expected = (key, placeholders)
+    else:
+        _put_registry(hass, zones={zone_id: positions})
+        issue_id = f"parameter_{key}_zone_{parameter}_{zone_id}"
+        expected = (f"{key}_zone", {**placeholders, "zone": "Day"})
+
+    await _setup_zones(hass, config_entry)
+    assert _issues(hass) == {issue_id: expected}
+
+    await configure.write(config_entry, mended, zone_id=zone_id)
+    assert _issues(hass) == {}
+
+
+async def test_lower_setpoint_ends_the_report_of_a_safety_limit_below_it(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The setpoint is read again when the changed options reload the entry."""
+    _put_registry(hass, home={"safety_limit": _stored(23.0)})
+    await _setup_zones(hass, config_entry)
+    assert list(_issues(hass)) == [
+        "parameter_safety_not_above_setpoint_safety_limit_home"
+    ]
+
+    options: dict[str, object] = {CONF_SETPOINT: 22.0}
+    assert hass.config_entries.async_update_entry(config_entry, options=options)
+    await hass.async_block_till_done()
+
+    assert _issues(hass) == {}
+
+
+# --- Parameters: damaged stored data (N9) --------------------------------------------
+
+
+def _damaged(*paths: str) -> tuple[str, dict[str, str]]:
+    """Return the one issue of damaged parameters, given by their way in the forms."""
+    return (
+        "damaged_parameters",
+        {"parameters": "\n".join(f"- {path}" for path in paths)},
+    )
+
+
+HOME_TOLERANCE = "Parameters of the home > Comfort > Tolerance"
+HOME_DELAY = "Parameters of the home > Valve and safety > Valve delay"
+DAY_PULSE = "Parameters of a zone > Day > Valve and safety > Shortest heating pulse"
+
+
+async def _submit_unchanged(
+    configure: Configure,
+    entry: PredictiveRegulatorConfigEntry,
+    group: str,
+    zone_id: str | None = None,
+) -> None:
+    """Approve a group in "Configure" with the values it shows."""
+    if zone_id is None:
+        form = await configure.open_step(entry.entry_id, "home", f"home_{group}")
+    else:
+        zones = await configure.open_step(entry.entry_id, "zone")
+        groups = await configure.submit(zones, {CONF_ZONE_ID: zone_id})
+        form = await configure.choose(groups, f"zone_{group}")
+    result = await configure.submit(form, configure.suggested_values(form))
+    assert "type" in result
+    assert result["type"] == "create_entry"
+
+
+async def test_damaged_parameters_are_listed_until_each_is_approved(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+) -> None:
+    """Neither a learned write, a reload nor a removed zone approves anything."""
+    _put_registry(
+        hass,
+        home={"tolerance": DAMAGED, "valve_delay": DAMAGED},
+        zones={
+            "z1": {"min_pulse": DAMAGED},
+            "z2": {"cooling_time": _stored(45)},
+        },
+    )
+    await _setup_zones(hass, config_entry)
+    everything = {"parameter_damaged": _damaged(HOME_TOLERANCE, HOME_DELAY, DAY_PULSE)}
+    assert _issues(hass) == everything
+
+    await _learn(hass, config_entry, "heating_time", 25)
+    await _remove(hass, config_entry, "z2")
+    await _reload(hass, config_entry)
+    assert _issues(hass) == everything
+
+    # The same parameter of another place and another group approve nothing here.
+    await _submit_unchanged(configure, config_entry, "model")
+    assert _issues(hass) == everything
+
+    await _submit_unchanged(configure, config_entry, "comfort")
+    assert _issues(hass) == {"parameter_damaged": _damaged(HOME_DELAY, DAY_PULSE)}
+
+    await _submit_unchanged(configure, config_entry, "valve")
+    assert _issues(hass) == {"parameter_damaged": _damaged(DAY_PULSE)}
+
+    await _submit_unchanged(configure, config_entry, "valve", zone_id="z1")
+    assert _issues(hass) == {}
+
+
+async def test_stored_parameter_no_form_has_is_not_listed(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Nothing could take it off the list: an unknown one, or one of the home only."""
+    _put_registry(
+        hass,
+        home={"gone": DAMAGED},
+        zones={"z1": {"cycle_interval": DAMAGED}},
+    )
+
+    await _setup_zones(hass, config_entry)
+
+    assert _issues(hass) == {}
+
+
+async def test_removed_zone_takes_its_damaged_parameters_off_the_list(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Also an orphan of the file never gets on it."""
+    _put_registry(
+        hass,
+        home={"tolerance": DAMAGED},
+        zones={"z1": {"min_pulse": DAMAGED}, "gone": {"min_pulse": DAMAGED}},
+    )
+    await _setup_zones(hass, config_entry)
+    assert _issues(hass) == {"parameter_damaged": _damaged(HOME_TOLERANCE, DAY_PULSE)}
+
+    await _remove(hass, config_entry, "z1")
+
+    assert _issues(hass) == {"parameter_damaged": _damaged(HOME_TOLERANCE)}
+
+
+async def test_zone_lost_as_a_whole_is_named_until_a_group_of_it_is_approved(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+) -> None:
+    """The zone is named instead of parameters; the home keeps its own values."""
+    _put_registry(
+        hass,
+        home={"safety_limit": _stored(25.0)},
+        zones={"z1": "broken", "z2": {"min_pulse": _stored(15)}},
+    )
+    await _setup_zones(hass, config_entry)
+    lost = {"parameter_damaged": ("damaged_zones", {"zones": '"Day"'})}
+    assert _issues(hass) == lost
+
+    await _submit_unchanged(configure, config_entry, "valve")
+    await _submit_unchanged(configure, config_entry, "valve", zone_id="z2")
+    await _learn(hass, config_entry, "heating_time", 25)
+    await _reload(hass, config_entry)
+    assert _issues(hass) == lost
+
+    await _submit_unchanged(configure, config_entry, "base", zone_id="z1")
+
+    assert _issues(hass) == {}
+    assert config_entry.runtime_data.parameters.state.value("safety_limit") == 25.0
+
+
+async def test_lost_zones_and_damaged_parameters_share_one_issue(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The text then has both lists; removing the zones leaves the parameters."""
+    _put_registry(
+        hass, home={"tolerance": DAMAGED}, zones={"z1": "broken", "z2": ["broken"]}
+    )
+    await _setup_zones(hass, config_entry)
+
+    assert _issues(hass) == {
+        "parameter_damaged": (
+            "damaged_parameters_and_zones",
+            {"parameters": f"- {HOME_TOLERANCE}", "zones": '"Day", "Night"'},
+        )
+    }
+
+    await _remove(hass, config_entry, "z1", "z2")
+    assert _issues(hass) == {"parameter_damaged": _damaged(HOME_TOLERANCE)}
+
+
+def _file_without(section: str) -> str:
+    data: dict[str, object] = {
+        "registry_id": "r1",
+        "version": 1,
+        "home": {},
+        "zones": {},
+        "history": [],
+    }
+    del data[section]
+    envelope: dict[str, object] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": PARAMETERS_KEY,
+        "data": data,
+    }
+    return json.dumps(envelope)
+
+
+def _set_aside_names(hass: HomeAssistant) -> list[str]:
+    storage = Path(hass.config.path(".storage"))
+    return [path.name for path in storage.glob(f"{PARAMETERS_KEY}.corrupt.*")]
+
+
+@pytest.mark.parametrize("section", ["home", "zones"])
+async def test_rebuilt_file_is_reported_with_its_name_until_the_home_is_approved(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+    section: str,
+) -> None:
+    """The report outlasts a reload, and a group of a zone does not end it."""
+    _put_file(hass, _file_without(section))
+    await _setup_zones(hass, config_entry)
+    names = await hass.async_add_executor_job(_set_aside_names, hass)
+    assert len(names) == 1
+    rebuilt = {"parameter_rebuilt": ("rebuilt_registry", {"file": names[0]})}
+    assert _issues(hass) == rebuilt
+
+    await _reload(hass, config_entry)
+    await _submit_unchanged(configure, config_entry, "comfort", zone_id="z1")
+    assert _issues(hass) == rebuilt
+
+    await _submit_unchanged(configure, config_entry, "comfort")
+    assert _issues(hass) == {}
+
+
+async def test_file_found_damaged_by_the_migration_is_reported_after_the_setup(
+    hass: HomeAssistant,
+) -> None:
+    """The migration reads the file first and writes the new one with its mark."""
+    _put_file(hass, _file_without("home"))
+    data: dict[str, object] = {}
+    options: dict[str, object] = {CONF_OFFSET_LOWER: -0.5}
+    mock_entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Predictive Regulator",
+        data=data,
+        options=options,
+        minor_version=1,
+    )
+    mock_entry.add_to_hass(hass)
+    entry: PredictiveRegulatorConfigEntry = mock_entry
+
+    await _setup(hass, entry, [])
+
+    names = await hass.async_add_executor_job(_set_aside_names, hass)
+    assert _issues(hass) == {
+        "parameter_rebuilt": ("rebuilt_registry", {"file": names[0]})
+    }
+
+
+async def test_file_that_is_no_json_is_left_to_home_assistant_to_report(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A second issue about it would say the same."""
+    _put_file(hass, "{broken")
+
+    await _setup_zones(hass, config_entry)
+
+    assert _issues(hass) == {}
+    assert [domain for domain, _ in ir.async_get(hass).issues] == ["homeassistant"]
+
+
+# --- Parameters: the issues and the entry --------------------------------------------
+
+
+async def test_items_and_parameters_do_not_drop_each_other_s_issues(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Each cleanup takes its own kind only, at a setup and after a write."""
+    await _setup(hass, config_entry, _installation(hass))
+    await _remove(hass, config_entry, "w1")
+    await _learn(hass, config_entry, "heating_time", 100, 100)
+    expected = [
+        "item_r1",
+        "item_r2",
+        "parameter_reached_upper_heating_time_home",
+    ]
+    assert sorted(_issues(hass)) == expected
+
+    await _reload(hass, config_entry)
+    await _learn(hass, config_entry, "cooling_time", 65)
+
+    assert sorted(_issues(hass)) == expected
+
+
+async def test_unload_removes_the_issues_of_parameters_for_good(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+) -> None:
+    """A write through a registry kept after the unload reports nothing again."""
+    await _setup_zones(hass, config_entry)
+    await _learn(hass, config_entry, "heating_time", 100, 100)
+    _create_foreign_issues(hass)
+    registry = config_entry.runtime_data.parameters
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert _all_issue_ids(hass) == FOREIGN_ISSUES
+
+    await registry.async_change_by_administrator(
+        [ValueEdit("safety_limit", 23.0)],
+        zone_id=None,
+        setpoint=18.0,
+        zone_ids=["z1", "z2"],
+    )
+
+    assert _all_issue_ids(hass) == FOREIGN_ISSUES
+
+
+async def test_setup_drops_the_issue_of_a_parameter_saved_before_a_restart(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """HA keeps issues over a restart without unloading; a mended one goes."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        "parameter_reached_upper_heating_time_home",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="reached_upper",
+    )
+
+    await _setup_zones(hass, config_entry)
+
+    assert _all_issue_ids(hass) == []

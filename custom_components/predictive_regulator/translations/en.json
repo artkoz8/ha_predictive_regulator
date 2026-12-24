@@ -623,6 +623,70 @@
     "duplicate_coupling": {
       "title": "Thermal coupling \"{name}\" is a duplicate",
       "description": "The thermal coupling \"{holder}\" joins the same two zones already, so the regulator does not use this one. Delete one of the two, or select Reconfigure and choose other zones."
+    },
+    "reached_lower": {
+      "title": "\"{parameter}\" reached the lower end of its range",
+      "description": "The regulator tuned \"{parameter}\" of the home to {value}, the lower end of its range from {lower} to {upper}, so it cannot go any lower. Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}."
+    },
+    "reached_lower_zone": {
+      "title": "\"{parameter}\" reached the lower end of its range in the zone \"{zone}\"",
+      "description": "\"{parameter}\" of the zone \"{zone}\", tuned by the regulator, is {value}, the lower end of its range from {lower} to {upper}, so it cannot go any lower. Only you can widen the range: select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}."
+    },
+    "reached_upper": {
+      "title": "\"{parameter}\" reached the upper end of its range",
+      "description": "The regulator tuned \"{parameter}\" of the home to {value}, the upper end of its range from {lower} to {upper}, so it cannot go any higher. Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}."
+    },
+    "reached_upper_zone": {
+      "title": "\"{parameter}\" reached the upper end of its range in the zone \"{zone}\"",
+      "description": "\"{parameter}\" of the zone \"{zone}\", tuned by the regulator, is {value}, the upper end of its range from {lower} to {upper}, so it cannot go any higher. Only you can widen the range: select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}."
+    },
+    "out_of_range": {
+      "title": "\"{parameter}\" lies outside its range",
+      "description": "\"{parameter}\" of the home is {value}, outside its range from {lower} to {upper}. The regulator does not tune it until the value lies in the range. To correct the value or the range, select Configure on the integration page, choose Parameters of the home, then {group}."
+    },
+    "out_of_range_zone": {
+      "title": "\"{parameter}\" lies outside its range in the zone \"{zone}\"",
+      "description": "\"{parameter}\" of the zone \"{zone}\" is {value}, outside its range from {lower} to {upper}. The regulator does not tune it until the value lies in the range. To correct the value or the range, select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}. What the zone takes from the home is corrected in Parameters of the home."
+    },
+    "safety_not_above_setpoint": {
+      "title": "The safety limit is not higher than the setpoint",
+      "description": "\"{parameter}\" of the home is {value}, not higher than the setpoint of {limit}. Raise it: select Configure on the integration page, choose Parameters of the home, then {group}. Or lower the setpoint: select Configure and choose Setpoint."
+    },
+    "safety_not_above_setpoint_zone": {
+      "title": "The safety limit of the zone \"{zone}\" is not higher than the setpoint",
+      "description": "\"{parameter}\" of the zone \"{zone}\" is {value}, not higher than the setpoint of {limit}. Raise it: select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}. Or lower the setpoint: select Configure and choose Setpoint."
+    },
+    "mass_shorter_than_pulse": {
+      "title": "The protection of the thermal mass is shorter than a heating pulse",
+      "description": "\"{parameter}\" of the home is {value}, shorter than \"{other}\" of {limit}. To correct one of the two, select Configure on the integration page and choose Parameters of the home: \"{parameter}\" is in {group}, \"{other}\" in {other_group}."
+    },
+    "mass_shorter_than_pulse_zone": {
+      "title": "The protection of the thermal mass is shorter than a heating pulse in the zone \"{zone}\"",
+      "description": "In the zone \"{zone}\" \"{parameter}\" is {value}, shorter than \"{other}\" of {limit}. To correct one of the two, select Configure on the integration page, choose Parameters of a zone and the zone \"{zone}\": \"{parameter}\" is in {group}, \"{other}\" in {other_group}. What the zone takes from the home is corrected in Parameters of the home."
+    },
+    "veto_above_tolerance": {
+      "title": "The veto threshold is greater than the tolerance",
+      "description": "\"{parameter}\" of the home is {value}, greater than \"{other}\" of {limit}. To correct one of the two, select Configure on the integration page and choose Parameters of the home: \"{parameter}\" is in {group}, \"{other}\" in {other_group}."
+    },
+    "veto_above_tolerance_zone": {
+      "title": "The veto threshold is greater than the tolerance in the zone \"{zone}\"",
+      "description": "In the zone \"{zone}\" \"{parameter}\" is {value}, greater than \"{other}\" of {limit}. To correct one of the two, select Configure on the integration page, choose Parameters of a zone and the zone \"{zone}\": \"{parameter}\" is in {group}, \"{other}\" in {other_group}. What the zone takes from the home is corrected in Parameters of the home."
+    },
+    "damaged_parameters": {
+      "title": "Some stored parameters are damaged",
+      "description": "The stored data of these parameters could not be read, so it is not used: the home takes the default and a zone takes the value of the home.\n\n{parameters}\n\nFor each of them select Configure on the integration page, open the form named, check the value and submit."
+    },
+    "damaged_zones": {
+      "title": "Stored parameters of a zone are damaged",
+      "description": "The stored data of these zones could not be read: {zones}. All their own values are lost, so they take the values of the home. Select Configure on the integration page, choose Parameters of a zone and the zone, set its own values and submit any group of its parameters."
+    },
+    "damaged_parameters_and_zones": {
+      "title": "Some stored parameters are damaged",
+      "description": "The stored data of these parameters could not be read, so it is not used: the home takes the default and a zone takes the value of the home.\n\n{parameters}\n\nFor each of them select Configure on the integration page, open the form named, check the value and submit.\n\nThe stored data of these zones could not be read at all: {zones}. All their own values are lost, so they take the values of the home. Choose Parameters of a zone and the zone, set its own values and submit any group of its parameters."
+    },
+    "rebuilt_registry": {
+      "title": "The parameter file was damaged",
+      "description": "The file of the parameters could not be used, so every parameter of the home and of the zones has its default value, also the safety limits. The damaged file is kept in the .storage folder of the configuration as `{file}`. Select Configure on the integration page, choose Parameters of the home, set the values you need and submit a group; this issue then disappears. Then set the own values of the zones again."
     }
   }
 }

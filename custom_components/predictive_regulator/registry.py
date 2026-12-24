@@ -314,6 +314,11 @@ _PAIRS: Final = (
 )
 
 
+def paired_key(reason: RuleFault) -> str | None:
+    """Return the other parameter of the pair of a rule, None when the rule has none."""
+    return next((pair.other for pair in _PAIRS if pair.reason is reason), None)
+
+
 # --- Rules on a state ------------------------------------------------------------
 
 

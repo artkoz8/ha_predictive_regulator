@@ -380,3 +380,29 @@
 - **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
 - **Data**: 2026-12-23 zadano, 2026-12-24 odpowiedziano
 - **Zapisano w**: —
+
+### P23 — Commit zgłoszeń o ustawieniach w Naprawach
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry`, faza 6 z 6 (zgłoszenia w Naprawach o uszkodzonych ustawieniach regulatora, wartościach, które się wykluczają albo leżą poza zakresem, i wartości wyuczonej na granicy zakresu) jest gotowa. To ostatnia faza planu. Lint, format, typy, 1007 testów i kontrola integracji narzędziem HA są zielone dla tego samego kodu. Test ręczny w panelu testowego HA potwierdził kryterium: jedna uszkodzona wartość daje zgłoszenie z nazwą parametru, pozostałe działają, a po zapisie w formularzu zgłoszenie znika i nie wraca po restarcie. Kodu fazy 5 i 6 nikt jeszcze osobno nie przeglądał, obejmie je przegląd całości, który plan przewiduje po tym commicie. Jedna uwaga z testu trafia do tego przeglądu: teksty zgłoszeń są po angielsku i każą wybrać „Configure”, a w polskim panelu to ikona koła zębatego z etykietą „Konfiguruj”. Czy zacommitować tę pracę na lokalnej gałęzi `main`, bez wypychania, z wiadomością i plikami podanymi niżej?
+  Wiadomość:
+  `feat(parameter-registry): Report parameter problems in Repairs (p6)`
+  (pusta linia)
+  `- Report a learned value on a bound of its range, for the home and for each zone`
+  `- Report stored values outside their range and contradicting pairs while they last`
+  `- List damaged positions in one issue and name a zone lost as a whole`
+  `- Report a rebuilt parameter file with the name of the kept one`
+  `- Take the names in the issues from the translations of the forms`
+  `- Give the parameter issues their own prefix and remove them at the unload`
+  `- Record the manual test`
+  Pliki: w `custom_components/predictive_regulator/`: `__init__.py`, `const.py`, `registry.py`, `translations/en.json`; w `tests/`: `test_package.py`, `test_repairs.py`; w `context/changes/parameter-registry/`: `change.md`, `plan.md`, `orkiestrator.md`, `pytania.md`, `evidence/wyniki-weryfikacji.jsonl`, `evidence/manual-panel-test-phase6-2026-12-24.md` i 4 logi `evidence/wynik-implement-p6-*.log`.
+- **Opcje**:
+  - A: Zacommitować tę treść i te pliki na lokalnej gałęzi `main`, bez push, i przejść do przeglądu całej zmiany.
+  - B: Nie commitować jeszcze, najpierw poprawić wiadomość, listę plików, teksty albo kod według uwag właściciela.
+  - Rekomendacja: opcja A, bo kryteria ostatniej fazy są potwierdzone, a przegląd całości porówna wtedy zamknięte commity. Przegrywa, gdy właściciel chce mieć poprawki z przeglądu w tym samym commicie, a nie w osobnym.
+- **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: —

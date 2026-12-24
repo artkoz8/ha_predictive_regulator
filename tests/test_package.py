@@ -43,6 +43,7 @@ from custom_components.predictive_regulator.const import (
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     OPTIONS_ERRORS,
+    PARAMETER_ISSUES,
     SERVICE_ERRORS,
     SERVICE_SET_SETPOINT,
     SETPOINT_LIMITS,
@@ -397,6 +398,7 @@ def _assert_item_issue_texts(translations: dict[str, object]) -> None:
         for reason in (ExclusionReason.MISSING_ZONE, ExclusionReason.MISSING_DEVICE)
     }
     expected |= {ISSUE_SEVERAL_DEVICES, ISSUE_UNSUPPORTED_HA_VERSION}
+    expected |= set(PARAMETER_ISSUES)
     assert set(issues) == expected
     for key in issues:
         _assert_texts(_table(issues, key), {"title", "description"})
