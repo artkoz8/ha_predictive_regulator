@@ -28,6 +28,7 @@ from custom_components.predictive_regulator.registry import (
     SkippedPosition,
     Source,
     ValueEdit,
+    VersionMark,
     Violation,
     change_by_administrator,
     change_learned,
@@ -987,6 +988,277 @@ def test_learned_home_value_that_breaks_a_pair_only_in_a_zone_is_refused() -> No
     )
 
 
+# --- A learned write that cannot leave a bound -----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("key", "target", "value"),
+    [
+        pytest.param(DURATION, 10, 20.0, id="mass protection duration"),
+        # No lower value is allowed, so the target is past the parameter too.
+        pytest.param(VETO, -1, 0.0, id="veto threshold"),
+    ],
+)
+def test_learning_past_the_bound_a_default_stands_on_stores_it_as_learned(
+    key: str, target: float, value: float
+) -> None:
+    """One version, and the bound is reported although nothing moved."""
+    state = _learned(_new(), key, target)
+
+    assert state.value(key) == value
+    assert state.value_source(key) is Source.LEARNED
+    assert state.version == 1
+    assert state.history == (
+        HistoryRecord(1, LATER, key, None, None, value, None, None, Source.LEARNED),
+    )
+    assert reached_limits(state, ZONES) == (ReachedLimit(key, None, value, Part.LOWER),)
+
+
+def test_learning_past_an_upper_bound_stores_the_value_too() -> None:
+    """The administrator ends the range of the home at the default."""
+    state = _saved(_new(), RangeEdit(DURATION, 15, 20))
+
+    state = _learned(state, DURATION, 30)
+
+    assert state.position(DURATION, None) == Position(
+        20.0, Bounds(15, 20), Source.LEARNED, Source.ADMINISTRATOR, LATER, 2
+    )
+    assert reached_limits(state, ZONES) == (
+        ReachedLimit(DURATION, None, 20.0, Part.UPPER),
+    )
+
+
+def test_second_learning_past_the_same_bound_changes_nothing() -> None:
+    """The value is stored already."""
+    state = _learned(_new(), DURATION, 10)
+
+    assert _learned(state, DURATION, 10) is state
+
+
+@pytest.mark.parametrize("target", [20, 19.6])
+def test_target_that_is_the_bound_after_rounding_stores_nothing(target: float) -> None:
+    """Neither in the home nor in a zone, which goes on reading the home."""
+    state = _new()
+
+    assert _learned(state, DURATION, target) is state
+    assert _learned(state, DURATION, target, zone="z1") is state
+
+
+@pytest.mark.parametrize(
+    ("bounds", "target"),
+    [
+        pytest.param((20, 30), 19.4, id="rounds past the lower bound"),
+        pytest.param((20, 30), -(10**400), id="too low for a float"),
+        pytest.param((15, 20), 10**400, id="too high for a float"),
+    ],
+)
+def test_target_past_the_bound_stores_the_value(
+    bounds: tuple[float, float], target: float
+) -> None:
+    """Also a whole number that no float holds, without raising."""
+    state = _loaded(home={DURATION: _position(bounds=bounds)})
+
+    state = _learned(state, DURATION, target)
+
+    assert state.value(DURATION) == 20.0
+    assert state.value_source(DURATION) is Source.LEARNED
+
+
+@pytest.mark.parametrize(
+    ("bounds", "target", "part"),
+    [
+        pytest.param((70, 75), 80, Part.UPPER, id="upper"),
+        pytest.param((75, 80), 60, Part.LOWER, id="lower"),
+    ],
+)
+def test_home_value_held_from_the_start_by_a_zone_is_reported_for_the_zone(
+    bounds: tuple[float, float], target: float, part: Part
+) -> None:
+    """The home is short of its own bound, so the zone says why it stays."""
+    state = _saved(_new(), RangeEdit(HORIZON, *bounds), zone="z1")
+
+    state = _learned(state, HORIZON, target)
+
+    assert state.value(HORIZON) == 75.0
+    assert state.value_source(HORIZON) is Source.LEARNED
+    assert reached_limits(state, ZONES) == (ReachedLimit(HORIZON, "z1", 75.0, part),)
+
+
+@pytest.mark.parametrize(
+    ("home", "zone", "target"),
+    [
+        # The home has 20, the lower end of its default range.
+        pytest.param(None, (25, 30), 10, id="below the zone, learning down"),
+        # Here 20 is the upper end of the range of the home.
+        pytest.param((15, 20), (10, 15), 30, id="above the zone, learning up"),
+    ],
+)
+def test_learning_away_from_the_range_of_a_zone_stores_nothing(
+    home: tuple[float, float] | None, zone: tuple[float, float], target: float
+) -> None:
+    """The home is outside the range of z1, so it may only move toward it."""
+    state = _loaded(
+        home={} if home is None else {DURATION: _position(bounds=home)},
+        zones={"z1": {DURATION: _position(bounds=zone)}},
+    )
+
+    assert _learned(state, DURATION, target) is state
+
+
+def test_home_bound_is_reported_although_a_zone_wants_the_value_past_it() -> None:
+    """z1 lies above the home, whose own range ends at the value."""
+    state = _loaded(
+        home={DURATION: _position(bounds=(15, 20))},
+        zones={"z1": {DURATION: _position(bounds=(25, 30))}},
+    )
+
+    state = _learned(state, DURATION, 30)
+
+    assert reached_limits(state, ZONES) == (
+        ReachedLimit(DURATION, None, 20.0, Part.UPPER),
+    )
+
+
+def test_value_the_administrator_put_on_a_bound_stays_theirs() -> None:
+    """A value of the home other than the default, and one of a zone."""
+    state = _saved(_new(), ValueEdit(DURATION, 30))
+    state = _saved(state, ValueEdit(DURATION, 20), zone="z1")
+
+    assert _learned(state, DURATION, 40) is state
+    assert _learned(state, DURATION, 10, zone="z1") is state
+
+
+def test_learning_past_a_bound_is_refused_where_the_home_contradicts_itself() -> None:
+    """The protection of the mass is shorter than the pulse already."""
+    state = _loaded(home={PULSE: _position(25)})
+
+    errors = _learning_refused(state, DURATION, 10)
+
+    assert errors == (
+        FieldError(DURATION, Part.VALUE, RuleFault.MASS_SHORTER_THAN_PULSE, None, 25.0),
+    )
+
+
+def test_contradiction_of_a_zone_does_not_keep_the_home_from_storing() -> None:
+    """Only the zone has the long pulse."""
+    state = _loaded(zones={"z1": {PULSE: _position(25)}})
+
+    state = _learned(state, DURATION, 10)
+
+    assert state.value_source(DURATION) is Source.LEARNED
+    assert state.version == 2
+
+
+@pytest.mark.parametrize(
+    ("home", "zones"),
+    [
+        pytest.param({}, {"z1": {PULSE: _position(25)}}, id="own"),
+        pytest.param({PULSE: _position(25)}, {}, id="inherited"),
+    ],
+)
+def test_zone_that_contradicts_itself_gets_no_value_of_its_own(
+    home: dict[str, object], zones: dict[str, object]
+) -> None:
+    """The learned write is refused, as one that moves the value would be."""
+    state = _loaded(home=home, zones=zones)
+
+    errors = _learning_refused(state, DURATION, 10, zone="z1")
+
+    assert errors == (
+        FieldError(DURATION, Part.VALUE, RuleFault.MASS_SHORTER_THAN_PULSE, "z1", 25.0),
+    )
+
+
+def test_learning_back_into_the_range_ends_the_report() -> None:
+    """The stored value moves like any other."""
+    state = _learned(_new(), DURATION, 10)
+
+    state = _learned(state, DURATION, 30)
+
+    assert state.value(DURATION) == 25.0
+    assert reached_limits(state, ZONES) == ()
+
+
+@pytest.mark.parametrize(
+    ("home", "target", "value", "part"),
+    [
+        pytest.param({}, 10, 20.0, Part.LOWER, id="default"),
+        pytest.param(
+            {DURATION: _position(30)}, 40, 30.0, Part.UPPER, id="typed in the home"
+        ),
+        pytest.param(
+            {DURATION: _position(30, source="learned")},
+            40,
+            30.0,
+            Part.UPPER,
+            id="learned in the home",
+        ),
+    ],
+)
+def test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own(
+    home: dict[str, object], target: float, value: float, part: Part
+) -> None:
+    """One version, reported for the zone; the home and the other zone stay."""
+    state = _loaded(home=home)
+
+    learned = _learned(state, DURATION, target, zone="z1")
+
+    assert learned.position(DURATION, "z1") == Position(
+        value, None, Source.LEARNED, None, LATER, 2
+    )
+    assert learned.history == (
+        HistoryRecord(
+            2, LATER, DURATION, "z1", None, value, None, None, Source.LEARNED
+        ),
+    )
+    assert learned.home == state.home
+    assert learned.position(DURATION, "z2") is None
+    reached = reached_limits(learned, ZONES)
+    assert [item for item in reached if item.zone_id is not None] == [
+        ReachedLimit(DURATION, "z1", value, part)
+    ]
+
+
+def test_zone_with_only_its_own_range_keeps_it_and_gets_the_value() -> None:
+    """The range stays the one of the administrator."""
+    state = _saved(_new(), RangeEdit(DURATION, 20, 25), zone="z1")
+
+    state = _learned(state, DURATION, 10, zone="z1")
+
+    assert state.position(DURATION, "z1") == Position(
+        20.0, Bounds(20, 25), Source.LEARNED, Source.ADMINISTRATOR, LATER, 2
+    )
+
+
+def test_zone_with_the_stored_value_follows_the_home_again_once_cleared() -> None:
+    """A change of the home reaches the other zone only."""
+    state = _learned(_new(), DURATION, 10, zone="z1")
+
+    state = _saved(state, ValueEdit(DURATION, 28))
+
+    assert state.value(DURATION, "z1") == 20.0
+    assert state.value(DURATION, "z2") == 28.0
+
+    state = _saved(state, ValueEdit(DURATION, None), zone="z1")
+
+    assert state.value(DURATION, "z1") == 28.0
+    assert reached_limits(state, ZONES) == ()
+
+
+def test_value_stored_for_a_zone_can_refuse_a_longer_pulse_of_the_home() -> None:
+    """The zone keeps 20 minutes of protection while the home grows to 30."""
+    state = _learned(_new(), DURATION, 10, zone="z1")
+    state = _saved(state, ValueEdit(DURATION, 30))
+
+    errors = _refused(state, ValueEdit(PULSE, 25))
+
+    assert errors == (
+        FieldError(PULSE, Part.VALUE, RuleFault.MASS_SHORTER_THAN_PULSE, "z1", 20.0),
+    )
+    state = _saved(state, ValueEdit(DURATION, None), zone="z1")
+    assert _saved(state, ValueEdit(PULSE, 25)).value(PULSE) == 25.0
+
+
 # --- A narrowed range ------------------------------------------------------------
 
 
@@ -1223,6 +1495,38 @@ def test_refused_write_leaves_the_state_alone() -> None:
     _saved(state, ValueEdit(TOLERANCE, 0.7))
 
     assert (state.version, dict(state.home), state.history) == before
+
+
+def test_mark_of_a_new_registry_has_no_time_and_a_change_gives_it_one() -> None:
+    """Version 0 is the empty registry, told apart by its identifier."""
+    assert _new().version_mark == VersionMark("registry-1", 0, None)
+    assert _new().version_mark != empty_state("registry-2").version_mark
+
+    state = _saved(_new(), ValueEdit(TOLERANCE, 0.6), time=LATER)
+
+    assert state.version_mark == VersionMark("registry-1", 1, LATER)
+
+
+def test_two_changes_at_the_same_moment_have_different_marks() -> None:
+    """The number tells them apart."""
+    first = _saved(_new(), ValueEdit(TOLERANCE, 0.6))
+
+    second = _saved(first, ValueEdit(TOLERANCE, 0.7))
+
+    assert first.version_mark != second.version_mark
+
+
+def test_marks_of_two_changes_of_one_state_differ_although_the_clock_went_back() -> (
+    None
+):
+    """Both get the same number, as after a restart from an older file."""
+    state = _saved(_new(), ValueEdit(PULSE, 15))
+
+    first = _saved(state, ValueEdit(TOLERANCE, 0.6), time=LATER)
+    second = _saved(state, ValueEdit(TOLERANCE, 0.7), time=START)
+
+    assert first.version == second.version
+    assert first.version_mark != second.version_mark
 
 
 # --- Zones that are gone ---------------------------------------------------------
@@ -1982,3 +2286,26 @@ def test_longer_stored_history_is_cut_to_the_last_thousand() -> None:
     history = read_state(data, "unused").state.history
 
     assert [history[0].version, history[-1].version, len(history)] == [3, 1002, 1000]
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        pytest.param(None, id="no history"),
+        pytest.param("gone", id="history that is no list"),
+        # The record that is left belongs to the version before.
+        pytest.param(
+            [_record(version=1), _record(version=2, time="noon")],
+            id="damaged last record",
+        ),
+    ],
+)
+def test_version_whose_record_cannot_be_read_has_no_time(history: object) -> None:
+    """Its mark has no time, and the next change has one."""
+    data = {**_stored(home={TOLERANCE: _position(0.6)}), "version": 2}
+
+    state = read_state({**data, "history": history}, "unused").state
+
+    assert state.version_mark == VersionMark("registry-1", 2, None)
+    changed = _saved(state, ValueEdit(TOLERANCE, 0.7), time=LATER)
+    assert changed.version_mark == VersionMark("registry-1", 3, LATER)

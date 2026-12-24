@@ -674,3 +674,164 @@
 - **Odpowiedź**: „zacommituj lokalnie na main” (opcja A)
 - **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
 - **Zapisano w**: —
+
+### P40 — Co zrobić z dwiema drobnymi lukami, które ujawnią się dopiero w następnych etapach
+
+- **Status**: zamknięte
+- **Krok**: pre-mr
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref) jest zacommitowana lokalnie. Dodatkowe sprawdzenie reguł uczenia, historii wersji i przeniesienia offsetu znalazło dwie drobne luki. Dziś nie mają skutku, bo żaden działający kod jeszcze nie uczy wartości ani nie zbiera wektorów. Pierwsza: długość ochrony masy startuje od 20 minut, czyli od dolnej granicy zakresu 20–30. Gdy regulator od początku będzie chciał zejść niżej, administrator nie dostanie zgłoszenia, że zakres go ogranicza (`registry.py:885-886`). Tak samo zadziała próg weta, który startuje od 0. Druga: gdy zapis pliku ustawień się nie uda, a potem HA się zrestartuje, następna zmiana dostanie numer wersji użyty już przed restartem (`registry.py:634`, `parameter_store.py:273-281`). Wektory z obu okresów miałyby więc ten sam numer przy różnych ustawieniach. Pierwsza luka jest odtworzona w kontenerze, druga wynika z odczytu kodu. Co z nimi zrobić?
+- **Opcje**:
+  - A: Zapisać obie luki w roadmapie jako sprawy do rozstrzygnięcia: pierwszą przy ochronie masy z uczonymi parametrami (S-18), drugą przy zbieraniu wektorów (S-11). Kod zostaje bez zmian. Zmienia tylko `context/foundation/roadmap.md`.
+  - B: Poprawić obie luki w kodzie teraz, w tej zmianie. Dochodzi runda poprawek z planem, testami, przeglądem i kolejnym commitem. Zmienia `registry.py`, `parameter_store.py`, testy, `plan.md` i ADR 0003.
+  - Rekomendacja: opcja A, bo obie luki zaczną działać dopiero z kodem tych etapów i dopiero tam da się sprawdzić poprawkę w działaniu. W tej zmianie nic się nie zmieni ani nie zepsuje. Przegrywa, gdy właściciel chce mieć rejestr domknięty przed dalszą pracą, bo wtedy późniejszy etap musi wrócić do jego kodu.
+- **Odpowiedź**: „Popraw teraz” (opcja B)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P41 — Jak odróżnić dwa zestawy ustawień po nieudanym zapisie i restarcie
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga pętla poprawek, plan fazy 8. Każda zmiana ustawień dostaje kolejny numer wersji. Dane, które regulator zacznie zbierać w późniejszym etapie (S-11), zapiszą ten numer, żeby było wiadomo, przy jakich ustawieniach powstały. Gdy dysk nie przyjmie zapisu, a potem HA się zrestartuje, ten sam numer mogą dostać dwa różne zestawy. Przykład: przed restartem numer 13 oznacza tolerancję 0,6 °C, a po nim 0,7 °C. Błąd jest odtworzony w kontenerze (`parameter_store.py:273-281`). Jak odróżniać takie zestawy?
+- **Opcje**:
+  - A: Numer razem z czasem powstania wersji. Rejestr podaje oba, a zbieranie danych zapisze oba. Sam numer nadal może się powtórzyć, ale para numer i czas już nie. W panelu i w pliku nic się nie zmienia. Zmienia `registry.py`, dwa pliki testów, ADR 0003 (punkt 10), roadmapę przy S-11 i `plan.md`.
+  - B: Numer brany z zegara zamiast kolejnego. Zbieranie danych zapisuje jak dotąd jeden numer. Numery są długie i nie rosną o 1, a po cofnięciu zegara powtórka nadal jest możliwa. Zmienia `registry.py`, ADR 0003 (punkt 10), `plan.md` i około 50 przypadków testowych w 4 plikach.
+  - C: Zmiana obowiązuje dopiero po zapisaniu na dysk. Administrator widzi błąd w formularzu, a numer się nie powtarza. Przy zepsutym dysku nie da się jednak zmienić żadnego ustawienia, także obniżyć granicy bezpieczeństwa. Zmienia `parameter_store.py`, `config_flow.py`, teksty panelu, testy, ADR 0003 i `plan.md`.
+  - Rekomendacja: opcja A, bo jest najmniejsza i nie zmienia działania regulatora. Próba na kopii kodu dała sześć różnych oznaczeń dla sześciu zestawów, trzech przed restartem i trzech po nim. Nic się nie psuje, ale decyzja „jeden numer to jeden zestaw” zmienia się na „numer z czasem to jeden zestaw”. Przegrywa, gdy ktoś później zapisze przy danych sam numer, bez czasu.
+- **Odpowiedź**: „Numer z czasem” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P42 — Strefa bez własnej wartości, której uczenie od początku ogranicza zakres
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga pętla poprawek, plan fazy 8. Strefa bez własnej wartości bierze ją z domu. Długość ochrony masy to domyślnie 20 minut, czyli dolna granica zakresu 20–30. Gdy regulator chce w jednej strefie zejść niżej, administrator ma się dowiedzieć, że zakres go ogranicza. Dziś się nie dowie (`registry.py:885-886`). Dla domu sposób poprawki wynika z wcześniejszej decyzji: rejestr zapisuje 20 minut jako wartość wyuczoną i pokazuje zgłoszenie. W strefie taki zapis ma dodatkowy skutek: 20 minut staje się jej własną wartością, więc strefa przestaje iść za zmianami domu. Co zrobić w strefie?
+- **Opcje**:
+  - A: Zapisać i zgłosić. W polu strefy pojawia się 20, a zgłoszenie trwa także po restarcie. Późniejsza zmiana wartości domu nie dotrze do tej strefy, dopóki administrator nie wyczyści pola. Zmienia `registry.py`, `tests/test_parameters.py`, `tests/test_repairs.py`, ADR 0003 (punkt 12) i `plan.md`.
+  - B: Nie zapisywać i nie zgłaszać. Strefa dalej idzie za domem, ale administrator nie wie, że zakres ją ogranicza. Zmienia te same pliki, a wyjątek trafia do ADR 0003.
+  - C: Zgłosić bez zapisu. Strefa dalej idzie za domem, ale zgłoszenie znika po restarcie i wraca dopiero przy następnej próbie uczenia. Dochodzi nowy mechanizm w pamięci. Zmienia też `parameter_store.py` i `issues.py`.
+  - Rekomendacja: opcja A, bo każda wyuczona zmiana w strefie i tak daje jej własną wartość, a zgłaszanie granicy jest wymaganiem produktu. Psuje się tylko to, że strefa odłącza się od domu, choć jej wartość się nie zmieniła. Przegrywa, gdy administrator chce po starcie uczenia nadal sterować strefami przez wartość domu.
+- **Odpowiedź**: „Zapisz i zgłoś” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P43 — Czy poprawić teraz tekst zgłoszenia, które mówi nieprawdę o wartości na granicy
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga pętla poprawek, uwaga z przeglądu planu fazy 8 (`reviews/plan-review.md`, F1). Długość ochrony masy startuje od 20 minut, czyli od dolnej granicy zakresu 20–30. Po poprawce administrator dostanie zgłoszenie, gdy regulator będzie chciał zejść niżej. Tekst dla domu powie jednak, że regulator dostroił wartość do 20 minut, choć ona się nie ruszyła (`translations/en.json:631, 639, 647, 655`). Teksty dla stref są już ścisłe. Jest też drugi brak: zgłoszenie radzi rozszerzyć zakres, ale ochrona masy nie może być krótsza niż minimalny puls, który też ma 20 minut. Po rozszerzeniu zakresu zgłoszenie zniknie, a uczenie nadal będzie stało. Co zrobić z tymi tekstami?
+- **Opcje**:
+  - A: Poprawić teraz cztery teksty domu na wzór tekstów stref, a radę o minimalnym pulsie zapisać w roadmapie przy etapie uczonej ochrony masy (S-18). Rozszerza pierwotną listę dwóch poprawek. Zmienia `plan.md`, `translations/en.json` i `roadmap.md`.
+  - B: Zostawić teksty, a oba braki zapisać w wyłączeniach planu i w roadmapie przy S-18. Nieścisły tekst zostaje do tamtego etapu. Zmienia `plan.md` i `roadmap.md`.
+  - Rekomendacja: opcja A, bo zmiana jest mała, a zgłoszenie od początku mówi prawdę. Na kopii kodu testy zgłoszeń i pakietu przeszły z nowymi tekstami bez zmian. Nic się nie psuje. Przegrywa, gdy teksty i tak powstaną od nowa razem z uczeniem.
+- **Odpowiedź**: „Popraw teksty teraz” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P44 — Czy opisać, że zapisana wartość strefy może zablokować zmianę innego ustawienia domu
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga pętla poprawek, uwaga z przeglądu planu fazy 8 (`reviews/plan-review.md`, F2). Ustalone jest, że strefa, której uczenie od początku ogranicza zakres, zapisuje wartość jako własną i przestaje iść za domem (P42). Przegląd znalazł drugi skutek. Przykład: strefa ma zapisane 20 minut ochrony masy, a administrator podnosi w domu ochronę do 30 minut, a potem minimalny puls do 25. Drugi zapis zostanie odrzucony z nazwą strefy, bo ochrona masy nie może być krótsza niż minimalny puls. Przejdzie dopiero, gdy administrator wyczyści albo podniesie pole strefy. Tak samo działa dziś każda własna wartość strefy. Czy opisać ten skutek w decyzji architektonicznej o rejestrze?
+- **Opcje**:
+  - A: Przyjąć skutek i opisać go. Dochodzi jedno zdanie w „Konsekwencjach” ADR 0003 i jeden test. Zmienia `plan.md`, a w fazie 8 ADR 0003 i `tests/test_parameters.py`.
+  - B: Przyjąć skutek bez opisu. Nic się nie zmienia, a ADR 0003 mówi tylko o tym, że strefa przestaje iść za domem.
+  - Rekomendacja: opcja A, bo błąd w formularzu nazywa strefę, a ADR powie, że to zamierzone. Działanie się nie zmienia i nic się nie psuje. Przegrywa, gdy ADR ma zawierać tylko główne zasady. Gdy sam skutek jest nie do przyjęcia, trzeba wrócić do decyzji o zapisie w strefie (P42).
+- **Odpowiedź**: „Opisz w ADR” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P45 — Czy przy zebranych danych zapisywać też identyfikator pliku ustawień
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga pętla poprawek, uwaga z przeglądu planu fazy 8 (`reviews/plan-review.md`, F3). Ustalone jest, że zebrane dane zapiszą numer wersji ustawień i czas jej powstania (P41). Plan dodał do tego trzecie pole: stały, losowy identyfikator pliku ustawień. Identyfikator już jest w pliku. Gdy plik ulegnie uszkodzeniu i regulator założy nowy, numery liczą się od zera, a identyfikator jest inny. Zwykle wystarczy do odróżnienia sam czas, ale wersja zerowa i wersja z uszkodzonym wpisem w historii czasu nie mają. Czy zapisywać identyfikator razem z numerem i czasem?
+- **Opcje**:
+  - A: Zapisywać numer, czas i identyfikator pliku. Dane sprzed odtworzenia pliku i po nim zawsze da się odróżnić, a każdy zapis ma jedno pole więcej. Teraz zmienia tylko `plan.md` (dopisek w tabeli założeń).
+  - B: Zapisywać tylko numer i czas. Zapis jest mniejszy, ale dwa pliki z wersją bez czasu mają to samo oznaczenie. Teraz zmienia tylko `plan.md`: identyfikator wypada z oznaczenia wersji oraz z planowanych zdań ADR 0003 i roadmapy.
+  - Rekomendacja: opcja A, bo ADR 0003 już dziś mówi, że dzięki identyfikatorowi numery z dwóch plików się nie mylą, a koszt to jedno pole. Nic się nie psuje. Przegrywa, gdy zapis danych ma być jak najmniejszy.
+- **Odpowiedź**: „Zapisuj identyfikator” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P46 — Czy poprawić cztery nieścisłe opisy w planie poprawek
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga pętla poprawek, ostatnia sprawa z przeglądu planu fazy 8 (`reviews/plan-review.md`, F4–F7). Przegląd porównał plan z kodem i znalazł cztery zdania, które nie oddają działania. Pierwsze: plan mówi, że zapis na granicy nie dotyczy wartości wpisanej przez administratora. W domu dotyczy, gdy administrator wpisał liczbę równą domyślnej, bo takiej rejestr nie zapisuje (`registry.py:713-714`), więc zgłoszenie powstanie także wtedy. Drugie: do odtworzenia ustawień potrzebny jest numer z czasem, nie sam numer, a zmian, których nie ma w pliku, odtworzyć się nie da. Trzecie: numer może się powtórzyć nie tylko po nieudanym zapisie i restarcie, ale też po przywróceniu kopii zapasowej i po przeładowaniu integracji. Czwarte: opis funkcji uczenia w kodzie ma wspomnieć o zapisie wartości, która się nie rusza. Czy poprawić te cztery opisy?
+- **Opcje**:
+  - A: Poprawić wszystkie cztery według brzmień z raportu przeglądu. Działanie kodu się nie zmienia. Zmienia `plan.md`, a w fazie 8 jedno zdanie ADR 0003 i opis funkcji w `registry.py`.
+  - B: Zostawić opisy bez zmian. ADR 0003 dostanie wtedy nieprawdziwe zdanie o wartości wpisanej przez administratora.
+  - Rekomendacja: opcja A, bo dokumenty będą zgodne z działaniem, a nic się nie psuje. Przegrywa, gdy wartość wpisana w domu ma być zapamiętana także wtedy, gdy jest równa domyślnej. To byłaby zmiana zasady, że dom zapisuje tylko odstępstwa od wartości domyślnych, i osobna decyzja.
+- **Odpowiedź**: „Popraw opisy” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P47 — Akceptacja planu poprawek (faza 8)
+
+- **Status**: zamknięte
+- **Krok**: akceptacja planu
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga pętla poprawek. Plan fazy 8 jest gotowy (`plan.md`, „Phase 8”, streszczenie w `plan-brief.md`), a przegląd planu dał werdykt SOUND po poprawkach (`reviews/plan-review.md`). Faza robi cztery rzeczy. Pierwsza: zebrane dane dostaną oznaczenie ustawień złożone z numeru wersji, czasu jej powstania i identyfikatora pliku, więc dwóch zestawów nie da się pomylić. Druga: gdy zakres od początku ogranicza uczenie, administrator dostanie zgłoszenie w Naprawach, a strefa zapisze wtedy wartość jako własną. Trzecia: cztery teksty zgłoszeń domu przestaną mówić, że regulator dostroił wartość, która się nie ruszyła. Czwarta: ADR 0003 i roadmapa opiszą nowe działanie. Zostało jedno zalecenie przeglądu: na końcu fazy uruchomić cały zestaw testów, a nie tylko cztery zmienione pliki, bo repo nie ma osobnych bramek. Obejmuje je opcja A. Czy zacząć pisać kod według tego planu?
+- **Opcje**:
+  - A: Zaakceptować plan razem z przebiegiem całego zestawu testów na końcu. Rusza kod z testami, potem przegląd różnicy przez innego wykonawcę i sprawdzenie tekstów w panelu testowego HA. Commit dopiero po osobnej zgodzie. Zmienia `registry.py`, `translations/en.json`, cztery pliki testów, ADR 0003, `roadmap.md` i `plan.md`.
+  - B: Najpierw poprawić plan według uwag właściciela. Po poprawkach plan znów przejdzie przegląd. Zmienia `plan.md`.
+  - Rekomendacja: opcja A, bo obie poprawki działały już w próbie na kopii kodu, a uwagi z przeglądu są wpisane. Budowa pliku ustawień się nie zmienia. Zmieni się to, że strefa zatrzymana na granicy przestanie iść za domem, co właściciel przyjął. Przegrywa, gdy właściciel chce jeszcze zmienić teksty zgłoszeń albo brzmienie ADR, bo po kodzie wymaga to nowego przeglądu.
+- **Odpowiedź**: „Akceptuję plan” (opcja A, akceptacja)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P48 — Czy wgrać przed commitem drobne porządki z przeglądu poprawek
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: tester: sprawdza w panelu testowego HA cztery nowe teksty zgłoszeń domu (krok 8.7); żadna opcja nie zmienia tych tekstów ani działania kodu, więc jego zlecenie zostaje aktualne
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga pętla poprawek, faza 8 z 8. Kod jest gotowy, a przegląd różnicy nie znalazł nic blokującego ani ważnego (`reviews/impl-review.md`, „Przegląd delty, druga pętla, iteracja 1”). Zostało pięć drobnych spraw i żadna nie zmienia działania regulatora. Trzy to nieścisłe opisy w ADR 0003 i w komentarzu `registry.py:870-872`: zdanie o zgłoszeniu w Naprawach stoi dwa razy i brzmi jak zaprzeczenie wyjątku, opis identyfikatora pliku pomija kopię zapasową, a wyjątek dla strefy z innym zakresem nie jest wymieniony. Czwarta: jeden test i dwa sprawdzenia, razem około 13 linii, powtarzają inne. Piąta: gdy administrator ustawi zakres z jedną wartością, na przykład od 75 do 75 minut, zgłoszenie mówi o dolnym końcu także wtedy, gdy regulator chce w górę. Tego nikt nie zobaczy, dopóki regulator nie zacznie się uczyć. Czy wgrać te porządki przed commitem?
+- **Opcje**:
+  - A: Wgrać teraz. Trzy opisy zostaną poprawione według brzmień z raportu, powtórzone testy usunięte, a zakres z jedną wartością zapisany w roadmapie przy uczonej ochronie masy (S-18). Zmienia ADR 0003, komentarz w `registry.py`, `tests/test_parameters.py`, `tests/test_parameter_store.py`, `roadmap.md` i `plan.md`. Dochodzi ponowny przebieg testów i krótki przegląd tej różnicy.
+  - B: Zostawić. Commit od razu po teście w panelu, a pięć spraw zostaje na liście na później (`follow-ups/review-fixes.md`).
+  - Rekomendacja: opcja A, bo ADR ma być zgodny z działaniem, a zmiany są małe i niczego nie psują. Przegrywa, gdy ważniejsze jest szybkie zamknięcie zmiany.
+- **Odpowiedź**: „Wgraj porządki” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: druga pętla, Decyzje właściciela
+
+### P49 — Commit poprawek dwóch luk w rejestrze ustawień (faza 8)
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), faza 8 z 8: poprawki dwóch luk, czterech tekstów zgłoszeń i drobne porządki są gotowe. Przegląd różnicy nie zostawił otwartych uwag. Lint, format, typy, 1064 testy i hassfest są zielone dla tych samych plików. Test w panelu testowego HA potwierdził cztery nowe teksty. Samego zgłoszenia po próbie uczenia w panelu nie sprawdzano, bo nic jeszcze nie uruchamia uczenia; pilnują tego testy. Czy zacommitować to na lokalnej gałęzi `main`, bez wypychania, z wiadomością i plikami podanymi niżej?
+  Wiadomość:
+  `fix(parameter-registry): Tell settings apart after a failed save and report learning held at a bound (p8)`
+  (pusta linia)
+  `- Name a set of settings by the registry, the version number and the time of the version`
+  `- Store a learned value held by a bound from the start, in the home and in a zone, so that Repairs reports it`
+  `- Say in the home issues about a bound what the value is, not that the regulator moved it`
+  `- Record both rules in ADR 0003 and update the roadmap items S-11 and S-18`
+  `- Record the fix plan, its reviews, the owner decisions, the manual test and the verification logs`
+  Pliki (34): w `custom_components/predictive_regulator/`: `registry.py`, `translations/en.json`; w `tests/`: `test_package.py`, `test_parameter_store.py`, `test_parameters.py`, `test_repairs.py`; `docs/adr/0003-rejestr-parametrow-pracy.md`, `context/foundation/roadmap.md`; w `context/changes/parameter-registry/`: `plan.md`, `plan-brief.md`, `orkiestrator.md`, `pytania.md`, `petla-poprawek.md`, `follow-ups/review-fixes.md`, `reviews/impl-review.md`, `reviews/plan-review.md`, `reviews/pre-mr.md` (nowy), `evidence/wyniki-weryfikacji.jsonl`, `evidence/manual-panel-test-phase8-2026-12-24.md` (nowy) i 15 nowych logów `evidence/wynik-implement-p8-20261224T*.log`.
+- **Opcje**:
+  - A: Zacommitować tę treść i te pliki na lokalnej gałęzi `main`, bez push. Potem kontrola przed wypchnięciem i komenda push dla właściciela.
+  - B: Nie commitować jeszcze, najpierw poprawić wiadomość, listę plików albo kod według uwag właściciela.
+  - Rekomendacja: opcja A, bo poprawki są sprawdzone testami, przeglądem i w panelu. Commit jest lokalny, więc da się go poprawić przed wypchnięciem. Przegrywa, gdy właściciel chce najpierw sam przeczytać kod albo brzmienia ADR 0003.
+- **Odpowiedź**: „zacommituj lokalnie na main” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: —

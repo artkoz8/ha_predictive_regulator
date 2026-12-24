@@ -49,9 +49,11 @@ Lista parametrów i wszystkie reguły to czysty kod bez Home Assistant. Osobna w
 | 4. Formularz domu i offset | Pierwsza zmiana w panelu | Zgubienie zapisanego offsetu |
 | 5. Formularz strefy | Wartości stref | Zamrożenie dziedziczonej wartości |
 | 6. Zgłoszenia | Granica zakresu, uszkodzone wartości | Zgłoszenie, które nie znika |
+| 7. Poprawki po przeglądzie | Zgłoszenia i teksty po przeglądzie całej zmiany | Nowe uszkodzenie ukryte pod „Ignoruj” |
+| 8. Poprawki przed MR | Numer wersji z czasem, zgłoszenie uczenia zatrzymanego od początku na granicy | Strefa, która przestaje iść za domem |
 
 **Prerequisites:** zakończona konfiguracja instalacji, działający Docker z obrazem HA 2026.12.2.
-**Estimated effort:** 6 faz, każda kończy się testami i osobną zgodą na commit.
+**Estimated effort:** 8 faz, każda kończy się testami i osobną zgodą na commit.
 
 ## Open Risks & Assumptions
 

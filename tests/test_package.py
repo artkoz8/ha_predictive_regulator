@@ -410,6 +410,23 @@ def test_only_the_issue_of_the_home_says_that_the_value_is_not_tuned() -> None:
     assert sentence not in str(_table(issues, "out_of_range_zone")["description"])
 
 
+@pytest.mark.parametrize("end", ["lower", "upper", "lowest", "highest"])
+@pytest.mark.parametrize(
+    ("suffix", "place"),
+    [("", "of the home"), ("_zone", 'of the zone "{zone}"')],
+    ids=["home", "zone"],
+)
+def test_issue_of_a_bound_tells_the_value_without_claiming_a_move(
+    end: str, suffix: str, place: str
+) -> None:
+    """The regulator can report a value it has left where it was."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    issue = _table(_table(translations, "issues"), f"reached_{end}{suffix}")
+    start = f'"{{parameter}}" {place}, tuned by the regulator, is {{value}}'
+
+    assert str(issue["description"]).startswith(start)
+
+
 def test_issue_of_a_replaced_file_tells_what_happened_to_the_values() -> None:
     """The home can have a value of its own again, such as a moved offset."""
     translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")

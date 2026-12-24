@@ -650,6 +650,133 @@ async def test_failure_of_a_listener_stops_neither_the_write_nor_the_others(
     assert _registry(config_entry).state.value("tolerance") == 0.7
 
 
+# --- A write that failed ------------------------------------------------------------
+
+
+async def test_change_after_a_failed_write_and_a_restart_gets_a_mark_of_its_own(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+) -> None:
+    """The number repeats, since the old file is read; the time tells the two apart."""
+    await _setup(hass, config_entry)
+    disk.full = True
+    await _write(config_entry, ValueEdit("tolerance", 0.6))
+    lost = _registry(config_entry).state
+    disk.full = False
+    await _reload(hass, config_entry)
+
+    await _write(config_entry, ValueEdit("tolerance", 0.7))
+
+    state = _registry(config_entry).state
+    assert state.version_mark != lost.version_mark
+    assert state.version == lost.version
+
+
+async def test_no_mark_repeats_after_several_changes_were_lost(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+) -> None:
+    """Three changes that never reached the file, and three after the restart."""
+    await _setup(hass, config_entry)
+    states = []
+    disk.full = True
+    for value in (0.6, 0.7, 0.8):
+        await _write(config_entry, ValueEdit("tolerance", value))
+        states.append(_registry(config_entry).state)
+    disk.full = False
+    await _reload(hass, config_entry)
+
+    for value in (0.9, 0.4, 0.3):
+        await _write(config_entry, ValueEdit("tolerance", value))
+        states.append(_registry(config_entry).state)
+
+    assert [state.version for state in states] == [1, 2, 3, 1, 2, 3]
+    assert len({state.version_mark for state in states}) == 6
+
+
+@pytest.mark.parametrize("next_change", ["learned", "zone removed"])
+async def test_change_no_form_made_after_a_lost_one_gets_a_mark_of_its_own(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    disk: _Disk,
+    next_change: str,
+) -> None:
+    """A learned value and the removal of a zone are changes like any other."""
+    _add_zones(hass, config_entry, "a")
+    await _setup(hass, config_entry)
+    await _write(config_entry, ValueEdit("tolerance", 0.7), zone="a")
+    disk.full = True
+    await _write(config_entry, ValueEdit("tolerance", 0.8))
+    lost = _registry(config_entry).state.version_mark
+    disk.full = False
+    await _reload(hass, config_entry)
+
+    if next_change == "learned":
+        await _learn(config_entry, "prediction_horizon", 90.0)
+    else:
+        assert hass.config_entries.async_remove_subentry(config_entry, "a")
+        await hass.async_block_till_done()
+
+    state = _registry(config_entry).state
+    assert state.version == lost.number
+    assert state.version_mark != lost
+
+
+async def test_write_after_a_failed_one_saves_everything_with_its_mark(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+) -> None:
+    """The file gets the whole state, so nothing is lost in the same run."""
+    await _setup(hass, config_entry)
+    disk.full = True
+    await _write(config_entry, ValueEdit("tolerance", 0.7))
+    disk.full = False
+    await _write(config_entry, ValueEdit("safety_limit", 28.0))
+    before = _registry(config_entry).state
+
+    await _reload(hass, config_entry)
+
+    state = _registry(config_entry).state
+    assert state == before
+
+
+async def test_restart_after_a_failed_write_brings_the_old_set_with_its_mark(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+) -> None:
+    """The set of the file is the one it was, so it keeps its name."""
+    await _setup(hass, config_entry)
+    await _write(config_entry, ValueEdit("tolerance", 0.6))
+    before = _registry(config_entry).state
+    disk.full = True
+    await _write(config_entry, ValueEdit("tolerance", 0.7))
+
+    await _reload(hass, config_entry)
+
+    state = _registry(config_entry).state
+    assert state == before
+
+
+async def test_damage_in_a_file_that_cannot_be_written_gives_no_mark_to_two_sets(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+) -> None:
+    """Each start skips the damage again and records it as the same number."""
+    _put(hass, _data(home={"min_pulse": _position("x"), "tolerance": _position(0.7)}))
+    disk.full = True
+    await _setup(hass, config_entry)
+    first = _registry(config_entry).state
+    await _write(config_entry, ValueEdit("tolerance", 0.8))
+    lost = _registry(config_entry).state
+
+    await _reload(hass, config_entry)
+
+    second = _registry(config_entry).state
+    assert (second.home, second.version) == (first.home, first.version)
+
+    await _write(config_entry, ValueEdit("tolerance", 0.9))
+
+    third = _registry(config_entry).state
+    assert third.version == lost.version
+    used = {first.version_mark, lost.version_mark, second.version_mark}
+    assert third.version_mark not in used
+
+
 # --- Damaged positions --------------------------------------------------------------
 
 

@@ -5,21 +5,21 @@
 - **Status**: rozpoczęty
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 7 z 7 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit poprawek, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
+- **Postęp**: faza 8 z 8 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit poprawek, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji); samoprzegląd (praca wprost na gałęzi docelowej main)
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: `origin/main` (9ba99763ef962d6615c78b7cd659ffd423aa8605)
-- **Drzewo przy zapisie**: fa56d8bf6570b580c2aca0b218b6aceb8d257d1c
-- **HEAD przy zapisie**: 91ee002eb9076d5d064412d364c528191a6db288
-- **Drzewo przed fazą**: 790446e745aeeee5a3097c05bbecf9c473c471c8
+- **Drzewo przy zapisie**: 7ba6071283074039479099c2312ad8ed56efcd8f
+- **HEAD przy zapisie**: eab79b6ada05569dfa1264b23e237519f9675843
+- **Drzewo przed fazą**: fa56d8bf6570b580c2aca0b218b6aceb8d257d1c
 - **Opis MR zapisany**: —
 - **Repo zmiany**: —
 - **Cechy repo**: —
 
 ## Notatki do wznowienia
 
-Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P39), uwagi z przeglądów w `reviews/`.
+Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P49), uwagi z przeglądów w `reviews/`.
 
-- **Do samoprzeglądu:** reguły uczenia, wersji z historią i przeniesienia offsetu (N3, N5, N7) nie miały osobnego przebiegu w przeglądzie całości.
+- **Reguły uczenia, wersji z historią i przeniesienia offsetu (N3, N5, N7)** sprawdzone osobno 2026-12-24, poza raportem samoprzeglądu: 1013 testów i hassfest zielone, 35 celowych zepsuć wykrytych, 400 losowych przebiegów bez złamania reguły, dwie drobne luki w P40. Właściciel kazał je poprawić teraz: druga pętla w `petla-poprawek.md`. Po niej commit za zgodą, samoprzegląd od nowa (HEAD się zmieni) i pozycja końcowa z werdyktem push.
 - **Test ręczny fazy 6** zrobiony: `evidence/manual-panel-test-phase6-2026-12-24.md`. Testowe HA przywrócone, ma kod fazy 6 w pamięci. Kopia `.dev/ha-dev/config.bak-p6-2026-12-24`.
 - **Do przeglądu całości z fazy 6:** teksty zgłoszeń każą wybrać „Configure”, a polski panel pokazuje ikonę z etykietą „Konfiguruj”; pomocnik czytający nazwy z tłumaczeń formularzy i cały kod zgłoszeń stoją w `__init__.py`, który urósł o około 250 linii.
 - **Test ręczny fazy 5** zrobiony: `evidence/manual-panel-test-phase5-2026-12-23.md`. Testowe HA przywrócone, ma kod fazy 5 w pamięci. Kopia `.dev/ha-dev/config.bak-p5-2026-12-23`.
@@ -29,7 +29,7 @@ Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela s�
 - **Do przeglądu całości z fazy 5 (teksty, potwierdzone w panelu):** przy uszkodzonej wartości strefy błąd mówi „Check the value shown and submit”, a pole strefy jest puste; menu grup strefy nie podaje jej nazwy; błąd zakresu z jedną granicą stoi przy pustym polu, nie przy wypełnionym.
 - **Zmiana formatu pliku rejestru w przyszłości** musi podnieść wersję główną: plik z wyższą tylko wersją drugorzędną HA przepisuje przy odczycie.
 - **Do przeglądu całości** przeszły z przeglądu fazy 3 listy kontrolne: obsługa błędów i bezpieczeństwo.
-- **Pytania do właściciela:** od skutku dla użytkownika, prostym językiem, opcje bez szczegółów technicznych. Pierwsza wersja P10 była dla niego niejasna.
+- **Pytania do właściciela:** zadawać narzędziem AskUserQuestion (prośba właściciela, 2026-12-24); od skutku dla użytkownika, prostym językiem, opcje bez szczegółów technicznych. Pierwsza wersja P10 była dla niego niejasna.
 
 ## Historia
 
@@ -133,3 +133,29 @@ Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela s�
 | 2026-12-24 12:25 | commit | rozpoczęty | fa56d8bf | 91ee002e | Wstrzymany przez właściciela przed wykonaniem; commita nie ma, HEAD bez zmian |
 | 2026-12-24 12:28 | commit | czeka na właściciela: P39 | fa56d8bf | 91ee002e | Nowa sesja. Drzewo i HEAD zgodne z zapisem. Pytanie o commit fazy 7 zadane od nowa po wycofaniu zgody z P38 |
 | 2026-12-24 12:44 | commit | rozpoczęty | fa56d8bf | 91ee002e | Zgoda właściciela na treść i pliki (P39) |
+| 2026-12-24 12:45 | commit | ukończony | fa56d8bf | eab79b6a | Commit fazy 7: eab79b6, lokalnie, bez push i bez tagu |
+| 2026-12-24 12:45 | pre-mr | rozpoczęty | fa56d8bf | eab79b6a | Samoprzegląd gałęzi względem origin/main (9ba9976), siedem commitów |
+| 2026-12-24 12:50 | pre-mr | ukończony | fa56d8bf | eab79b6a | `reviews/pre-mr.md`: POMINIĘTY, praca wprost na gałęzi docelowej main; aktualny dla HEAD według skryptu. Reguły N3, N5 i N7 sprawdzone osobno: 0 blokujących, 0 ważnych, 2 drobne; sesja potwierdziła obie w kodzie |
+| 2026-12-24 12:50 | pre-mr | czeka na właściciela: P40 | fa56d8bf | eab79b6a | Dwie drobne luki: do roadmapy albo poprawka teraz |
+| 2026-12-24 13:19 | fix-loop | rozpoczęty | fa56d8bf | eab79b6a | P40 rozstrzygnięte: obie drobne luki poprawić teraz. Druga pętla, runda 1: plan poprawek zlecony wykonawcy (DM-8), baza delty fa56d8bf |
+| 2026-12-24 13:28 | fix-loop | czeka na właściciela: P41 | fa56d8bf | eab79b6a | Runda 1: faza 8 w `plan.md` w toku, obie luki odtworzone w kontenerze. Dwa pytania o sposób poprawki, zadawane po jednym. Faza wychodzi poza listę rozstrzygnięć, więc po przeglądzie planu pada pytanie o jej akceptację |
+| 2026-12-24 13:30 | fix-loop | czeka na właściciela: P42 | fa56d8bf | eab79b6a | P41 rozstrzygnięte: oznaczeniem ustawień jest numer wersji razem z czasem jej powstania |
+| 2026-12-24 13:53 | fix-loop | rozpoczęty | fa56d8bf | eab79b6a | P42 rozstrzygnięte: w strefie wartość na granicy zapisać jako wyuczoną i zgłosić. Dokończenie planu fazy 8 zlecone temu samemu wykonawcy |
+| 2026-12-24 13:57 | fix-loop | rozpoczęty | fa56d8bf | eab79b6a | Runda 1: plan fazy 8 gotowy, bez pytań; przegląd planu zlecony świeżemu wykonawcy (DM-5) |
+| 2026-12-24 14:08 | fix-loop | czeka na właściciela: P43 | fa56d8bf | eab79b6a | `reviews/plan-review.md` REVISE: 0 krytycznych, 1 ważna, 7 drobnych; 1 poprawiona, 7 do właściciela w 4 pytaniach. Po nich pytanie o akceptację fazy 8 |
+| 2026-12-24 14:16 | fix-loop | czeka na właściciela: P44 | fa56d8bf | eab79b6a | P43 rozstrzygnięte: cztery teksty zgłoszeń domu poprawić teraz, rada o minimalnym pulsie do roadmapy przy S-18 |
+| 2026-12-24 14:18 | fix-loop | czeka na właściciela: P45 | fa56d8bf | eab79b6a | P44 rozstrzygnięte: skutek wartości strefy dla innych ustawień domu opisać w ADR 0003 i sprawdzić testem |
+| 2026-12-24 14:27 | fix-loop | czeka na właściciela: P46 | fa56d8bf | eab79b6a | P45 rozstrzygnięte: zebrane dane zapisują też identyfikator pliku ustawień |
+| 2026-12-24 14:30 | fix-loop | rozpoczęty | fa56d8bf | eab79b6a | P46 rozstrzygnięte: poprawić cztery opisy. Wpisanie P43–P46 do planu zlecone wykonawcy przeglądu planu; potem pytanie o akceptację fazy 8 |
+| 2026-12-24 14:37 | fix-loop | czeka na właściciela: P47 | fa56d8bf | eab79b6a | P43–P46 wpisane do planu, przegląd planu SOUND po poprawkach. Pytanie o akceptację fazy 8; obejmuje też zalecenie całego zestawu testów (F13) |
+| 2026-12-24 14:59 | akceptacja planu | ukończony | fa56d8bf | eab79b6a | P47: plan fazy 8 zaakceptowany razem z przebiegiem całego zestawu testów |
+| 2026-12-24 14:59 | fix-loop | rozpoczęty | fa56d8bf | eab79b6a | Dopisanie całego zestawu testów do kryterium 8.3 zlecone wykonawcy przeglądu planu; potem wdrożenie fazy 8 |
+| 2026-12-24 14:59 | fix-loop | rozpoczęty | fa56d8bf | eab79b6a | Runda 1: przegląd planu zamknięty (SOUND, bez otwartych uwag), wdrożenie fazy 8 zlecone wykonawcy (DM-3), baza delty fa56d8bf |
+| 2026-12-24 15:09 | fix-loop | rozpoczęty | 5749ea8f | eab79b6a | Runda 1: faza 8 wdrożona, wiersze 8.1–8.6 `[x]`. Sesja sprawdziła: lint, format, typy, 1065 testów i hassfest zielone; wyzwalacze: 0 trafień. Przegląd delty fa56d8bf..5749ea8f zlecony świeżemu wykonawcy (DM-5); krok ręczny 8.7 po nim |
+| 2026-12-24 15:49 | fix-loop | czeka na właściciela: P48 | 5749ea8f | eab79b6a | Runda 1: przegląd delty bez uwag blokujących i ważnych, pięć drobnych (F19–F23) w jednym pytaniu. Krok ręczny 8.7 zlecony osobnemu testerowi (DM-2), raport w `evidence/manual-panel-test-phase8-2026-12-24.md` |
+| 2026-12-24 15:51 | implement p8 | ukończony | 5749ea8f | eab79b6a | Krok ręczny 8.7 `[x]`, raport w `evidence/manual-panel-test-phase8-2026-12-24.md`, testowe HA przywrócone, kopia `.dev/ha-dev/config.bak-p8-2026-12-24`. P48 nadal czeka |
+| 2026-12-24 16:07 | fix-loop | rozpoczęty | 5749ea8f | eab79b6a | P48 rozstrzygnięte: wgrać porządki F19–F23. Kod, testy, ADR i roadmapa zlecone wykonawcy wdrożenia, brzmienia w `plan.md` wykonawcy planu; potem przegląd różnicy od 5749ea8f |
+| 2026-12-24 16:09 | fix-loop | rozpoczęty | 7ba60712 | eab79b6a | Porządki F19–F23 wgrane, 1064 testy i hassfest zielone dla tego drzewa. Przegląd różnicy 5749ea8f..7ba60712 zlecony wykonawcy przeglądu delty |
+| 2026-12-24 16:10 | fix-loop | ukończony | 7ba60712 | eab79b6a | Druga pętla zamknięta: brak uwag, po rundzie 1; przegląd porządków F19–F23 bez nowych uwag |
+| 2026-12-24 16:10 | commit | czeka na właściciela: P49 | 7ba60712 | eab79b6a | Commit fazy 8, 34 pliki; `tag: brak reguły tagowania w repo` |
+| 2026-12-24 16:30 | commit | rozpoczęty | 7ba60712 | eab79b6a | Zgoda właściciela na treść i pliki (P49) |

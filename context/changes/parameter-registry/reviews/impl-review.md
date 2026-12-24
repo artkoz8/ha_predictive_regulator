@@ -7,8 +7,8 @@
 - **Drzewo**: c6871807d3ca33001ba207067abd67000731f982
 - **Date**: 2026-12-24
 - **Verdict**: NEEDS ATTENTION
-- **Findings**: 0 critical, 7 warnings, 11 observations (w tym F18 z przeglądu delty)
-- **Pętla poprawek**: iteracja 1 z 3 · stan: `petla-poprawek.md` · otwarte blokujące i ważne: 0 · koniec: brak uwag
+- **Findings**: 0 critical, 7 warnings, 16 observations (w tym F18 z przeglądu delty w pierwszej pętli i F19–F23 z przeglądu delty w drugiej pętli)
+- **Pętla poprawek**: iteracja 1 z 3 · stan: `petla-poprawek.md` · otwarte blokujące i ważne: 0 · koniec: —
 - **Przebiegi**: A: poprawnosc, testy, reguly · B: wydajnosc, operacje, wspolbieznosc · C: cykl-zycia, bledy, bezpieczenstwo · niezmienniki: N4, N9, N2, N8 · niezmienniki: N1, N10, N11, N6 · pominięte (limit): N5, N3, N7
 - **Zasady sprawdzone**: CLAUDE.md (repo, śledzona), .claude/rules/integracja-ha.md (repo, śledzona), CLAUDE.local.md (repo, nieśledzona), docs/adr/0001 (repo, śledzona), docs/adr/0002 (repo, śledzona, częściowo i jako różnica), docs/adr/0003 (repo, śledzona), /Users/artkoz8/.claude/rules/testy.md (osobista, poza repo), /Users/artkoz8/.claude/rules/pisanie-dla-ludzi.md (osobista, poza repo), /Users/artkoz8/.claude/CLAUDE.md (osobista, poza repo), /Users/artkoz8/Projects/HA/CLAUDE.md (nadrzędna, poza repo)
 - **Zasady fazy niesprawdzone**: —
@@ -280,6 +280,66 @@ Odsiane przez ustalenia: zignorowanie zgłoszenia znika po przeładowaniu wpisu 
 - **Klasa**: wlasciciel (dwa uprawnione warianty; zatwierdzona lista zmian w ADR tego zdania nie obejmuje)
 - **Decision**: FIXED (Fix A): punkt 14 i trzy punkty w „Konsekwencjach” ADR 0003 (właściciel, 2026-12-24)
 
+### F19 — ADR mówi dwa razy, że dojście do granicy widać w Naprawach, a drugie zdanie brzmi jak zaprzeczenie wyjątku
+
+- **Severity**: ℹ️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Plan Adherence
+- **Origin**: delta
+- **Location**: docs/adr/0003-rejestr-parametrow-pracy.md:38
+- **Detail**: Pierwsze zdanie („Dzięki temu dojście do granicy widać w Naprawach”) dotyczy wartości, która się nie ruszyła. Drugie („Dojście do granicy widać w Naprawach”) to dawna reguła ogólna. Stoi teraz zaraz po zdaniu, że wartości administratora to nie dotyczy. Przykład: administrator wpisał w domu 30 minut ochrony masy przy zakresie od 20 do 30, a uczenie chce 40. Zgłoszenia nie ma (sprawdzone na kopii), a następne zdanie ADR mówi, że dojście do granicy widać. Usunięcie drugiego zdania nie wystarcza, bo ginie reguła dla wartości, która do granicy doszła sama.
+- **Fix**: Przenieść regułę ogólną przed „Gdy uczenie od początku…” w brzmieniu „Dojście wartości uczonej do granicy widać w Naprawach.”, a „Dzięki temu dojście do granicy widać w Naprawach.” zamienić na „Dzięki temu zgłoszenie powstaje także wtedy.”
+- **Klasa**: wlasciciel (brzmienie pochodzi z przyjętego planu, faza 8, krok 4)
+- **Decision**: FIXED (właściciel, 2026-12-24: „Wgraj porządki”): ADR 0003, punkt 12
+
+### F20 — ADR mówi, że identyfikator odróżnia numery z dwóch różnych plików, choć kopia zapasowa ma ten sam identyfikator
+
+- **Severity**: ℹ️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Plan Adherence
+- **Origin**: delta
+- **Location**: docs/adr/0003-rejestr-parametrow-pracy.md:36
+- **Detail**: Ostatnie zdanie punktu 10: „Identyfikator jest stały i losowy, więc numerów z dwóch różnych plików nie da się pomylić.” Ten sam punkt mówi wcześniej, że po przywróceniu kopii zapasowej numer się powtarza. Kopia to inny plik z tym samym identyfikatorem. Przykład: plik ma numer 13, przywrócona kopia numer 12, a następna zmiana znów dostaje 13. Rozróżnia je dopiero czas. Zdanie jest prawdziwe tylko dla rejestrów założonych osobno.
+- **Fix**: „Identyfikator jest stały i losowy, więc odróżnia rejestr założony od nowa od poprzedniego.”
+- **Klasa**: wlasciciel (brzmienie pochodzi z przyjętego planu, faza 8, krok 4)
+- **Decision**: FIXED (właściciel, 2026-12-24: „Wgraj porządki”): ADR 0003, punkt 10
+
+### F21 — Opis funkcji i ADR pomijają przypadek, w którym wartość leżąca na granicy nie jest zapisywana
+
+- **Severity**: ℹ️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Plan Adherence
+- **Origin**: delta
+- **Location**: R/registry.py:870-872, docs/adr/0003-rejestr-parametrow-pracy.md:38
+- **Detail**: Oba opisy mówią bez wyjątku, że miejsce bez własnej wartości dostaje ją, gdy cel leży za granicą. Kod nie zapisuje jej w domu, gdy cel oddala dom od własnego zakresu strefy, która tej wartości nie obejmuje. Przykład: dom ma domyślne 20 minut przy zakresie od 20 do 30, strefa ma zakres od 25 do 30, a cel to 10. Kod jest zgodny z planem, a administrator widzi zgłoszenie, że wartość strefy leży poza zakresem (sprawdzone na kopii). Taki stan powstaje tylko po uszkodzeniu danych albo aktualizacji.
+- **Fix**: Po jednym zdaniu w opisie funkcji i w ADR, np. „Nie dotyczy to uczenia, które oddala dom od zakresu strefy nieobejmującego jego wartości, bo to zgłasza już osobny wpis w Naprawach.”
+- **Klasa**: wlasciciel (kilka brzmień, ADR)
+- **Decision**: FIXED (właściciel, 2026-12-24: „Wgraj porządki”): opis `change_learned` i ADR 0003, punkt 12
+
+### F22 — Zakres z jedną wartością daje zgłoszenie o dolnym końcu także wtedy, gdy uczenie chce w górę
+
+- **Severity**: ℹ️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Safety & Quality
+- **Origin**: delta
+- **Location**: R/registry.py:444-446, 923-930
+- **Detail**: Zakres może mieć jedną wartość, np. od 75 do 75 minut horyzontu przewidywania. Gdy uczenie celuje w 80, rejestr zapisuje teraz 75 jako wartość uczoną i zgłasza „the lower end of its range … cannot go any lower” (odtworzone na kopii, w domu i w strefie). Strefa przestaje przy tym iść za domem. Przed fazą 8 nie działo się nic. Wybór dolnego końca był w kodzie wcześniej, nowe jest to, że trafia tam wartość startowa. Zdanie jest prawdziwe, ale mylące. Ktoś, kto celowo zatrzymał dostrajanie takim zakresem, dostanie zgłoszenie. Dziś nic się nie uczy, więc skutku nie widać przed S-18.
+- **Fix**: Dopisać przy S-18 w roadmapie, że zakres z jedną wartością wymaga decyzji: osobny tekst albo brak zgłoszenia.
+- **Klasa**: wlasciciel (dwa uprawnione zachowania; plan i decyzja o strefie tego przypadku nie nazywają)
+- **Decision**: FIXED w roadmapie (właściciel, 2026-12-24: „Wgraj porządki”): pytanie w S-18, „Unknowns”; kod bez zmian
+
+### F23 — Jeden nowy test i dwie asercje powtarzają to, czego pilnuje linia obok albo starszy test
+
+- **Severity**: ℹ️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Pattern Consistency
+- **Origin**: delta
+- **Location**: tests/test_parameters.py:1532, tests/test_parameter_store.py:738, tests/test_parameter_store.py:755
+- **Detail**: `test_write_that_changes_nothing_keeps_the_mark` (9 linii): starszy test w linii 1445 sprawdza, że zapis bez zmiany zwraca ten sam stan, a ten sam stan ma to samo oznaczenie. Żaden z 27 celowych błędów w rejestrze nie był wykryty tylko przez ten test. Dwie asercje oznaczenia stoją po porównaniu całego stanu, z którego oznaczenie wynika, więc nie mogą paść same. Pozostałe nowe testy mają osobne przypadki. Test z linii 656 zawiera się w teście z linii 674, ale plan wskazuje go jako dowód błędu i opisuje go najprościej.
+- **Fix**: Usunąć test i dwie asercje, razem około 13 linii, i poprawić listę testów w kroku 1 fazy 8.
+- **Klasa**: wlasciciel (testy wymienia przyjęty plan)
+- **Decision**: FIXED (właściciel, 2026-12-24: „Wgraj porządki”): usunięty test i dwie asercje
+
 Pozostałe drobne: brak.
 
 ## Świadome decyzje
@@ -322,6 +382,37 @@ Wyniki po tej poprawce: lint, format i typy zielone, pełny pytest 1013 zielonyc
 Nie sprawdzono: pozycji ręcznych 7.9–7.13, prawdziwego restartu procesu HA i zaniku zasilania, wyglądu opisu menu w panelu (kod panelu w obrazie HA pobiera ten opis) oraz całej listy 83 celowych błędów z pierwszego przeglądu. Tabele pokrycia niżej opisują commit 91ee002 i nie obejmują zmian z tej iteracji, bo nie są one jeszcze zacommitowane.
 
 Dopisek po decyzji właściciela o F18 („Dopisać do ADR”): przejrzana różnica `78fb0f13` → `20797bea`, tylko `docs/adr/0003-rejestr-parametrow-pracy.md`. Autorem edycji był inny wykonawca. Zdania zgadzają się z kodem, z krokiem 3 fazy 7 i z decyzjami właściciela, nie przeczą ADR 0002 i nie odsyłają do rzeczy spoza gita. Przegląd poprawił jedną nieścisłość: punkt o pliku, którego nie da się zapisać, przeczył punktowi obok, bo na dysku bez twardych dowiązań zgłoszenie o pliku o złej budowie przepada, a nie wraca. Doszło zdanie o tym wyjątku, a w dwóch miejscach słowo „HA” przy restarcie i starcie. Kod i testy bez zmian, więc komend nie powtarzano. Nowych uwag: 0. Drzewo po poprawkach: fa56d8bf6570b580c2aca0b218b6aceb8d257d1c.
+
+## Przegląd delty, druga pętla, iteracja 1
+
+- **Data**: 2026-12-24
+- **Zakres**: baza delty `fa56d8bf` (commit eab79b6) → drzewo `5749ea8f`, faza 8 planu
+- **Drzewo po przeglądzie**: 5749ea8f7761120af87a55df68da8a647bbab00a (bez zmian)
+- **Nowe uwagi**: blokujące 0, ważne 0, drobne 5 (F19–F23)
+- **Recenzent**: wykonawca przeglądu i jeden świeży agent; żaden nie pisał poprawek
+
+Kod i teksty zgłoszeń są zgodne z fazą 8 i decyzjami właściciela P40–P47. Numery linii w F19–F23 dotyczą drzewa `5749ea8f`.
+
+Co sprawdzono:
+
+- Zapis wartości, która się nie rusza: przegląd wszystkich kombinacji na kopii (około 1,9 mln przypadków agenta: ochrona masy i próg weta, dom i dwie strefy). Każdy taki zapis daje zgłoszenie. Brak zapisu przy celu za granicą zdarza się tylko przy własnej wartości miejsca albo przy oddalaniu się od zakresu strefy, a to drugie ma zgłoszenie „poza zakresem”. Granice zakresów zawsze leżą na kroku, bo pilnuje tego odczyt liczby z formularza i z pliku.
+- Dwie strefy naraz: gdy cel oddala dom od jednej, a druga kończy się na jego wartości, zgłoszona jest tylko pierwsza. Po jej poprawieniu następna próba zgłasza drugą.
+- Oznaczenie wersji: takie samo po zapisie i odczycie, bez czasu przy braku albo uszkodzeniu wpisu historii, z czasem po usunięciu strefy, po pominięciu uszkodzonych danych i po ucięciu historii. Nie ma jeszcze wywołania w kodzie, bo użyje go zbieranie danych (S-11), zgodnie z decyzjami P41 i P45.
+- Celowe błędy na kopii: 31, w tym 26 w pojedynczych miejscach rejestru, 1 podwójny i 4 w tekstach. Testy wykryły 29. Dwa niewykryte nie zmieniają zachowania. Pierwszy to usunięcie warunku o własnej wartości miejsca: 48 600 porównań dało ten sam wynik, bo zapis bez zmiany wartości i zakresu i tak nie tworzy wersji. Test wartości administratora pada dopiero, gdy zepsute są oba miejsca. Drugi to porównanie także pochodzenia przy tworzeniu wpisu historii. Warunek może zostać, bo mówi wprost, o co chodzi.
+- ADR: polecenie z kryterium 8.4 nic nie zwraca. Zdania w roadmapie przy S-11 i S-18 są prawdziwe.
+
+Przejęte: `docker compose -f docker-compose.yaml run --rm ha-test` (implement p8, 2026-12-24 15:05:16, 1065 testów, lint, format i typy) oraz hassfest (15:05:44), to samo drzewo.
+
+Nie sprawdzono: pozycji ręcznej 8.7 (cztery teksty w panelu testowego HA) i prawdziwego restartu procesu HA po nieudanym zapisie. Tabele pokrycia niżej nadal opisują commit 91ee002.
+
+Dopisek po decyzji właściciela „Wgraj porządki” (2026-12-24): przejrzana różnica `5749ea8f` → `7ba60712` oraz dopisek w roadmapie i dopasowane brzmienia fazy 8 w planie. Autorem edycji był inny wykonawca. Nowych uwag: 0.
+
+- Zmieniły się tylko cztery pliki kodu, testów i ADR: opis `change_learned`, punkty 10 i 12 ADR 0003 i dwa pliki testów. Żadna linia działającego kodu się nie zmieniła.
+- Nowe zdania ADR i opisu funkcji zgadzają się z kodem. Strefę, od której uczenie oddala dom, `violations()` zawsze wymienia, bo strefa ma własny zakres. Punkty 10 i 12 ADR mają co do słowa brzmienie z planu.
+- Usunięty test i dwie asercje były powtórkami. Zapis bez zmiany zwraca ten sam stan, czego pilnuje `test_write_that_changes_nothing_is_no_version`, a oznaczenie wynika tylko z pól stanu, który porównuje linia obok. We wcześniejszych próbach żaden celowy błąd nie był wykryty tylko przez ten test.
+- F22 jest pytaniem w roadmapie przy S-18 i zgadza się z zachowaniem kodu.
+
+Przejęte dla drzewa `7ba60712`: pełny `ha-test` (implement p8, 2026-12-24 16:08:48, 1064 testy, o jeden mniej po usunięciu) i hassfest (16:08:54), oba zielone. Drzewo po tym przeglądzie: 7ba6071283074039479099c2312ad8ed56efcd8f.
 
 ## Powtórzone testy
 

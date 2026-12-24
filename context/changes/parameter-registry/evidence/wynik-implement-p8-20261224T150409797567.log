@@ -1,0 +1,847 @@
+ Image termostat/ha-test:2026.12.2 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 785B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 265B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [1/3] FROM ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f
+#5 resolve ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 36B done
+#6 DONE 0.0s
+
+#7 [2/3] COPY pyproject.toml /tmp/ha-test/pyproject.toml
+#7 CACHED
+
+#8 [3/3] RUN uv pip install --system --index-strategy unsafe-best-match     --group /tmp/ha-test/pyproject.toml:test
+#8 CACHED
+
+#9 exporting to image
+#9 exporting layers 0.0s done
+#9 exporting manifest sha256:43bd144ae753f42eb23d0535d84bd9f6b16be1085f7734f4ce5e4005b05dfc59 done
+#9 exporting config sha256:8de8c821432f9691baf3b14ffa3eb2b6b248e2c3b6a56287cc1dd1417ac79332 done
+#9 exporting attestation manifest sha256:3a05a2a916c0c0b2796093ac7bca3add0e0cd8a2254d0e86b57b8a1756188989 0.0s done
+#9 exporting manifest list sha256:f79ff7c38ae592c1d552eac8715e8288ae3c3c4536ee62fdb5d633af726ed009 done
+#9 naming to docker.io/termostat/ha-test:2026.12.2 done
+#9 unpacking to docker.io/termostat/ha-test:2026.12.2 0.0s done
+#9 DONE 0.1s
+
+#10 resolving provenance for metadata file
+#10 DONE 0.0s
+ Image termostat/ha-test:2026.12.2 Built 
+ Container termostat-ha-test-run-cd06908f904d Creating 
+ Container termostat-ha-test-run-cd06908f904d Created 
+============================= test session starts ==============================
+platform linux -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: /repo
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, requests-mock-1.12.1, xdist-3.8.0, pytest_freezer-0.4.9, asyncio-1.5.0, socket-0.8.1, homeassistant-2026.12.2, syrupy-7.0.2, modbus-connection-4.12.8, platformdirs-4.14.10, typeguard-4.7.0, anyio-4.16.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 81 items
+
+tests/test_parameter_store.py ...............FFFFFFF.................... [ 51%]
+.......................................                                  [100%]
+
+=================================== FAILURES ===================================
+____ test_change_after_a_failed_write_and_a_restart_gets_a_mark_of_its_own _____
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5VT9H7DCG1DZVZN07N8Q5 version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+disk = <test_parameter_store._Disk object at 0xffff89f51350>
+
+    async def test_change_after_a_failed_write_and_a_restart_gets_a_mark_of_its_own(
+        hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+    ) -> None:
+        """The number repeats, since the old file is read; the time tells the two apart."""
+        await _setup(hass, config_entry)
+        disk.full = True
+        await _write(config_entry, ValueEdit("tolerance", 0.6))
+        lost = _registry(config_entry).state
+        disk.full = False
+        await _reload(hass, config_entry)
+    
+        await _write(config_entry, ValueEdit("tolerance", 0.7))
+    
+        state = _registry(config_entry).state
+>       assert state.version_mark != lost.version_mark
+               ^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'RegistryState' object has no attribute 'version_mark'
+
+tests/test_parameter_store.py:670: AttributeError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_change_after_a_failed_wri0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_change_after_a_failed_wri0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+_____________ test_no_mark_repeats_after_several_changes_were_lost _____________
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5VTB9GRVKYS9DKDNA4NPD version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+disk = <test_parameter_store._Disk object at 0xffff8a59a950>
+
+    async def test_no_mark_repeats_after_several_changes_were_lost(
+        hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+    ) -> None:
+        """Three changes that never reached the file, and three after the restart."""
+        await _setup(hass, config_entry)
+        states = []
+        disk.full = True
+        for value in (0.6, 0.7, 0.8):
+            await _write(config_entry, ValueEdit("tolerance", value))
+            states.append(_registry(config_entry).state)
+        disk.full = False
+        await _reload(hass, config_entry)
+    
+        for value in (0.9, 0.4, 0.3):
+            await _write(config_entry, ValueEdit("tolerance", value))
+            states.append(_registry(config_entry).state)
+    
+        assert [state.version for state in states] == [1, 2, 3, 1, 2, 3]
+>       assert len({state.version_mark for state in states}) == 6
+                    ^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'RegistryState' object has no attribute 'version_mark'
+
+tests/test_parameter_store.py:692: AttributeError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_no_mark_repeats_after_sev0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_no_mark_repeats_after_sev0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_no_mark_repeats_after_sev0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_no_mark_repeats_after_sev0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_no_mark_repeats_after_sev0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_no_mark_repeats_after_sev0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+__ test_change_no_form_made_after_a_lost_one_gets_a_mark_of_its_own[learned] ___
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5VTCMPCEXP3CK1ED7Z0B8 version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+disk = <test_parameter_store._Disk object at 0xffff8a0cce60>
+next_change = 'learned'
+
+    @pytest.mark.parametrize("next_change", ["learned", "zone removed"])
+    async def test_change_no_form_made_after_a_lost_one_gets_a_mark_of_its_own(
+        hass: HomeAssistant,
+        config_entry: PredictiveRegulatorConfigEntry,
+        disk: _Disk,
+        next_change: str,
+    ) -> None:
+        """A learned value and the removal of a zone are changes like any other."""
+        _add_zones(hass, config_entry, "a")
+        await _setup(hass, config_entry)
+        await _write(config_entry, ValueEdit("tolerance", 0.7), zone="a")
+        disk.full = True
+        await _write(config_entry, ValueEdit("tolerance", 0.8))
+>       lost = _registry(config_entry).state.version_mark
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'RegistryState' object has no attribute 'version_mark'
+
+tests/test_parameter_store.py:708: AttributeError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_change_no_form_made_after0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_change_no_form_made_after0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+_ test_change_no_form_made_after_a_lost_one_gets_a_mark_of_its_own[zone removed] _
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5VTDRPDM5RDZ8KGHSYKMT version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+disk = <test_parameter_store._Disk object at 0xffff8a41e990>
+next_change = 'zone removed'
+
+    @pytest.mark.parametrize("next_change", ["learned", "zone removed"])
+    async def test_change_no_form_made_after_a_lost_one_gets_a_mark_of_its_own(
+        hass: HomeAssistant,
+        config_entry: PredictiveRegulatorConfigEntry,
+        disk: _Disk,
+        next_change: str,
+    ) -> None:
+        """A learned value and the removal of a zone are changes like any other."""
+        _add_zones(hass, config_entry, "a")
+        await _setup(hass, config_entry)
+        await _write(config_entry, ValueEdit("tolerance", 0.7), zone="a")
+        disk.full = True
+        await _write(config_entry, ValueEdit("tolerance", 0.8))
+>       lost = _registry(config_entry).state.version_mark
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'RegistryState' object has no attribute 'version_mark'
+
+tests/test_parameter_store.py:708: AttributeError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_change_no_form_made_after1/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_change_no_form_made_after1/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+_________ test_write_after_a_failed_one_saves_everything_with_its_mark _________
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5VTERNVS3Q0CV0FE1GVEG version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+disk = <test_parameter_store._Disk object at 0xffff8a0c1d30>
+
+    async def test_write_after_a_failed_one_saves_everything_with_its_mark(
+        hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+    ) -> None:
+        """The file gets the whole state, so nothing is lost in the same run."""
+        await _setup(hass, config_entry)
+        disk.full = True
+        await _write(config_entry, ValueEdit("tolerance", 0.7))
+        disk.full = False
+        await _write(config_entry, ValueEdit("safety_limit", 28.0))
+        before = _registry(config_entry).state
+    
+        await _reload(hass, config_entry)
+    
+        state = _registry(config_entry).state
+        assert state == before
+>       assert state.version_mark == before.version_mark
+               ^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'RegistryState' object has no attribute 'version_mark'
+
+tests/test_parameter_store.py:738: AttributeError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_write_after_a_failed_one_0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_write_after_a_failed_one_0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+______ test_restart_after_a_failed_write_brings_the_old_set_with_its_mark ______
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5VTFN1JNPE38DNYAVAG40 version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+disk = <test_parameter_store._Disk object at 0xffff8a344750>
+
+    async def test_restart_after_a_failed_write_brings_the_old_set_with_its_mark(
+        hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+    ) -> None:
+        """The set of the file is the one it was, so it keeps its name."""
+        await _setup(hass, config_entry)
+        await _write(config_entry, ValueEdit("tolerance", 0.6))
+        before = _registry(config_entry).state
+        disk.full = True
+        await _write(config_entry, ValueEdit("tolerance", 0.7))
+    
+        await _reload(hass, config_entry)
+    
+        state = _registry(config_entry).state
+        assert state == before
+>       assert state.version_mark == before.version_mark
+               ^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'RegistryState' object has no attribute 'version_mark'
+
+tests/test_parameter_store.py:755: AttributeError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_restart_after_a_failed_wr0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_restart_after_a_failed_wr0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+____ test_damage_in_a_file_that_cannot_be_written_gives_no_mark_to_two_sets ____
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5VTGKP9APSY4ZZQZ432A5 version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+disk = <test_parameter_store._Disk object at 0xffff89cd42c0>
+
+    async def test_damage_in_a_file_that_cannot_be_written_gives_no_mark_to_two_sets(
+        hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+    ) -> None:
+        """Each start skips the damage again and records it as the same number."""
+        _put(hass, _data(home={"min_pulse": _position("x"), "tolerance": _position(0.7)}))
+        disk.full = True
+        await _setup(hass, config_entry)
+        first = _registry(config_entry).state
+        await _write(config_entry, ValueEdit("tolerance", 0.8))
+        lost = _registry(config_entry).state
+    
+        await _reload(hass, config_entry)
+    
+        second = _registry(config_entry).state
+        assert (second.home, second.version) == (first.home, first.version)
+    
+        await _write(config_entry, ValueEdit("tolerance", 0.9))
+    
+        third = _registry(config_entry).state
+        assert third.version == lost.version
+>       used = {first.version_mark, lost.version_mark, second.version_mark}
+                ^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'RegistryState' object has no attribute 'version_mark'
+
+tests/test_parameter_store.py:778: AttributeError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+WARNING:custom_components.predictive_regulator.registry:Ignoring damaged parameter min_pulse of the home: {'value': 'x', 'range': None, 'value_source': 'administrator', 'range_source': None, 'changed_at': '2026-12-23T12:00:00+00:00', 'changed_version': 1}
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_damage_in_a_file_that_can0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_damage_in_a_file_that_can0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+WARNING:custom_components.predictive_regulator.registry:Ignoring damaged parameter min_pulse of the home: {'value': 'x', 'range': None, 'value_source': 'administrator', 'range_source': None, 'changed_at': '2026-12-23T12:00:00+00:00', 'changed_version': 1}
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_damage_in_a_file_that_can0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_damage_in_a_file_that_can0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+WARNING  custom_components.predictive_regulator.registry:registry.py:1047 Ignoring damaged parameter min_pulse of the home: {'value': 'x', 'range': None, 'value_source': 'administrator', 'range_source': None, 'changed_at': '2026-12-23T12:00:00+00:00', 'changed_version': 1}
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_damage_in_a_file_that_can0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_damage_in_a_file_that_can0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+WARNING  custom_components.predictive_regulator.registry:registry.py:1047 Ignoring damaged parameter min_pulse of the home: {'value': 'x', 'range': None, 'value_source': 'administrator', 'range_source': None, 'changed_at': '2026-12-23T12:00:00+00:00', 'changed_version': 1}
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_damage_in_a_file_that_can0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_damage_in_a_file_that_can0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+=============================== warnings summary ===============================
+../usr/src/homeassistant/homeassistant/components/http/server.py:249
+  /usr/src/homeassistant/homeassistant/components/http/server.py:249: DeprecationWarning: Inheritance class HomeAssistantApplication from web.Application is discouraged
+    class HomeAssistantApplication(web.Application):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_parameter_store.py::test_change_after_a_failed_write_and_a_restart_gets_a_mark_of_its_own
+FAILED tests/test_parameter_store.py::test_no_mark_repeats_after_several_changes_were_lost
+FAILED tests/test_parameter_store.py::test_change_no_form_made_after_a_lost_one_gets_a_mark_of_its_own[learned]
+FAILED tests/test_parameter_store.py::test_change_no_form_made_after_a_lost_one_gets_a_mark_of_its_own[zone removed]
+FAILED tests/test_parameter_store.py::test_write_after_a_failed_one_saves_everything_with_its_mark
+FAILED tests/test_parameter_store.py::test_restart_after_a_failed_write_brings_the_old_set_with_its_mark
+FAILED tests/test_parameter_store.py::test_damage_in_a_file_that_cannot_be_written_gives_no_mark_to_two_sets
+=================== 7 failed, 74 passed, 1 warning in 4.04s ====================
+

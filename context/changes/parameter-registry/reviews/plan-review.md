@@ -1,13 +1,13 @@
 <!-- PLAN-REVIEW-REPORT -->
-# Plan Review: Rejestr parametrów pracy, faza 7 (poprawki przed MR, iteracja 1)
+# Plan Review: Rejestr parametrów pracy, faza 8 (poprawki przed MR, iteracja 1 drugiej pętli)
 
 - **Plan**: context/changes/parameter-registry/plan.md
-- **Scope**: tylko delta planu: „Phase 7: Poprawki przed MR (iteracja 1)”, jej wiersze w `## Progress` i wyjątki w E4, E6, E7, E8. Przegląd całego planu z 2026-12-23 jest w historii gita tego pliku (commit 9fb907e).
+- **Scope**: tylko delta planu: „Phase 8: Poprawki przed MR (iteracja 1)”, jej wiersze w `## Progress` oraz zmienione razem z nią wiersze N4, N5, tabeli założeń, poziomów testów, E6 i E7. Przegląd fazy 7 jest w historii gita tego pliku (commit eab79b6), przegląd całego planu w commicie 9fb907e.
 - **Mode**: Deep
 - **Date**: 2026-12-24
-- **Verdict**: REVISE → SOUND po poprawkach
-- **Findings**: 0 critical, 2 warnings, 5 observations; przegląd poprawek: 5 observations (F8–F12)
-- **Unchecked**: wygląd opisu menu w przeglądarce (sprawdzony kod frontendu i hassfest); prawdziwe zatrzymanie procesu HA (odtworzone jako nowy obiekt HA na tym samym katalogu, z rejestrem zgłoszeń czytanym z dysku); zachowanie dysku docelowego sprzętu
+- **Verdict**: SOUND (przed poprawkami REVISE)
+- **Findings**: 0 critical, 1 warning, 7 observations; przegląd poprawek: 5 observations (F9–F13)
+- **Unchecked**: ruff i mypy na próbnym kodzie; brzmienia z F9 do F12 po ich wpisaniu; celowe błędy wymienione w kryteriach 8.1 i 8.2; wygląd zgłoszeń w panelu (sprawdzi go krok 8.7)
 
 `R/` oznacza `custom_components/predictive_regulator/`, `HA/` oznacza `homeassistant/` w obrazie 2026.12.2.
 
@@ -23,203 +23,211 @@
 
 ## Grounding
 
-Grounding: ścieżki ✓, symbole ✓, zakres z listą decyzji właściciela ✓ (11 z 11 pozycji, nic poza listą), Progress ↔ faza ✓ (8 automatycznych, 5 ręcznych), premises: 6 confirmed / 4 refuted / 0 unsettled
+Grounding: ścieżki ✓, symbole ✓, zakres z listą decyzji właściciela ✓ z jednym wyjściem poza nią (F3), Progress ↔ faza ✓ (4 automatyczne, 0 ręcznych), premises: 9 confirmed / 2 refuted / 0 unsettled
 
 Potwierdzone próbą na kopii w kontenerze:
 
-- Przeniesienie do `issues.py`: lint, typy i 1010 testów zielone bez zmiany w `tests/`, brak cyklu importów, plik startu używa dokładnie czterech przenoszonych nazw.
-- Odkrywanie zgłoszenia: działa przy zwykłym starcie i przy przenoszeniu offsetu, dla uszkodzonej pozycji i dla pliku o złej budowie. Zwykły restart nie rusza świadomie zignorowanego zgłoszenia, gdy plik daje się zapisać. Przeładowanie wpisu usuwa wybór „Ignoruj”, jak dotąd. Błąd dysku przy odczycie pada przed kasowaniem, więc ponowienie niczego nie gubi.
-- Porównanie z granicą skrajną równością: zgodne także dla zapisu z formularza, zapisu uczonego i przesunięcia zakresem. Dolna granica domyślna jest skrajna dokładnie przy pięciu wymienionych parametrach.
-- Usuwane testy: dokładnie lista z przeglądu bez pozycji z gwiazdką, 12 testów i 2 przypadki, 218 linii (157 i 61). Testy z prawej kolumny istnieją, a 11 celowych błędów jest wykrywanych przed usunięciem i po nim.
-- ADR: wzorzec z kryterium 7.6 nie zwraca dziś trafień, a planowane zdania nie zawierają numerów zadań, pytań ani plików spoza gita.
+- Obie poprawki dają się wykonać tak, jak opisuje plan. Z próbnym kodem przechodzi cały istniejący zestaw, 1013 testów, bez zmiany żadnego testu.
+- Czas wersji zawsze jest w ostatnim wpisie historii i przeżywa zapis oraz odczyt pliku. Każda droga zmiany dopisuje wpis (`R/registry.py:825, 903, 920, 1200`).
+- Trzy nieudane zapisy, ponowny start i nowa zmiana: numer się powtarza, oznaczenie z czasem nie.
+- Zapis wartości na granicy działa w domu, w strefie dziedziczącej, w strefie z samym zakresem i przy zakresie strefy, który zatrzymuje dom. Sprzeczna para daje odmowę, a sprzeczność tylko w strefie nie blokuje domu.
 
-Obalone w brzmieniu z planu: „znane uszkodzenie nie liczy się jako nowe” (F1), „uszkodzenie jest objęte bez osobnego przypadku” (F2), opis utraty nowych pól (F3), opis utraty zgłoszenia bez twardych dowiązań (F4).
+Obalone w brzmieniu z planu: „luka powstaje tylko wtedy, gdy ostatni zapis się nie udał” (F6) oraz ogólne założenie, że dwa oznaczenia bez czasu nigdy nie oznaczają dwóch zestawów. To drugie wymaga dwóch osobnych uszkodzeń historii i powtórzonego numeru, więc nie daje uwagi.
+
+Wskazówka dla wykonawcy: celu uczenia nie wolno przycinać do dozwolonego przedziału parametru. Przy progu weta 0 cel −1 zrównałby się wtedy z wartością i zapis by nie powstał. Działa przycięcie do obecnej wartości plus i minus największy krok.
 
 ## Findings
 
-### F1 — Gdy pliku ustawień nie da się zapisać, zignorowane zgłoszenie wraca po każdym restarcie, a plan mówi, że nie wraca
+### F1 — Zgłoszenie mówi, że regulator dostroił wartość, która się nie ruszyła, a jego rada nie wystarcza przy długości ochrony masy
 
 - **Severity**: ⚠️ WARNING
 - **Impact**: 🔎 MEDIUM — real tradeoff; pause to reason through it
 - **Dimension**: Blind Spots
-- **Location**: Phase 7, krok 3, „Znany skutek uboczny” (`plan.md:612`)
-- **Detail**: Plan: „Uszkodzenia znane wcześniej są w pliku na liście i w nazwie odłożonego pliku, więc nie liczą się jako nowe”. To prawda tylko po udanym zapisie. HA nieudany zapis tylko loguje (`HA/helpers/storage.py:641-644`), więc uszkodzony plik zostaje na miejscu i następny start znajduje to samo uszkodzenie jako nowe (`R/parameter_store.py:405-427`). Próba: trzy kolejne starty z plikiem, którego nie da się zapisać, i „Ignoruj” po każdym. Zgłoszenie za każdym razem było znów widoczne, dla uszkodzonej wartości i dla pliku o złej budowie. Bez twardych dowiązań plik o złej budowie nie zostaje na miejscu, więc tam zgłoszenie nie wraca, tylko przepada (F4). Właściciel wybrał, że świadomie zignorowane zgłoszenie nie wraca przy każdym restarcie (`pytania.md:418`), a wcześniej, że ostrzeżenie o uszkodzonym pliku wraca, dopóki nowy plik się nie zapisze (`pytania.md:158`). Żadna z tych decyzji nie mówi, co ma być, gdy zajdzie jedno i drugie. (warunek-waznosci)
-- **Fix A ⭐ Recommended**: Zostawić mechanizm i napisać w kroku 3, że przy pliku, którego nie da się zapisać, zignorowane zgłoszenie wraca po każdym uruchomieniu HA. Poprawić też zdanie, że znane uszkodzenia nie liczą się jako nowe (`plan.md:605`): jest prawdziwe po udanym zapisie.
-  - Strength: nowe uszkodzenie jest widoczne także wtedy, gdy dysk odmawia zapisu. Zmienia tylko `plan.md`.
-  - Tradeoff: administrator musi ignorować to samo zgłoszenie po każdym restarcie, dopóki nie naprawi dysku.
-  - Confidence: HIGH — odtworzone na kopii.
+- **Location**: Phase 8, krok 2 (`plan.md:809`)
+- **Detail**: Plan: „teksty zgłoszeń zostają. Mówią, że regulator dostroił wartość do granicy, co jest tu nieścisłe, […] ale podana wartość, zakres i rada są prawdziwe”. Po pierwsze, tekst domu mówi „The regulator tuned "…" of the home to 20 min” (`R/translations/en.json:631, 639, 647, 655`), choć wartość wynosiła 20 od początku. Teksty stref są ścisłe: „tuned by the regulator, is 20 min”. Po drugie, rada każe rozszerzyć zakres. Przy długości ochrony masy to za mało, bo minimalny puls też ma domyślnie 20 minut, a ochrona nie może być od niego krótsza (`R/registry.py:302-307`, `R/parameters.py:293, 313`). Próba na kopii: po rozszerzeniu zakresu do 10–30 zgłoszenie znika, a uczenie w dół nadal jest odrzucane, już bez zgłoszenia. Odłożenie tekstów nie ma źródła ani wpisu w „What We're NOT Doing”. (obserwacja, przeslanki)
+- **Fix A ⭐ Recommended**: Poprawić teraz cztery teksty domu na wzór stref: „"{parameter}" of the home, tuned by the regulator, is {value}, …”. Radę o pulsie odłożyć wpisem w „What We're NOT Doing” z trasą S-18.
+  - Strength: tekst przestaje mówić nieprawdę; na kopii `tests/test_repairs.py` i `tests/test_package.py` przechodzą bez zmian.
+  - Tradeoff: wychodzi poza listę uwag pętli. Zmienia `plan.md`, `R/translations/en.json` i jedno zdanie przy S-18 w `context/foundation/roadmap.md`.
+  - Confidence: HIGH — sprawdzone na kopii.
+  - Blind spot: administrator do S-18 nie dowie się o pulsie z tekstu; dziś nic się jeszcze nie uczy.
+- **Fix B**: Zostawić wszystkie teksty i dopisać oba braki do „What We're NOT Doing” z trasą S-18.
+  - Strength: faza nie rośnie.
+  - Tradeoff: nieprawdziwe zdanie zostaje w kodzie do S-18. Zmienia `plan.md` i `context/foundation/roadmap.md`.
+  - Confidence: HIGH — tylko dokumenty.
   - Blind spot: None significant
-- **Fix B**: Kasować „Ignoruj” dopiero po sprawdzeniu, że nowy plik się zapisał.
-  - Strength: świadomie zignorowane zgłoszenie nie wraca nigdy bez nowego uszkodzenia.
-  - Tradeoff: przy pliku, którego nie da się zapisać, zostaje ukryte także nowe uszkodzenie, na przykład granicy bezpieczeństwa. Zmienia `plan.md`, `parameter_store.py` i `tests/test_repairs.py`.
-  - Confidence: MED — nikt tego nie próbował.
-  - Blind spot: przerwanie startu między zapisem a skasowaniem zostawia nowe uszkodzenie ukryte.
-- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Decyzja o ostrzeżeniu przy pełnym dysku nie wspomina o „Ignoruj”.
-- **Decision**: FIXED (Fix A; właściciel, P32, 2026-12-24). Krok 3: dwa zdania, znane ograniczenie i jeden przypadek testu. Przypadek sprawdzony na kopii: przechodzi, a pada, gdy „Ignoruj” kasuje się dopiero po sprawdzonym zapisie.
+- **Decision**: FIXED (Fix A; właściciel, P43, 2026-12-24). Krok 3 fazy 8 ma cztery teksty i nowy test, wyłączenie z trasą S-18 jest w „What We're NOT Doing”, zdanie do roadmapy w kroku 4, kryteria 8.5 i 8.6, krok ręczny 8.7. Na kopii test pada na dzisiejszych tekstach domu i przechodzi na nowych, a hassfest zgłasza 0 błędów.
 
-### F2 — Nagłe wyłączenie HA tuż po starcie może zostawić nowe uszkodzenie ukryte
+### F2 — Strefa, która zapisała wartość na granicy, blokuje też zmianę innego ustawienia domu
 
 - **Severity**: ℹ️ OBSERVATION
 - **Impact**: 🔎 MEDIUM — real tradeoff; pause to reason through it
 - **Dimension**: Blind Spots
-- **Location**: Phase 7, krok 3
-- **Detail**: Plan: „administrator widzi każde nowe uszkodzenie, także gdy wcześniej zignorował zgłoszenie o starym”. Plik ustawień zapisuje się od razu, a rejestr zgłoszeń HA z opóźnieniem 180 s w czasie startu i 10 s później (`HA/helpers/registry.py:14-15, 82-89`). Przykład odtworzony na kopii: administrator zignorował zgłoszenie o wilgotności odniesienia. Następny start znajduje uszkodzoną granicę bezpieczeństwa i odkrywa zgłoszenie. Przed upływem tych trzech minut znika zasilanie. Po powrocie prądu uszkodzenie jest już w pliku na liście znanych, a w rejestrze HA zostało stare „Ignoruj”, więc zgłoszenie wymienia granicę bezpieczeństwa, ale jest ukryte. Zwykły restart tego nie powoduje, bo HA zapisuje rejestr przy zatrzymaniu. (warunek-waznosci)
-- **Fix A ⭐ Recommended**: Przyjąć i dopisać w kroku 3 jako znane ograniczenie.
-  - Strength: kod zostaje prosty; ślad jest w dzienniku i przy polu formularza.
-  - Tradeoff: granica bezpieczeństwa może pracować na wartości domyślnej bez widocznego zgłoszenia, gdy zbiegną się trzy rzeczy: wcześniejsze „Ignoruj”, nowe uszkodzenie i zanik zasilania do trzech minut po starcie.
-  - Confidence: HIGH — odtworzone na kopii.
-  - Blind spot: jak często zanika zasilanie na docelowym sprzęcie.
-- **Fix B**: Związać identyfikator zgłoszenia z uszkodzeniem: przy pliku z nazwą odłożonego pliku, przy ustawieniach z numerem wersji, w której uszkodzenie znaleziono.
-  - Strength: stare „Ignoruj” nie pasuje do nowego uszkodzenia, więc nie zależy od chwili zapisu rejestru HA.
-  - Tradeoff: numer wersji trzeba trzymać w pliku ustawień, czyli dochodzi nowe pole, i zmienia się mechanizm kroku 3. Zmienia `plan.md`, `parameter_store.py`, `schema.py`, `issues.py`, `const.py` i testy.
-  - Confidence: MED — nikt tego nie próbował.
-  - Blind spot: zachowanie przy pliku, którego nie da się zapisać.
-- **Decision**: FIXED (Fix A; właściciel, P33, 2026-12-24)
+- **Location**: Phase 8, krok 2 (`plan.md:804`) i krok 3, zdania do ADR (`plan.md:842-843`)
+- **Detail**: Plan: „Strefa przestaje iść za domem, dopóki administrator nie wyczyści pola”. Pytanie, na które odpowiedział właściciel, mówiło, że „psuje się tylko to, że strefa odłącza się od domu” (`pytania.md`, P42). Jest drugi skutek, odtworzony na kopii. Strefa ma zapisane 20 minut ochrony masy. Administrator podnosi w domu ochronę do 30 minut, a potem minimalny puls do 25. Drugi zapis jest odrzucany z nazwą strefy, bo jej 20 minut jest krótsze niż puls (`R/registry.py:343-347, 494-499`). Bez zapisu w strefie ta sama zmiana przechodzi. Sam mechanizm nie jest nowy: tak działa każda własna wartość strefy. (warunek-waznosci)
+- **Fix A ⭐ Recommended**: Przyjąć i dopisać do „Konsekwencji” ADR jedno zdanie oraz do kroku 2 jeden test.
+  - Strength: zachowanie jest takie jak przy każdej własnej wartości strefy, a błąd nazywa strefę.
+  - Tradeoff: administrator musi wyczyścić albo podnieść pole w każdej takiej strefie. Zmienia `plan.md`, a w fazie 8 `docs/adr/0003-rejestr-parametrow-pracy.md` i `tests/test_parameters.py`.
+  - Confidence: HIGH — odtworzone.
+  - Blind spot: ile stref dostanie własną wartość, okaże się dopiero z uczeniem.
+- **Fix B**: Przyjąć bez opisu.
+  - Strength: nic nie dochodzi do fazy.
+  - Tradeoff: ADR wymienia tylko jeden z dwóch skutków decyzji.
+  - Confidence: HIGH — bez zmian.
+  - Blind spot: None significant
+- **Decision**: FIXED (Fix A; właściciel, P44, 2026-12-24). Skutek i test w kroku 2, punkt „Konsekwencji” ADR w kroku 4 (brzmienie po F9), reguła N8 i operacja M7. Na kopii test pada bez poprawki i przechodzi z próbnym kodem.
 
-### F3 — ADR miałby podać nieprawdziwy powód utraty nowych pól przez starszą integrację
+### F3 — Plan dodaje do zbieranych danych identyfikator rejestru, o którym właściciel nie decydował, i sam sobie w tym przeczy
 
-- **Severity**: ⚠️ WARNING
+- **Severity**: ℹ️ OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
-- **Dimension**: Plan Completeness
-- **Location**: Phase 7, krok 6, punkt 15 ADR (`plan.md:684`)
-- **Detail**: Plan: „starsza integracja otworzyłaby plik, a HA przepisałby go na starszą wersję i zgubił nowe pola”. HA przepisuje dane w całości (`HA/helpers/storage.py:484-513`), a próba na pliku 1.2 pokazała, że po otwarciu nowe pola nadal w nim są. Gubi je dopiero pierwszy zapis integracji, bo składa plik tylko ze znanych pól (`R/schema.py`, `stored_registry`, od linii 466). Wniosek ADR, że potrzebna jest nowa główna wersja, zostaje bez zmian. (przeslanki)
-- **Fix**: Poprawić zdanie w kontrakcie kroku 6.
-  - Przed: „Przy nowszej wersji pobocznej starsza integracja otworzyłaby plik, a HA przepisałby go na starszą wersję i zgubił nowe pola;”
-  - Po: „Przy nowszej wersji pobocznej starsza integracja otworzyłaby plik, HA oznaczyłby go starszą wersją, a pierwszy zapis integracji zgubiłby nowe pola;”
-- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Treść „Po” jest zgodna z kodem, ale to nowy opis mechanizmu, a jego główne źródło leży w obrazie HA, nie w repo. To samo nieścisłe zdanie jest w `reviews/impl-review.md:192`.
-- **Decision**: FIXED (Fix; właściciel, P34, 2026-12-24)
+- **Dimension**: Lean Execution
+- **Location**: Phase 8, krok 1 (`plan.md:770`), krok 3 (`plan.md:841, 844`), „Założenia do akceptacji” (`plan.md:162`)
+- **Detail**: Właściciel wybrał, że zbieranie danych zapisuje numer i czas (`pytania.md`, P41, opcja A). Plan dla S-11 żąda trzech rzeczy: „identyfikator rejestru, numer i czas powstania wersji”. Tabela założeń wymienia tylko numer z czasem. Identyfikator jest już w pliku, a przyjęte założenie mówi, że dzięki niemu numery z dwóch rejestrów się nie mylą (`plan.md:164`), ale nikt nie rozstrzygnął, że ma trafić do każdego wektora. (rozszerzenie, spojnosc)
+- **Fix A ⭐ Recommended**: Zostawić identyfikator i dopisać go w tabeli założeń (`plan.md:162`).
+  - Strength: rozróżnia dane sprzed i po odtworzeniu uszkodzonego pliku także wtedy, gdy wersja nie ma czasu.
+  - Tradeoff: jedno pole więcej przy każdym wektorze. Zmienia tylko `plan.md`.
+  - Confidence: HIGH — treść odczytana.
+  - Blind spot: None significant
+- **Fix B**: Zapisywać tylko numer i czas: usunąć identyfikator z `VersionMark`, z nowego brzmienia ADR i z roadmapy.
+  - Strength: dokładnie to, co wybrał właściciel.
+  - Tradeoff: dwa rejestry z wersją bez czasu miałyby to samo oznaczenie. Zmienia `plan.md`.
+  - Confidence: MED — nie próbowano.
+  - Blind spot: None significant
+- **Decision**: FIXED (Fix A; właściciel, P45, 2026-12-24). Tabela założeń i punkt 10 ADR w kroku 4.
 
-### F4 — ADR miałby niedokładnie opisać, kiedy przepada zgłoszenie na dysku bez twardych dowiązań
+### F4 — ADR miałby twierdzić, że zapis nie dotyczy wartości wpisanej przez administratora, a w domu dotyczy wartości równej domyślnej
 
 - **Severity**: ℹ️ OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
 - **Dimension**: Plan Completeness
-- **Location**: Phase 7, krok 6, „Konsekwencje” (`plan.md:685`)
-- **Detail**: Plan: „zgłoszenie o uszkodzonym pliku przepada, gdy zaraz po odłożeniu go nie uda się zapisać nowego […] a ślad zostaje tylko w dzienniku”. Zgłoszenie jest widoczne do końca tego uruchomienia, bo nazwa pliku jest w pamięci (`R/parameter_store.py:409-412`). Przepada przy następnym starcie, który nie zastaje pliku i tworzy pusty rejestr (`R/parameter_store.py:399-403`). Późniejszy udany zapis je ratuje. Śladem jest też odłożony plik (`R/parameter_store.py:374-377`). (przeslanki)
-- **Fix**: Poprawić zdanie w kontrakcie kroku 6.
-  - Przed: „na dysku bez twardych dowiązań zgłoszenie o uszkodzonym pliku przepada, gdy zaraz po odłożeniu go nie uda się zapisać nowego. Regulator pracuje wtedy na wartościach domyślnych, a ślad zostaje tylko w dzienniku.”
-  - Po: „na dysku bez twardych dowiązań zgłoszenie o uszkodzonym pliku przepada przy następnym starcie, gdy do tego czasu nie uda się zapisać nowego. Regulator pracuje wtedy na wartościach domyślnych, a ślad zostaje w dzienniku i w odłożonym pliku.”
-- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Treść „Po” jest zgodna z kodem, ale to przeredagowany opis zachowania, nie poprawka nazwy, ścieżki ani komendy.
-- **Decision**: FIXED (Fix; właściciel, P34, 2026-12-24)
+- **Location**: Phase 8, krok 3, punkt 12 ADR (`plan.md:842`)
+- **Detail**: Plan: „Wartości, którą administrator sam wpisał w tym miejscu, to nie dotyczy.” Dom nie zapisuje wartości równej domyślnej: `if zone_id is None and value == definition.default: value = None` (`R/registry.py:713-714`, reguła N1). Próba: administrator wpisuje w domu 20 minut ochrony masy, rejestr zostaje pusty, a uczenie w dół zapisuje 20 jako wyuczone i je zgłasza. Zachowanie wynika z reguły N1, nieprawdziwe jest tylko zdanie. Test „wartość administratora na granicy, w domu” (`plan.md:823`) musi więc użyć granicy innej niż wartość domyślna, na przykład 30. (warunek-waznosci)
+- **Fix**: Uzgodnić trzy miejsca. Kod się nie zmienia.
+  - ADR, przed (`plan.md:842`): „Wartości, którą administrator sam wpisał w tym miejscu, to nie dotyczy.”
+  - ADR, po: „Wartości, którą administrator sam wpisał w tym miejscu, to nie dotyczy, chyba że w domu jest równa domyślnej, bo takiej rejestr nie zapisuje.”
+  - „Znane ograniczenie” (`plan.md:811`): po pierwszym zdaniu dopisać „Wartość równa domyślnej, wpisana w domu, nie jest zapisana, więc liczy się jak domyślna i zgłoszenie daje.”
+  - Test (`plan.md:823`): „wartość administratora na granicy, w domu i własna w strefie: bez zmian” → „wartość administratora na granicy, w domu inna niż domyślna i własna w strefie: bez zmian”.
+- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Fakt się zgadza, ale pierwsza wersja poprawki nie obejmowała linii 811 i 823, a P42 nie mówi o tym przypadku. Wersja wyżej jest uzupełniona po kontroli.
+- **Decision**: FIXED (Fix; właściciel, P46, 2026-12-24). Nowe brzmienie sprawdził świeży agent: zgodne z kodem.
 
-### F5 — Tekst o skrajnej granicy w strefie mógłby przypisać strefie strojenie, którego nie było
-
-- **Severity**: ℹ️ OBSERVATION
-- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
-- **Dimension**: Plan Completeness
-- **Location**: Phase 7, krok 4, wiersz „to samo dla strefy” (`plan.md:635`)
-- **Detail**: Plan nie podaje tekstu, tylko „jak wyżej […] wzorem `reached_lower_zone`”, a „jak wyżej” zaczyna się od „The regulator tuned”. Strefa z samym własnym zakresem bierze wartość z domu i też dostaje to zgłoszenie (`R/registry.py:415-418`). Przykład: próg weta domu wyuczony na 0, strefa „Day” z zakresem 0–0,3. Zdanie „The regulator tuned … of the zone "Day"” byłoby nieprawdziwe, bo regulator dostroił dom. Dzisiejszy tekst strefy omija to zdaniem „"{parameter}" of the zone "{zone}", tuned by the regulator, is {value}” (`R/translations/en.json:633`).
-- **Fix**: Wpisać w tabeli pełny tekst strefy.
-  - Przed: „jak wyżej, z nazwą strefy w tytule i drogą „Parameters of a zone, the zone "{zone}", then {group}”, wzorem `reached_lower_zone`”
-  - Po: „tytuł: "{parameter}" reached its lowest possible value in the zone "{zone}" (highest). Opis, wzorem `reached_lower_zone`: "{parameter}" of the zone "{zone}", tuned by the regulator, is {value}. No lower value is allowed, so its range from {lower} to {upper} cannot be widened downwards. To set another value yourself, select Configure on the integration page, choose Parameters of a zone, the zone "{zone}", then {group}. (higher, upwards)”
-- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Problem jest prawdziwy, ale dokładnego brzmienia nie ma w żadnym źródle.
-- **Decision**: FIXED (Fix; właściciel, P34, 2026-12-24)
-
-### F6 — Mapa zmiany i tabele testów nie znają zachowań z fazy 7
+### F5 — Tabela założeń nadal mówi, że do odtworzenia ustawień wystarczy sam numer wersji
 
 - **Severity**: ℹ️ OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
 - **Dimension**: Plan Completeness
-- **Location**: „Mapa zmiany”, reguły N4 i N9 (`plan.md:68, 73`); „Poziomy testów” (`plan.md:741-742`); „Kryteria i testy”, E7 i E8 (`plan.md:758-759`)
-- **Detail**: Krok 3 powołuje się na regułę: „Świadomie zignorowane stare nie wraca przy zwykłym restarcie (N9)”, a N9 nic nie mówi o „Ignoruj”. Reguły N4 i N9, kryteria E7 i E8 oraz tabela poziomów kończą się na fazie 6, a pozycja 7.11 jest testem ręcznym E7, którego tabela nie przewiduje. Przegląd różnicy idzie po regułach mapy, więc nie zobaczyłby nowego zachowania. (mapa, poziomy-testow)
-- **Fix**: Dopisać brakujące komórki i zdanie w N9, bez zmiany kryteriów.
-  - N4: klasy danych „…; wartość na granicy skrajnej, także w zakresie rozszerzonym do skraju, w domu i w strefie”; faza „6” → „6, 7”; testy miejsc „faza 6” → „fazy 6 i 7”.
-  - N9: reguła „… Uszkodzenie znalezione przy odczycie pliku odkrywa zgłoszenie, które administrator zignorował. Uszkodzenie, które jest już na liście albo w nazwie odłożonego pliku, go nie odkrywa.”; źródło „decyzje [właściciel, czat, 2026-12-23 i 2026-12-24]”; miejsca „…, odczyt pliku, który kasuje zignorowane zgłoszenie”; klasy danych „zignorowane zgłoszenie bez nowego uszkodzenia, z nową uszkodzoną wartością i z nowym plikiem o złej budowie, przy starcie i w migracji; strefa uszkodzona w całości przy zignorowanym zgłoszeniu”; fazy „3, 4, 5, 6” → „3, 4, 5, 6, 7”; testy miejsc „…; odczyt kasujący zignorowane zgłoszenie → `tests/test_repairs.py` · Docker · faza 7”. Wyjątek przy pliku, którego nie da się zapisać, zależy od decyzji w F1.
-  - Poziomy testów: Docker „2, 3, 4, 5, 6” → „2, 3, 4, 5, 6, 7”, ręczny „1, 3, 4, 5, 6” → „1, 3, 4, 5, 6, 7”.
-  - E7: poziom „Testy w Dockerze” → „Testy w Dockerze, Test manualny”, faza „2, 6” → „2, 6, 7”, test „…; Manual: E7 — skrajna granica”. E8: faza „3, 6” → „3, 6, 7”, test „…, zignorowane zgłoszenie”.
-- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Do reguły N9 dochodzi nowe zdanie. Pierwsza jego wersja była nieścisła dla pozycji uszkodzonej drugi raz, wersja wyżej jest poprawiona po kontroli.
-- **Decision**: FIXED (Fix; właściciel, P34, 2026-12-24). Zdanie w N9 mówi też o pliku, którego nie da się zapisać (F1), i o zaniku zasilania (F2).
+- **Location**: „Założenia do akceptacji” (`plan.md:163`)
+- **Detail**: Wiersz o historii: „Z numeru wersji rejestru i wersji integracji da się odtworzyć wartości z okresu objętego historią”. Sąsiedni wiersz, reguła N5 i decyzja właściciela mówią już, że sam numer może się powtórzyć (`plan.md:69, 162`, `pytania.md`, P41), a nowy punkt ADR, że ustawień utraconych po nieudanym zapisie odtworzyć się nie da (`plan.md:843`). (spojnosc)
+- **Fix**: Uzgodnić wiersz z decyzją.
+  - Przed: „Z numeru wersji rejestru i wersji integracji da się odtworzyć wartości z okresu objętego historią”
+  - Po: „Z numeru wersji rejestru z czasem jej powstania i wersji integracji da się odtworzyć wartości z okresu objętego historią, z wyjątkiem zmian, których nie ma w pliku”
+- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Czas wynika z P41, a warunek na końcu właściciel jeszcze nie widział. Pierwsza wersja warunku nie obejmowała kopii zapasowej; wersja wyżej jest poprawiona po kontroli.
+- **Decision**: FIXED (Fix; właściciel, P46, 2026-12-24). Nowe brzmienie sprawdził świeży agent: zgodne.
 
-### F7 — Lista dopisków „(decyzja właściciela)” w ADR pomija jedno rozstrzygnięte zdanie
+### F6 — Ten sam numer może się powtórzyć także bez awarii zapisu przed restartem HA
 
 - **Severity**: ℹ️ OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
 - **Dimension**: Plan Completeness
-- **Location**: Phase 7, krok 6, lista dopisków, punkt 14 (`plan.md:692`)
-- **Detail**: Właściciel wybrał opcję, w której strefa uszkodzona w całości „schodzi z niej po zatwierdzeniu dowolnej grupy jej parametrów” (`pytania.md:11`). ADR ma to zdanie w punkcie 14, a lista dopisków w planie go nie wymienia, więc po poprawce wyglądałoby na wybór techniczny.
-- **Fix**: Uzupełnić punkt 14 listy.
-  - Przed: „punkt 14: uszkodzona strefa przepada sama, a brak całej części domu albo stref to plik o złej budowie.”
-  - Po: „punkt 14: uszkodzona strefa przepada sama, zgłoszenie o niej znika po zatwierdzeniu dowolnej grupy jej parametrów, a brak całej części domu albo stref to plik o złej budowie.”
-- **Decision**: FIXED (Fix; poprawka automatyczna: oczywista odpowiedź; źródło `pytania.md:11`, potwierdził świeży agent)
+- **Location**: Phase 8, krok 1 (`plan.md:769`)
+- **Detail**: Plan: „luka powstaje tylko wtedy, gdy ostatni zapis przed ponownym startem się nie udał albo przerwał go zanik zasilania”. Są dwa inne przypadki. Przywrócenie kopii zapasowej wgrywa starszy plik po samych udanych zapisach (`HA/backup_restore.py:138-147`, kopia obejmuje `.storage`: `HA/components/backup/const.py:16`). Zmiana nastawy albo strefy przeładowuje integrację bez restartu HA i czyta plik od nowa (`R/__init__.py:283, 312-314`), więc po nieudanym zapisie „ponowny start” to także to przeładowanie. Numer z czasem rozróżnia zestawy w obu przypadkach, więc sposób poprawki się nie zmienia. Nie ustalono, czy po przywróceniu kopii zostaną zebrane dane z obu okresów, bo pełne przywrócenie cofa także je. (przeslanki)
+- **Fix**: Poprawić opis przyczyny.
+  - Przed: „luka powstaje tylko wtedy, gdy ostatni zapis przed ponownym startem się nie udał albo przerwał go zanik zasilania. Następny udany zapis w tym samym przebiegu zapisuje cały stan, więc niczego nie gubi;”
+  - Po: „luka powstaje, gdy integracja startuje z pliku starszego niż ustawienia, które już obowiązywały: po nieudanym albo przerwanym zapisie, także przy przeładowaniu wpisu bez restartu HA, oraz po przywróceniu starszego pliku z kopii zapasowej. Następny udany zapis w tym samym przebiegu integracji zapisuje cały stan, więc po nieudanym zapisie niczego nie gubi;”
+- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Fakty się zgadzają, ale to nowy opis przyczyny, a pierwsza wersja przeczyła sobie przy kopii zapasowej. Wersja wyżej jest poprawiona po kontroli.
+- **Decision**: FIXED (Fix; właściciel, P46, 2026-12-24). Nowe brzmienie sprawdził świeży agent: zgodne. Tę samą przyczynę podaje teraz punkt 10 ADR, a dwa pozostałe miejsca poprawiła F10.
+
+### F7 — Krok 2 nie każe poprawić opisu funkcji, której zachowanie zmienia
+
+- **Severity**: ℹ️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Plan Completeness
+- **Location**: Phase 8, krok 2, „Contract”
+- **Detail**: Krok 1 każe dostosować opis `record_skipped`, a krok 2 nie wspomina o opisie `change_learned`. Ten mówi o przesuwaniu wartości i o odmowach: „Return the state with a learned value moved toward the target” (`R/registry.py:838-845`). Po fazie funkcja zapisuje też wartość, która się nie ruszyła, i odłącza strefę od domu, więc czytelnik uznałby to za błąd. (spojnosc)
+- **Fix**: Dopisać w kontrakcie kroku 2 punkt: „opis `change_learned` nie mówi dziś o zapisie wartości, która się nie rusza. Dopisuje się do niego zapis wartości leżącej na granicy i to, że strefa dostaje wtedy własną wartość;”
+- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Uwaga jest słuszna, ale dokłada punkt pracy do kontraktu kroku.
+- **Decision**: FIXED (Fix; właściciel, P46, 2026-12-24). Nowe brzmienie sprawdził świeży agent: zgodne.
+
+### F8 — Reguła o sprzecznych wartościach nie wymienia fazy, która dodaje jej nowy przypadek
+
+- **Severity**: ℹ️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Plan Completeness
+- **Location**: „Mapa zmiany”, reguła N8 (`plan.md:72`)
+- **Detail**: Krok 2 powołuje się na regułę: „taki zapis jest odrzucany jak każda zmiana uczona (N8)” i żąda czterech testów sprzecznej pary (`plan.md:808, 824, 830`). Wiersz N8 kończy się na fazie 6, a w klasach danych nie ma uczenia od wartości na granicy, choć wiersze N4 i N5 plan uzupełnił. (mapa)
+- **Fix**: Uzupełnić komórki N8, bez zmiany treści reguły.
+  - Klasy danych: „…; wyjście ze sprzeczności jednym zapisem” → „…; wyjście ze sprzeczności jednym zapisem; uczenie poza granicę, na której wartość już leży, przy sprzeczności w domu, tylko w strefie i odziedziczonej z domu”.
+  - Faza: „2, 4, 5, 6” → „2, 4, 5, 6, 8”.
+  - Testy miejsc: „reguły rejestru → `tests/test_parameters.py` · Docker · faza 2” → „reguły rejestru → `tests/test_parameters.py` · Docker · fazy 2 i 8”.
+- **Decision**: FIXED (Fix; poprawka automatyczna: oczywista odpowiedź; źródło `plan.md:808, 824, 830` i wymagany kształt mapy, potwierdził świeży agent)
 
 ## Uwagi z przeglądu poprawek
 
-Świeży recenzent sprawdził różnicę planu po poprawkach F1 do F6 i przeczytał całą fazę 7.
+Świeży recenzent sprawdził różnicę planu po poprawkach F1 do F8 i przeczytał całą fazę 8.
 
-### F8 — Opis śladu po zaniku zasilania jest nieprawdziwy dla odtworzonego pliku
-
-- **Severity**: ℹ️ OBSERVATION
-- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
-- **Dimension**: Plan Completeness
-- **Location**: Phase 7, krok 3, „Znane ograniczenia”, trzeci punkt
-- **Detail**: Plan: „ślad zostaje w dzienniku i przy polu formularza”. Znak przy polu powstaje tylko z listy uszkodzonych pozycji (`R/config_flow.py:243-249`), a odtworzony plik takiej listy nie ma (`R/parameter_store.py:409-412`). (warunek-waznosci)
-- **Fix**: „a ślad zostaje w dzienniku i przy polu formularza” → „a ślad zostaje w dzienniku i przy polu formularza, a przy odtworzonym pliku w dzienniku i w odłożonym pliku”.
-- **Decision**: FIXED (Fix; poprawka automatyczna: oczywista odpowiedź, potwierdził świeży agent; not re-reviewed)
-
-### F9 — Kryterium testów zignorowanego zgłoszenia przeczy przyjętemu wyjątkowi
+### F9 — Zdanie do ADR o zablokowanym pulsie było nieprawdziwe przy domyślnej ochronie masy domu
 
 - **Severity**: ℹ️ OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
 - **Dimension**: Plan Completeness
-- **Location**: Phase 7, „Automated Verification”, trzeci punkt, i wiersz 7.3 w `## Progress`
-- **Detail**: Kryterium mówi „nie wraca bez niego”, a krok 3 opisuje przyjęty przez właściciela wyjątek przy pliku, którego nie da się zapisać (`pytania.md`, P32). (spojnosc)
-- **Fix**: W obu miejscach tak samo: „nie wraca bez niego, przy starcie wpisu” → „nie wraca bez niego, gdy plik da się zapisać, przy starcie wpisu”.
-- **Kontrola oczywistej odpowiedzi**: pierwsza, szersza wersja (dwa dodatkowe przypadki i trzecia próba na kopii) nie została potwierdzona i odpadła. Agent potwierdził, że z decyzji właściciela (P32) wynika sam ten dopisek. Przypadki testów opisuje krok 3.
-- **Decision**: FIXED (Fix; właściciel, P32, 2026-12-24; not re-reviewed)
+- **Location**: Phase 8, krok 4, „Konsekwencje” (`plan.md:868`)
+- **Detail**: Zdanie pomijało warunek z kroku 2, że dom ma ochronę masy 30 minut. Przy domyślnych 20 minutach puls 25 jest odrzucany także po wyczyszczeniu pola strefy, wtedy z błędem domu (`R/registry.py:302-307, 478-508`). (spojnosc, przeslanki)
+- **Fix**: Podać pełny przykład: dom 30 minut, strefa własne 20, puls 25.
+- **Decision**: FIXED (Fix; doprecyzowanie zdania zleconego w P44; not re-reviewed)
 
-### F10 — Reguła N9 nie wymienia zmiany formularza strefy w fazie 7
+### F10 — Przywrócenie kopii zapasowej jako przyczyna powtórki numeru nie dotarło do reguły N5 i do „Konsekwencji” ADR
 
 - **Severity**: ℹ️ OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
 - **Dimension**: Plan Completeness
-- **Location**: „Mapa zmiany”, N9, kolumna „Testy miejsc” i klasy danych
-- **Detail**: N9 ma „formularze → `tests/test_parameter_flow.py` · Docker · fazy 4 i 5”, a krok 4 zmienia znak uszkodzenia przy polach strefy i sprawdza go w tym pliku. Niedomknięta część F6 (właściciel, P34). (mapa)
-- **Fix**: „fazy 4 i 5” → „fazy 4, 5 i 7”, a w klasach danych „znak uszkodzenia przy polu ma inny tekst w strefie niż w domu, także po odrzuconym zapisie”.
-- **Decision**: FIXED (Fix; poprawka automatyczna: oczywista odpowiedź, potwierdził świeży agent; not re-reviewed)
+- **Location**: reguła N5 (`plan.md:69`) i Phase 8, krok 4 (`plan.md:867`)
+- **Detail**: Oba miejsca wymieniały tylko nieudany zapis, a krok 1 i punkt 10 ADR także starszy plik z kopii. (spojnosc)
+- **Fix**: Dopisać drugą przyczynę w obu miejscach.
+- **Decision**: FIXED (Fix; dokończenie F6 z P46; not re-reviewed)
 
-### F11 — Po usunięciu strefy zignorowane zgłoszenie może raz wrócić bez nowej treści
+### F11 — Mapa zmiany nie wymieniała testu tekstów ani nowych skutków zapisu uczonego
 
 - **Severity**: ℹ️ OBSERVATION
-- **Impact**: 🔎 MEDIUM — real tradeoff; pause to reason through it
-- **Dimension**: Blind Spots
-- **Location**: Phase 7, krok 3, „Intent” i pierwszy punkt „Znanych ograniczeń”
-- **Detail**: Plan zalicza do „przyjętych wyjątków” skutek, którego właściciel nie nazwał. Administrator zignorował zgłoszenie o wilgotności odniesienia. Strefę usunięto, gdy wpis nie był załadowany, a jej zapisana wartość w pliku jest uszkodzona. Start odczytuje uszkodzoną pozycję i kasuje „Ignoruj” (`R/registry.py:1156-1165`), a dopiero potem czyści usunięte strefy (`R/__init__.py:309, 314`). Zgłoszenie wymienia tylko istniejące strefy (`R/__init__.py:607-616`), więc wraca z samą wilgotnością, którą administrator już zignorował. Gdy plik da się zapisać, następny start tego nie powtarza. (obserwacja)
-- **Fix A ⭐ Recommended**: Przyjąć i podać decyzję jako źródło tego punktu.
-  - Strength: kod bez dodatkowego warunku. Zmienia tylko `plan.md`.
-  - Tradeoff: administrator raz zobaczy zgłoszenie, które już zignorował.
-  - Confidence: HIGH — wynika z kolejności odczytu i czyszczenia.
-  - Blind spot: None significant
-- **Fix B**: Kasować „Ignoruj” tylko wtedy, gdy uszkodzona pozycja należy do domu albo do istniejącej strefy.
-  - Strength: zgłoszenie nie wraca bez nowej treści.
-  - Tradeoff: dodatkowy warunek w odczycie pliku i jeden test. Zmienia `plan.md`, `parameter_store.py` i `tests/test_repairs.py`.
-  - Confidence: MED — nikt tego nie próbował.
-  - Blind spot: None significant
-- **Kontrola oczywistej odpowiedzi**: nie potwierdzona. Decyzja P24 nie mówi o usuniętej strefie.
-- **Decision**: FIXED (Fix A; właściciel, P35, 2026-12-24; not re-reviewed)
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Plan Completeness
+- **Location**: reguła N4 (`plan.md:68`) i operacja M7 (`plan.md:87`)
+- **Detail**: Kryterium 8.5 powołuje się na N4, a wiersz N4 nie miał testu tekstów. M7 nie wymieniała reguł N1 i N8 ani fazy 8. (mapa)
+- **Fix**: Uzupełnić komórki obu wierszy, bez zmiany treści reguł.
+- **Decision**: FIXED (Fix; wymagany kształt mapy, wskazał świeży recenzent; not re-reviewed)
 
-### F12 — Po poprawce roadmapy PRD nadal wiąże pytanie o inne źródło ciepła z uruchomieniem
+### F12 — „Też 20 minut” w zdaniu do roadmapy nie miało się do czego odnieść
+
+- **Severity**: ℹ️ OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Plan Completeness
+- **Location**: Phase 8, krok 4, S-18 (`plan.md:869`)
+- **Detail**: Opis S-18 nie podaje, ile trwa ochrona masy, więc nowy czytelnik nie wie, co jest równe. (spojnosc)
+- **Fix**: „(domyślnie też 20 minut)” → „(domyślnie oba trwają 20 minut)”.
+- **Decision**: FIXED (Fix; doprecyzowanie zdania zleconego w P43; not re-reviewed)
+
+### F13 — Kryteria fazy 8 nie uruchamiają całego zestawu testów, a po fazie nie ma bramek
 
 - **Severity**: ℹ️ OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
 - **Dimension**: Blind Spots
-- **Location**: Phase 7, krok 7
-- **Detail**: Właściciel ustalił, że to pytanie nie blokuje uruchomienia (`pytania.md`, P27), a krok 7 poprawia tylko roadmapę. PRD mówi „Kto: właściciel; przed uruchomieniem na jego instalacji. Block: no.” (`context/foundation/prd.md:286`). (spojnosc)
-- **Fix A ⭐ Recommended**: Zostawić PRD bez zmian.
-  - Strength: PRD ma już „Block: no”, więc nie przeczy decyzji. Faza nie rośnie.
-  - Tradeoff: słowa „przed uruchomieniem” mogą kogoś znów zmylić.
-  - Confidence: HIGH — treść odczytana.
+- **Location**: Phase 8, „Automated Verification”, trzeci punkt, i wiersz 8.3 w `## Progress`
+- **Detail**: Kryteria 8.1, 8.2 i 8.5 obejmują cztery pliki testów, a 8.3 lint, format i typy. Faza 7 kończyła się pełnym zestawem, „bo repo nie ma osobnych bramek” (kryterium 7.7, `plan.md:725`), i tak jest nadal. Ogólna zasada workflow każe zostawiać pełny przebieg bramkom, więc źródła się różnią. Ryzyko jest małe: próbny kod przeszedł 1013 testów.
+- **Fix A ⭐ Recommended**: 8.3 w obu miejscach: „Lint, format, typy i pełny pytest przechodzą na końcu fazy, bo repo nie ma osobnych bramek: `docker compose -f docker-compose.yaml run --rm ha-test`”.
+  - Strength: regresja w formularzach, migracji albo starcie wychodzi przed commitem.
+  - Tradeoff: jeden dłuższy przebieg. Zmienia tylko `plan.md`.
+  - Confidence: HIGH — tak kończyła się faza 7.
   - Blind spot: None significant
-- **Fix B**: Dodać do kroku 7 poprawkę tego zdania w PRD.
-  - Strength: oba dokumenty mówią to samo tymi samymi słowami.
-  - Tradeoff: wychodzi poza listę, którą zatwierdził właściciel. Zmienia `plan.md` i `context/foundation/prd.md`.
-  - Confidence: HIGH — jedno zdanie.
+- **Fix B**: Zostawić kryteria.
+  - Strength: zgodnie z ogólną zasadą workflow.
+  - Tradeoff: całego zestawu nikt nie uruchomi, bo bramki są pominięte.
+  - Confidence: HIGH — bez zmian.
   - Blind spot: None significant
-- **Decision**: FIXED (Fix B; właściciel, P36, 2026-12-24; not re-reviewed). Rozszerzenie listy o PRD zatwierdził właściciel.
+- **Decision**: FIXED (Fix A; właściciel, P47, 2026-12-24)
 
 ## Triage
 
-- Rozstrzygnięte przez właściciela 2026-12-24: F1 (P32), F2 (P33), F3, F4, F5, F6 (P34), F11 (P35), F12 (P36).
-- Poprawione automatycznie: F7, F8, F10. F9 to dopisek wynikający z decyzji P32.
-- Delta re-review: 5 new findings (F8–F12). Poprawek F8–F12 nikt już osobno nie czytał w całości planu.
+- Rozstrzygnięte przez właściciela 2026-12-24: F1 (P43), F2 (P44), F3 (P45), F4 do F7 (P46), F13 (P47).
+- Poprawione automatycznie: F8. Doprecyzowane po przeglądzie poprawek w granicach decyzji P43, P44 i P46: F9, F10, F12. Kształt mapy: F11.
+- Delta re-review: 5 new findings (F9–F13). Poprawek F9–F12 nikt już osobno nie czytał.
 - Czekają na decyzję właściciela: brak.
-- Werdykty w tabeli wyżej opisują plan przed poprawkami.
+- Werdykt końcowy: SOUND.
+- Werdykty w tabeli wyżej opisują plan przed poprawkami. Numery linii w F1 do F8 dotyczą planu sprzed poprawek.

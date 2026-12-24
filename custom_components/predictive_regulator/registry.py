@@ -143,6 +143,21 @@ class HistoryRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class VersionMark:
+    """Name of one set of stored values; collected data keeps the whole of it.
+
+    The number alone can repeat: after a write of the file that failed, or with an
+    older file restored, the next change gets a number that is used already. Marks
+    are compared for equality only, because the clock can go back. time is None for
+    version 0 and for a version whose record cannot be read.
+    """
+
+    registry_id: str
+    number: int
+    time: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class RegistryState:
     """Content of the registry. zones maps a subentry_id to its positions."""
 
@@ -152,6 +167,14 @@ class RegistryState:
     zones: Mapping[str, Mapping[str, Position]]
     # The last HISTORY_LIMIT changes, the oldest first.
     history: tuple[HistoryRecord, ...]
+
+    @property
+    def version_mark(self) -> VersionMark:
+        """Return the mark of the current set of values."""
+        # The records of a version have one time and end the history.
+        last = self.history[-1] if self.history else None
+        time = None if last is None or last.version != self.version else last.time
+        return VersionMark(self.registry_id, self.version, time)
 
     def position(self, key: str, zone_id: str | None) -> Position | None:
         """Return the own position of the home (zone_id None) or of a zone."""
@@ -843,6 +866,12 @@ def change_learned(
     sides stop it. A hard limit and a value that breaks a pair are refused. So is a
     value that is outside its range now, until the administrator changes one of them:
     not every move could keep both the step and the range.
+
+    A place with no value of its own, whose value stands on a bound the target lies
+    past, gets that value as its own learned one although it does not move, so that
+    the bound is reported. A zone then no longer follows the home. Learning that leads
+    the home away from the range of a zone that does not hold its value stores nothing:
+    violations() lists that zone already.
     """
 
     def _refused(
@@ -867,8 +896,16 @@ def change_learned(
     if not bounds.holds(current):
         limit = bounds.lower if current < bounds.lower else bounds.upper
         return _refused(RuleFault.OUT_OF_RANGE, limit)
+    # Where the target points, at most one largest step away, never clamped to the
+    # allowed values: those would hide a target past a value that stands on one.
+    aimed = snap_to_step(
+        min(max(target, current - learning.max_step), current + learning.max_step),
+        definition.step,
+    )
     lower = max(bounds.lower, current - learning.max_step)
     upper = min(bounds.upper, current + learning.max_step)
+    # The target leads away from the range of a zone that does not hold the value.
+    away = False
     if zone_id is None:
         for other in zone_ids:
             position = state.position(key, other)
@@ -878,14 +915,21 @@ def change_learned(
                 or position.value_range is None
             ):
                 continue
+            own = position.value_range
             # A range that leaves out the current value ends at that value.
-            lower = max(lower, min(position.value_range.lower, current))
-            upper = min(upper, max(position.value_range.upper, current))
+            lower = max(lower, min(own.lower, current))
+            upper = min(upper, max(own.upper, current))
+            away = away or own.upper < current < aimed or aimed < current < own.lower
     value = snap_to_step(min(max(target, lower), upper), definition.step)
-    if value == current:
-        return state
 
     position = state.position(key, zone_id)
+    # A value that does not move is stored only where a bound holds it back.
+    if value == current and (
+        aimed == current
+        or away
+        or (position is not None and position.value is not None)
+    ):
+        return state
     if position is None:
         position = Position(None, None, None, None, time, state.version)
     position = replace(position, value=value, value_source=Source.LEARNED)
@@ -1179,9 +1223,9 @@ def record_skipped(
 ) -> RegistryState:
     """Return the state of read_state() with all it skipped as one new version.
 
-    The skipped values changed without a write, and one version must not stand for
-    two sets of values. The caller stores the result without the skipped positions,
-    so the next reading skips nothing and makes no version again.
+    The skipped values changed without a write, and one version mark must not stand
+    for two sets of values. The caller stores the result without the skipped
+    positions, so the next reading skips nothing and makes no version again.
     """
     records = [
         HistoryRecord(

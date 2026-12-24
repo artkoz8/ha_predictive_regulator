@@ -238,7 +238,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ### S-11: Zbieranie wektorów
 
-- **Outcome:** regulator zbiera w każdym cyklu trwałe wektory (mikroklimat, kontekst zewnętrzny, pamięć cieplna i czas, pochodne i całki, głosy, weta, zaufanie, znacznik ruchu uczącego, wersja parametrów i obok niej wersja integracji, która wyznacza ich wartości domyślne, rodzaj źródła wejść, stan zaworów), liczone tym samym kodem do uczenia i na żywo, bez luk po restarcie i przy braku opcjonalnego wejścia.
+- **Outcome:** regulator zbiera w każdym cyklu trwałe wektory (mikroklimat, kontekst zewnętrzny, pamięć cieplna i czas, pochodne i całki, głosy, weta, zaufanie, znacznik ruchu uczącego, oznaczenie wersji parametrów, czyli identyfikator rejestru, numer i czas powstania wersji, bo sam numer może się powtórzyć po nieudanym zapisie, i obok niego wersja integracji, która wyznacza ich wartości domyślne, rodzaj źródła wejść, stan zaworów), liczone tym samym kodem do uczenia i na żywo, bez luk po restarcie i przy braku opcjonalnego wejścia.
 - **Change ID:** vector-collection
 - **PRD refs:** FR-018
 - **Prerequisites:** S-04, S-10
@@ -340,8 +340,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Prerequisites:** S-07, S-17
 - **Parallel with:** S-13, S-14, S-15
 - **Blockers:** —
-- **Unknowns:** —
-- **Risk:** Ostatni, bo potrzebuje i ochrony masy, i uwag. Wartości uczone zostają w zakresie z rejestru, a dojście do granicy zgłasza `S-02`.
+- **Unknowns:**
+  - Co ma mówić zgłoszenie, gdy administrator ustawi zakres z jedną wartością (np. od 75 do 75 minut). Dziś zgłoszenie mówi o dolnym końcu także wtedy, gdy uczenie chce w górę. Strefa przestaje przy tym iść za domem. — Owner: TBD. Block: no.
+- **Risk:** Ostatni, bo potrzebuje i ochrony masy, i uwag. Wartości uczone zostają w zakresie z rejestru, a dojście do granicy zgłasza `S-02`. Zgłoszenie o dolnej granicy długości ochrony masy radzi tylko rozszerzyć zakres, a ochrona nie może być krótsza niż minimalny puls (domyślnie oba trwają 20 minut), więc tekst zgłoszenia ma tu powiedzieć także o minimalnym pulsie.
 - **Status:** proposed
 
 ## Backlog Handoff

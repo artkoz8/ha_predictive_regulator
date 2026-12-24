@@ -1245,6 +1245,82 @@ async def test_learning_of_the_home_stopped_by_the_range_of_a_zone_is_reported_t
     }
 
 
+@pytest.mark.parametrize(
+    ("zone_id", "suffix", "place", "zone"),
+    [
+        pytest.param(None, "", "home", {}, id="home"),
+        pytest.param("z1", "_zone", "z1", {"zone": "Day"}, id="zone"),
+    ],
+)
+async def test_learning_that_starts_on_a_bound_is_reported_after_one_try(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    zone_id: str | None,
+    suffix: str,
+    place: str,
+    zone: dict[str, str],
+) -> None:
+    """The defaults of these two stand on a bound; a restart brings the issues back."""
+    await _setup_zones(hass, config_entry)
+
+    await _learn(hass, config_entry, "mass_protection_duration", 10, zone_id=zone_id)
+    await _learn(hass, config_entry, "veto_threshold", -1, zone_id=zone_id)
+
+    duration = _limit(
+        "Length",
+        "Protection of the thermal mass",
+        "20 min",
+        "20 min",
+        "30 min",
+        **zone,
+    )
+    veto = _limit("Veto threshold", "Model and AI", "0 °C", "0 °C", "0.5 °C", **zone)
+    expected = {
+        f"parameter_reached_lower{suffix}_mass_protection_duration_{place}": (
+            f"reached_lower{suffix}",
+            duration,
+        ),
+        f"parameter_reached_lowest{suffix}_veto_threshold_{place}": (
+            f"reached_lowest{suffix}",
+            veto,
+        ),
+    }
+    assert _issues(hass) == expected
+
+    await _reload(hass, config_entry)
+
+    assert _issues(hass) == expected
+
+
+@pytest.mark.parametrize("way", ["field cleared", "zone removed"])
+async def test_issue_of_a_value_stored_for_a_zone_ends_with_the_value(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+    way: str,
+) -> None:
+    """The zone then reads the home again, or is gone."""
+    await _setup_zones(hass, config_entry)
+    await _learn(hass, config_entry, "mass_protection_duration", 10, zone_id="z1")
+    assert list(_issues(hass)) == [
+        "parameter_reached_lower_zone_mass_protection_duration_z1"
+    ]
+
+    if way == "zone removed":
+        await _remove(hass, config_entry, "z1")
+    else:
+        zones = await configure.open_step(config_entry.entry_id, "zone")
+        groups = await configure.submit(zones, {CONF_ZONE_ID: "z1"})
+        form = await configure.choose(groups, "zone_mass_protection")
+        values = configure.suggested_values(form)
+        del values["mass_protection_duration"]
+        result = await configure.submit(form, values)
+        assert "type" in result
+        assert result["type"] == "create_entry"
+
+    assert _issues(hass) == {}
+
+
 # --- Parameters: rules the stored values break (N2, N8) ------------------------------
 
 

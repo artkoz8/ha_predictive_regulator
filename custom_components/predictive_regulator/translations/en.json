@@ -628,7 +628,7 @@
     },
     "reached_lower": {
       "title": "\"{parameter}\" reached the lower end of its range",
-      "description": "The regulator tuned \"{parameter}\" of the home to {value}, the lower end of its range from {lower} to {upper}, so it cannot go any lower. Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}."
+      "description": "\"{parameter}\" of the home, tuned by the regulator, is {value}, the lower end of its range from {lower} to {upper}, so it cannot go any lower. Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}."
     },
     "reached_lower_zone": {
       "title": "\"{parameter}\" reached the lower end of its range in the zone \"{zone}\"",
@@ -636,7 +636,7 @@
     },
     "reached_upper": {
       "title": "\"{parameter}\" reached the upper end of its range",
-      "description": "The regulator tuned \"{parameter}\" of the home to {value}, the upper end of its range from {lower} to {upper}, so it cannot go any higher. Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}."
+      "description": "\"{parameter}\" of the home, tuned by the regulator, is {value}, the upper end of its range from {lower} to {upper}, so it cannot go any higher. Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}."
     },
     "reached_upper_zone": {
       "title": "\"{parameter}\" reached the upper end of its range in the zone \"{zone}\"",
@@ -644,7 +644,7 @@
     },
     "reached_lowest": {
       "title": "\"{parameter}\" reached its lowest possible value",
-      "description": "The regulator tuned \"{parameter}\" of the home to {value}. No lower value is allowed, so its range from {lower} to {upper} cannot be widened downwards. To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}."
+      "description": "\"{parameter}\" of the home, tuned by the regulator, is {value}. No lower value is allowed, so its range from {lower} to {upper} cannot be widened downwards. To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}."
     },
     "reached_lowest_zone": {
       "title": "\"{parameter}\" reached its lowest possible value in the zone \"{zone}\"",
@@ -652,7 +652,7 @@
     },
     "reached_highest": {
       "title": "\"{parameter}\" reached its highest possible value",
-      "description": "The regulator tuned \"{parameter}\" of the home to {value}. No higher value is allowed, so its range from {lower} to {upper} cannot be widened upwards. To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}."
+      "description": "\"{parameter}\" of the home, tuned by the regulator, is {value}. No higher value is allowed, so its range from {lower} to {upper} cannot be widened upwards. To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}."
     },
     "reached_highest_zone": {
       "title": "\"{parameter}\" reached its highest possible value in the zone \"{zone}\"",

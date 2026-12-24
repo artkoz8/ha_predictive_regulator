@@ -1,0 +1,147 @@
+ Image termostat/ha-test:2026.12.2 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 785B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 265B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [1/3] FROM ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f
+#5 resolve ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 36B done
+#6 DONE 0.0s
+
+#7 [2/3] COPY pyproject.toml /tmp/ha-test/pyproject.toml
+#7 CACHED
+
+#8 [3/3] RUN uv pip install --system --index-strategy unsafe-best-match     --group /tmp/ha-test/pyproject.toml:test
+#8 CACHED
+
+#9 exporting to image
+#9 exporting layers done
+#9 exporting manifest sha256:43bd144ae753f42eb23d0535d84bd9f6b16be1085f7734f4ce5e4005b05dfc59 done
+#9 exporting config sha256:8de8c821432f9691baf3b14ffa3eb2b6b248e2c3b6a56287cc1dd1417ac79332 done
+#9 exporting attestation manifest sha256:500886e44c50c994cbb9b6229352a14d675f1b85f16654906091f7dadc50ba5a
+#9 exporting attestation manifest sha256:500886e44c50c994cbb9b6229352a14d675f1b85f16654906091f7dadc50ba5a done
+#9 exporting manifest list sha256:67be98667ac70f72b6b03f77fa08c603e014c79210bc7e620cc702aece5ae18e done
+#9 naming to docker.io/termostat/ha-test:2026.12.2 done
+#9 unpacking to docker.io/termostat/ha-test:2026.12.2 0.0s done
+#9 DONE 0.1s
+
+#10 resolving provenance for metadata file
+#10 DONE 0.0s
+ Image termostat/ha-test:2026.12.2 Built 
+ Container termostat-ha-test-run-203188b7752a Creating 
+ Container termostat-ha-test-run-203188b7752a Created 
+============================= test session starts ==============================
+platform linux -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: /repo
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, requests-mock-1.12.1, xdist-3.8.0, pytest_freezer-0.4.9, asyncio-1.5.0, socket-0.8.1, homeassistant-2026.12.2, syrupy-7.0.2, modbus-connection-4.12.8, platformdirs-4.14.10, typeguard-4.7.0, anyio-4.16.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 75 items / 74 deselected / 1 selected
+
+tests/test_parameter_store.py F                                          [100%]
+
+=================================== FAILURES ===================================
+____ test_change_after_a_failed_write_and_a_restart_gets_a_mark_of_its_own _____
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5QZ7N28HNPJ8296PQVXZH version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+disk = <test_parameter_store._Disk object at 0xffff82788050>
+
+    async def test_change_after_a_failed_write_and_a_restart_gets_a_mark_of_its_own(
+        hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry, disk: _Disk
+    ) -> None:
+        """The number repeats, since the old file is read; the time tells the two apart."""
+        await _setup(hass, config_entry)
+        disk.full = True
+        await _write(config_entry, ValueEdit("tolerance", 0.6))
+        lost = _registry(config_entry).state
+        disk.full = False
+        await _reload(hass, config_entry)
+    
+        await _write(config_entry, ValueEdit("tolerance", 0.7))
+    
+        state = _registry(config_entry).state
+>       assert (state.registry_id, state.version) != (lost.registry_id, lost.version)
+E       AssertionError: assert ('900214f9af8949f78869f61e16173d6c', 1) != ('900214f9af8949f78869f61e16173d6c', 1)
+
+tests/test_parameter_store.py:670: AssertionError
+---------------------------- Captured stderr setup -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.loader:Loaded homeassistant from homeassistant.components.homeassistant
+------------------------------ Captured log setup ------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.loader:loader.py:918 Loaded homeassistant from homeassistant.components.homeassistant
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.setup:Setting up predictive_regulator
+ERROR:homeassistant.util.file:Saving file failed: /tmp/pytest-of-root/pytest-0/test_change_after_a_failed_wri0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR:homeassistant.helpers.storage:Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+ERROR    homeassistant.util.file:file.py:42 Saving file failed: /tmp/pytest-of-root/pytest-0/test_change_after_a_failed_wri0/.storage/predictive_regulator.parameters
+Traceback (most recent call last):
+  File "/usr/src/homeassistant/homeassistant/util/file.py", line 35, in write_utf8_file_atomic
+    with AtomicWriter(  # type: ignore[call-arg]  # atomicwrites-stubs is outdated, encoding is a valid kwarg
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+        filename, mode=mode, overwrite=True, encoding=encoding
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ).open() as fdesc:
+    ~~~~~~^^
+  File "/usr/local/lib/python3.14/contextlib.py", line 148, in __exit__
+    next(self.gen)
+    ~~~~^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 172, in _open
+    self.commit(f)
+    ~~~~~~~~~~~^^^
+  File "/usr/local/lib/python3.14/site-packages/atomicwrites/__init__.py", line 205, in commit
+    replace_atomic(f.name, self._path)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/repo/tests/test_parameter_store.py", line 105, in replace
+    raise OSError(errno.ENOSPC, "No space left on device")
+OSError: [Errno 28] No space left on device
+ERROR    homeassistant.helpers.storage:storage.py:644 Error writing config for predictive_regulator.parameters: [Errno 28] No space left on device
+=============================== warnings summary ===============================
+../usr/src/homeassistant/homeassistant/components/http/server.py:249
+  /usr/src/homeassistant/homeassistant/components/http/server.py:249: DeprecationWarning: Inheritance class HomeAssistantApplication from web.Application is discouraged
+    class HomeAssistantApplication(web.Application):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_parameter_store.py::test_change_after_a_failed_write_and_a_restart_gets_a_mark_of_its_own
+================= 1 failed, 74 deselected, 1 warning in 0.19s ==================
+

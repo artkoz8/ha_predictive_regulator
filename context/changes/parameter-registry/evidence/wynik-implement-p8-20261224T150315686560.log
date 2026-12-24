@@ -1,0 +1,927 @@
+ Image termostat/ha-test:2026.12.2 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 785B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 265B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [1/3] FROM ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f
+#5 resolve ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 36B done
+#6 DONE 0.0s
+
+#7 [2/3] COPY pyproject.toml /tmp/ha-test/pyproject.toml
+#7 CACHED
+
+#8 [3/3] RUN uv pip install --system --index-strategy unsafe-best-match     --group /tmp/ha-test/pyproject.toml:test
+#8 CACHED
+
+#9 exporting to image
+#9 exporting layers done
+#9 exporting manifest sha256:43bd144ae753f42eb23d0535d84bd9f6b16be1085f7734f4ce5e4005b05dfc59 done
+#9 exporting config sha256:8de8c821432f9691baf3b14ffa3eb2b6b248e2c3b6a56287cc1dd1417ac79332 done
+#9 exporting attestation manifest sha256:6712f2d36f5f693466ae1b7f399e98a88729996f903f715c84ff8f1a1da8b3a3 0.0s done
+#9 exporting manifest list sha256:379eecddfeed2118df2ef82292e08a9e8b21afe6c7d081d683a6cf7ed64e3f70
+#9 exporting manifest list sha256:379eecddfeed2118df2ef82292e08a9e8b21afe6c7d081d683a6cf7ed64e3f70 done
+#9 naming to docker.io/termostat/ha-test:2026.12.2 done
+#9 unpacking to docker.io/termostat/ha-test:2026.12.2 0.0s done
+#9 DONE 0.1s
+
+#10 resolving provenance for metadata file
+#10 DONE 0.0s
+ Image termostat/ha-test:2026.12.2 Built 
+ Container termostat-ha-test-run-76f86ba2c8ea Creating 
+ Container termostat-ha-test-run-76f86ba2c8ea Created 
+============================= test session starts ==============================
+platform linux -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: /repo
+configfile: pyproject.toml
+plugins: aiohttp-1.1.1, requests-mock-1.12.1, xdist-3.8.0, pytest_freezer-0.4.9, asyncio-1.5.0, socket-0.8.1, homeassistant-2026.12.2, syrupy-7.0.2, modbus-connection-4.12.8, platformdirs-4.14.10, typeguard-4.7.0, anyio-4.16.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 464 items
+
+tests/test_parameters.py ............................................... [ 10%]
+......................................................................FF [ 25%]
+F...FFFFF..F.FFFF.FFFFFF................................................ [ 41%]
+........................................................................ [ 56%]
+                                                                         [ 56%]
+tests/test_repairs.py .................................................. [ 67%]
+.FFFF................................                                    [ 75%]
+tests/test_package.py .................................................. [ 86%]
+............................FFFF................................         [100%]
+
+=================================== FAILURES ===================================
+_ test_learning_past_the_bound_a_default_stands_on_stores_it_as_learned[mass protection duration] _
+
+key = 'mass_protection_duration', target = 10, value = 20.0
+
+    @pytest.mark.parametrize(
+        ("key", "target", "value"),
+        [
+            pytest.param(DURATION, 10, 20.0, id="mass protection duration"),
+            # No lower value is allowed, so the target is past the parameter too.
+            pytest.param(VETO, -1, 0.0, id="veto threshold"),
+        ],
+    )
+    def test_learning_past_the_bound_a_default_stands_on_stores_it_as_learned(
+        key: str, target: float, value: float
+    ) -> None:
+        """One version, and the bound is reported although nothing moved."""
+        state = _learned(_new(), key, target)
+    
+        assert state.value(key) == value
+>       assert state.value_source(key) is Source.LEARNED
+E       AssertionError: assert None is <Source.LEARNED: 'learned'>
+E        +  where None = value_source('mass_protection_duration')
+E        +    where value_source = RegistryState(registry_id='registry-1', version=0, home={}, zones={}, history=()).value_source
+E        +  and   <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1008: AssertionError
+_ test_learning_past_the_bound_a_default_stands_on_stores_it_as_learned[veto threshold] _
+
+key = 'veto_threshold', target = -1, value = 0.0
+
+    @pytest.mark.parametrize(
+        ("key", "target", "value"),
+        [
+            pytest.param(DURATION, 10, 20.0, id="mass protection duration"),
+            # No lower value is allowed, so the target is past the parameter too.
+            pytest.param(VETO, -1, 0.0, id="veto threshold"),
+        ],
+    )
+    def test_learning_past_the_bound_a_default_stands_on_stores_it_as_learned(
+        key: str, target: float, value: float
+    ) -> None:
+        """One version, and the bound is reported although nothing moved."""
+        state = _learned(_new(), key, target)
+    
+        assert state.value(key) == value
+>       assert state.value_source(key) is Source.LEARNED
+E       AssertionError: assert None is <Source.LEARNED: 'learned'>
+E        +  where None = value_source('veto_threshold')
+E        +    where value_source = RegistryState(registry_id='registry-1', version=0, home={}, zones={}, history=()).value_source
+E        +  and   <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1008: AssertionError
+____________ test_learning_past_an_upper_bound_stores_the_value_too ____________
+
+    def test_learning_past_an_upper_bound_stores_the_value_too() -> None:
+        """The administrator ends the range of the home at the default."""
+        state = _saved(_new(), RangeEdit(DURATION, 15, 20))
+    
+        state = _learned(state, DURATION, 30)
+    
+>       assert state.position(DURATION, None) == Position(
+            20.0, Bounds(15, 20), Source.LEARNED, Source.ADMINISTRATOR, LATER, 2
+        )
+E       AssertionError: assert Position(valu...ged_version=1) == Position(valu...ged_version=2)
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing attributes:
+E         ['value', 'value_source', 'changed_at', 'changed_version']
+E         
+E         Drill down into differing attribute value:
+E           value: None != 20.0...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_parameters.py:1024: AssertionError
+___ test_target_past_the_bound_stores_the_value[rounds past the lower bound] ___
+
+bounds = (20, 30), target = 19.4
+
+    @pytest.mark.parametrize(
+        ("bounds", "target"),
+        [
+            pytest.param((20, 30), 19.4, id="rounds past the lower bound"),
+            pytest.param((20, 30), -(10**400), id="too low for a float"),
+            pytest.param((15, 20), 10**400, id="too high for a float"),
+        ],
+    )
+    def test_target_past_the_bound_stores_the_value(
+        bounds: tuple[float, float], target: float
+    ) -> None:
+        """Also a whole number that no float holds, without raising."""
+        state = _loaded(home={DURATION: _position(bounds=bounds)})
+    
+        state = _learned(state, DURATION, target)
+    
+        assert state.value(DURATION) == 20.0
+>       assert state.value_source(DURATION) is Source.LEARNED
+E       AssertionError: assert None is <Source.LEARNED: 'learned'>
+E        +  where None = value_source('mass_protection_duration')
+E        +    where value_source = RegistryState(registry_id='registry-1', version=1, home={'mass_protection_duration': Position(value=None, value_range=...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=()).value_source
+E        +  and   <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1065: AssertionError
+_______ test_target_past_the_bound_stores_the_value[too low for a float] _______
+
+bounds = (20, 30), target = -10000000000000000...0000000000000000000
+
+    @pytest.mark.parametrize(
+        ("bounds", "target"),
+        [
+            pytest.param((20, 30), 19.4, id="rounds past the lower bound"),
+            pytest.param((20, 30), -(10**400), id="too low for a float"),
+            pytest.param((15, 20), 10**400, id="too high for a float"),
+        ],
+    )
+    def test_target_past_the_bound_stores_the_value(
+        bounds: tuple[float, float], target: float
+    ) -> None:
+        """Also a whole number that no float holds, without raising."""
+        state = _loaded(home={DURATION: _position(bounds=bounds)})
+    
+        state = _learned(state, DURATION, target)
+    
+        assert state.value(DURATION) == 20.0
+>       assert state.value_source(DURATION) is Source.LEARNED
+E       AssertionError: assert None is <Source.LEARNED: 'learned'>
+E        +  where None = value_source('mass_protection_duration')
+E        +    where value_source = RegistryState(registry_id='registry-1', version=1, home={'mass_protection_duration': Position(value=None, value_range=...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=()).value_source
+E        +  and   <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1065: AssertionError
+______ test_target_past_the_bound_stores_the_value[too high for a float] _______
+
+bounds = (15, 20), target = 100000000000000000...0000000000000000000
+
+    @pytest.mark.parametrize(
+        ("bounds", "target"),
+        [
+            pytest.param((20, 30), 19.4, id="rounds past the lower bound"),
+            pytest.param((20, 30), -(10**400), id="too low for a float"),
+            pytest.param((15, 20), 10**400, id="too high for a float"),
+        ],
+    )
+    def test_target_past_the_bound_stores_the_value(
+        bounds: tuple[float, float], target: float
+    ) -> None:
+        """Also a whole number that no float holds, without raising."""
+        state = _loaded(home={DURATION: _position(bounds=bounds)})
+    
+        state = _learned(state, DURATION, target)
+    
+        assert state.value(DURATION) == 20.0
+>       assert state.value_source(DURATION) is Source.LEARNED
+E       AssertionError: assert None is <Source.LEARNED: 'learned'>
+E        +  where None = value_source('mass_protection_duration')
+E        +    where value_source = RegistryState(registry_id='registry-1', version=1, home={'mass_protection_duration': Position(value=None, value_range=...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=()).value_source
+E        +  and   <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1065: AssertionError
+_ test_home_value_held_from_the_start_by_a_zone_is_reported_for_the_zone[upper] _
+
+bounds = (70, 75), target = 80, part = <Part.UPPER: 'upper'>
+
+    @pytest.mark.parametrize(
+        ("bounds", "target", "part"),
+        [
+            pytest.param((70, 75), 80, Part.UPPER, id="upper"),
+            pytest.param((75, 80), 60, Part.LOWER, id="lower"),
+        ],
+    )
+    def test_home_value_held_from_the_start_by_a_zone_is_reported_for_the_zone(
+        bounds: tuple[float, float], target: float, part: Part
+    ) -> None:
+        """The home is short of its own bound, so the zone says why it stays."""
+        state = _saved(_new(), RangeEdit(HORIZON, *bounds), zone="z1")
+    
+        state = _learned(state, HORIZON, target)
+    
+        assert state.value(HORIZON) == 75.0
+>       assert state.value_source(HORIZON) is Source.LEARNED
+E       AssertionError: assert None is <Source.LEARNED: 'learned'>
+E        +  where None = value_source('prediction_horizon')
+E        +    where value_source = RegistryState(registry_id='registry-1', version=1, home={}, zones={'z1': {'prediction_horizon': Position(value=None, v...alue=None, old_range=None, new_range=Bounds(lower=70.0, upper=75.0), source=<Source.ADMINISTRATOR: 'administrator'>),)).value_source
+E        +  and   <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1084: AssertionError
+_ test_home_value_held_from_the_start_by_a_zone_is_reported_for_the_zone[lower] _
+
+bounds = (75, 80), target = 60, part = <Part.LOWER: 'lower'>
+
+    @pytest.mark.parametrize(
+        ("bounds", "target", "part"),
+        [
+            pytest.param((70, 75), 80, Part.UPPER, id="upper"),
+            pytest.param((75, 80), 60, Part.LOWER, id="lower"),
+        ],
+    )
+    def test_home_value_held_from_the_start_by_a_zone_is_reported_for_the_zone(
+        bounds: tuple[float, float], target: float, part: Part
+    ) -> None:
+        """The home is short of its own bound, so the zone says why it stays."""
+        state = _saved(_new(), RangeEdit(HORIZON, *bounds), zone="z1")
+    
+        state = _learned(state, HORIZON, target)
+    
+        assert state.value(HORIZON) == 75.0
+>       assert state.value_source(HORIZON) is Source.LEARNED
+E       AssertionError: assert None is <Source.LEARNED: 'learned'>
+E        +  where None = value_source('prediction_horizon')
+E        +    where value_source = RegistryState(registry_id='registry-1', version=1, home={}, zones={'z1': {'prediction_horizon': Position(value=None, v...alue=None, old_range=None, new_range=Bounds(lower=75.0, upper=80.0), source=<Source.ADMINISTRATOR: 'administrator'>),)).value_source
+E        +  and   <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1084: AssertionError
+_____ test_home_bound_is_reported_although_a_zone_wants_the_value_past_it ______
+
+    def test_home_bound_is_reported_although_a_zone_wants_the_value_past_it() -> None:
+        """z1 lies above the home, whose own range ends at the value."""
+        state = _loaded(
+            home={DURATION: _position(bounds=(15, 20))},
+            zones={"z1": {DURATION: _position(bounds=(25, 30))}},
+        )
+    
+        state = _learned(state, DURATION, 30)
+    
+>       assert reached_limits(state, ZONES) == (
+            ReachedLimit(DURATION, None, 20.0, Part.UPPER),
+        )
+E       AssertionError: assert () == (ReachedLimit...R: 'upper'>),)
+E         
+E         Right contains one more item: ReachedLimit(key='mass_protection_duration', zone_id=None, value=20.0, part=<Part.UPPER: 'upper'>)
+E         Use -v to get more diff
+
+tests/test_parameters.py:1118: AssertionError
+___ test_learning_past_a_bound_is_refused_where_the_home_contradicts_itself ____
+
+    def test_learning_past_a_bound_is_refused_where_the_home_contradicts_itself() -> None:
+        """The protection of the mass is shorter than the pulse already."""
+        state = _loaded(home={PULSE: _position(25)})
+    
+>       errors = _learning_refused(state, DURATION, 10)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_parameters.py:1136: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state = RegistryState(registry_id='registry-1', version=1, home={'min_pulse': Position(value=25.0, value_range=None, value_sou...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=())
+key = 'mass_protection_duration', target = 10, zone = None
+
+    def _learning_refused(
+        state: RegistryState, key: str, target: object, zone: str | None = None
+    ) -> tuple[FieldError, ...]:
+        result = _learn(state, key, target, zone)
+>       assert isinstance(result, Rejection), result
+E       AssertionError: RegistryState(registry_id='registry-1', version=1, home={'min_pulse': Position(value=25.0, value_range=None, value_sou...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=())
+E       assert False
+E        +  where False = isinstance(RegistryState(registry_id='registry-1', version=1, home={'min_pulse': Position(value=25.0, value_range=None, value_sou...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=()), Rejection)
+
+tests/test_parameters.py:125: AssertionError
+_______ test_contradiction_of_a_zone_does_not_keep_the_home_from_storing _______
+
+    def test_contradiction_of_a_zone_does_not_keep_the_home_from_storing() -> None:
+        """Only the zone has the long pulse."""
+        state = _loaded(zones={"z1": {PULSE: _position(25)}})
+    
+        state = _learned(state, DURATION, 10)
+    
+>       assert state.value_source(DURATION) is Source.LEARNED
+E       AssertionError: assert None is <Source.LEARNED: 'learned'>
+E        +  where None = value_source('mass_protection_duration')
+E        +    where value_source = RegistryState(registry_id='registry-1', version=1, home={}, zones={'z1': {'min_pulse': Position(value=25.0, value_rang...one, changed_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}}, history=()).value_source
+E        +  and   <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1149: AssertionError
+_______ test_zone_that_contradicts_itself_gets_no_value_of_its_own[own] ________
+
+home = {}
+zones = {'z1': {'min_pulse': {'value': 25, 'range': None, 'value_source': 'administrator', 'range_source': None, ...}}}
+
+    @pytest.mark.parametrize(
+        ("home", "zones"),
+        [
+            pytest.param({}, {"z1": {PULSE: _position(25)}}, id="own"),
+            pytest.param({PULSE: _position(25)}, {}, id="inherited"),
+        ],
+    )
+    def test_zone_that_contradicts_itself_gets_no_value_of_its_own(
+        home: dict[str, object], zones: dict[str, object]
+    ) -> None:
+        """The learned write is refused, as one that moves the value would be."""
+        state = _loaded(home=home, zones=zones)
+    
+>       errors = _learning_refused(state, DURATION, 10, zone="z1")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_parameters.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state = RegistryState(registry_id='registry-1', version=1, home={}, zones={'z1': {'min_pulse': Position(value=25.0, value_rang...one, changed_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}}, history=())
+key = 'mass_protection_duration', target = 10, zone = 'z1'
+
+    def _learning_refused(
+        state: RegistryState, key: str, target: object, zone: str | None = None
+    ) -> tuple[FieldError, ...]:
+        result = _learn(state, key, target, zone)
+>       assert isinstance(result, Rejection), result
+E       AssertionError: RegistryState(registry_id='registry-1', version=1, home={}, zones={'z1': {'min_pulse': Position(value=25.0, value_rang...one, changed_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}}, history=())
+E       assert False
+E        +  where False = isinstance(RegistryState(registry_id='registry-1', version=1, home={}, zones={'z1': {'min_pulse': Position(value=25.0, value_rang...one, changed_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}}, history=()), Rejection)
+
+tests/test_parameters.py:125: AssertionError
+____ test_zone_that_contradicts_itself_gets_no_value_of_its_own[inherited] _____
+
+home = {'min_pulse': {'value': 25, 'range': None, 'value_source': 'administrator', 'range_source': None, ...}}
+zones = {}
+
+    @pytest.mark.parametrize(
+        ("home", "zones"),
+        [
+            pytest.param({}, {"z1": {PULSE: _position(25)}}, id="own"),
+            pytest.param({PULSE: _position(25)}, {}, id="inherited"),
+        ],
+    )
+    def test_zone_that_contradicts_itself_gets_no_value_of_its_own(
+        home: dict[str, object], zones: dict[str, object]
+    ) -> None:
+        """The learned write is refused, as one that moves the value would be."""
+        state = _loaded(home=home, zones=zones)
+    
+>       errors = _learning_refused(state, DURATION, 10, zone="z1")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_parameters.py:1166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state = RegistryState(registry_id='registry-1', version=1, home={'min_pulse': Position(value=25.0, value_range=None, value_sou...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=())
+key = 'mass_protection_duration', target = 10, zone = 'z1'
+
+    def _learning_refused(
+        state: RegistryState, key: str, target: object, zone: str | None = None
+    ) -> tuple[FieldError, ...]:
+        result = _learn(state, key, target, zone)
+>       assert isinstance(result, Rejection), result
+E       AssertionError: RegistryState(registry_id='registry-1', version=1, home={'min_pulse': Position(value=25.0, value_range=None, value_sou...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=())
+E       assert False
+E        +  where False = isinstance(RegistryState(registry_id='registry-1', version=1, home={'min_pulse': Position(value=25.0, value_range=None, value_sou...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=()), Rejection)
+
+tests/test_parameters.py:125: AssertionError
+____ test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own[default] ____
+
+home = {}, target = 10, value = 20.0, part = <Part.LOWER: 'lower'>
+
+    @pytest.mark.parametrize(
+        ("home", "target", "value", "part"),
+        [
+            pytest.param({}, 10, 20.0, Part.LOWER, id="default"),
+            pytest.param(
+                {DURATION: _position(30)}, 40, 30.0, Part.UPPER, id="typed in the home"
+            ),
+            pytest.param(
+                {DURATION: _position(30, source="learned")},
+                40,
+                30.0,
+                Part.UPPER,
+                id="learned in the home",
+            ),
+        ],
+    )
+    def test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own(
+        home: dict[str, object], target: float, value: float, part: Part
+    ) -> None:
+        """One version, reported for the zone; the home and the other zone stay."""
+        state = _loaded(home=home)
+    
+        learned = _learned(state, DURATION, target, zone="z1")
+    
+>       assert learned.position(DURATION, "z1") == Position(
+            value, None, Source.LEARNED, None, LATER, 2
+        )
+E       AssertionError: assert None == Position(value=20.0, value_range=None, value_source=<Source.LEARNED: 'learned'>, range_source=None, changed_at=datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), changed_version=2)
+E        +  where None = position('mass_protection_duration', 'z1')
+E        +    where position = RegistryState(registry_id='registry-1', version=1, home={}, zones={}, history=()).position
+E        +  and   Position(value=20.0, value_range=None, value_source=<Source.LEARNED: 'learned'>, range_source=None, changed_at=datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), changed_version=2) = Position(20.0, None, <Source.LEARNED: 'learned'>, None, datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), 2)
+E        +    where <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1207: AssertionError
+_ test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own[typed in the home] _
+
+home = {'mass_protection_duration': {'value': 30, 'range': None, 'value_source': 'administrator', 'range_source': None, ...}}
+target = 40, value = 30.0, part = <Part.UPPER: 'upper'>
+
+    @pytest.mark.parametrize(
+        ("home", "target", "value", "part"),
+        [
+            pytest.param({}, 10, 20.0, Part.LOWER, id="default"),
+            pytest.param(
+                {DURATION: _position(30)}, 40, 30.0, Part.UPPER, id="typed in the home"
+            ),
+            pytest.param(
+                {DURATION: _position(30, source="learned")},
+                40,
+                30.0,
+                Part.UPPER,
+                id="learned in the home",
+            ),
+        ],
+    )
+    def test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own(
+        home: dict[str, object], target: float, value: float, part: Part
+    ) -> None:
+        """One version, reported for the zone; the home and the other zone stay."""
+        state = _loaded(home=home)
+    
+        learned = _learned(state, DURATION, target, zone="z1")
+    
+>       assert learned.position(DURATION, "z1") == Position(
+            value, None, Source.LEARNED, None, LATER, 2
+        )
+E       AssertionError: assert None == Position(value=30.0, value_range=None, value_source=<Source.LEARNED: 'learned'>, range_source=None, changed_at=datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), changed_version=2)
+E        +  where None = position('mass_protection_duration', 'z1')
+E        +    where position = RegistryState(registry_id='registry-1', version=1, home={'mass_protection_duration': Position(value=30.0, value_range=...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=()).position
+E        +  and   Position(value=30.0, value_range=None, value_source=<Source.LEARNED: 'learned'>, range_source=None, changed_at=datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), changed_version=2) = Position(30.0, None, <Source.LEARNED: 'learned'>, None, datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), 2)
+E        +    where <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1207: AssertionError
+_ test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own[learned in the home] _
+
+home = {'mass_protection_duration': {'value': 30, 'range': None, 'value_source': 'learned', 'range_source': None, ...}}
+target = 40, value = 30.0, part = <Part.UPPER: 'upper'>
+
+    @pytest.mark.parametrize(
+        ("home", "target", "value", "part"),
+        [
+            pytest.param({}, 10, 20.0, Part.LOWER, id="default"),
+            pytest.param(
+                {DURATION: _position(30)}, 40, 30.0, Part.UPPER, id="typed in the home"
+            ),
+            pytest.param(
+                {DURATION: _position(30, source="learned")},
+                40,
+                30.0,
+                Part.UPPER,
+                id="learned in the home",
+            ),
+        ],
+    )
+    def test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own(
+        home: dict[str, object], target: float, value: float, part: Part
+    ) -> None:
+        """One version, reported for the zone; the home and the other zone stay."""
+        state = _loaded(home=home)
+    
+        learned = _learned(state, DURATION, target, zone="z1")
+    
+>       assert learned.position(DURATION, "z1") == Position(
+            value, None, Source.LEARNED, None, LATER, 2
+        )
+E       AssertionError: assert None == Position(value=30.0, value_range=None, value_source=<Source.LEARNED: 'learned'>, range_source=None, changed_at=datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), changed_version=2)
+E        +  where None = position('mass_protection_duration', 'z1')
+E        +    where position = RegistryState(registry_id='registry-1', version=1, home={'mass_protection_duration': Position(value=30.0, value_range=...ged_at=datetime.datetime(2026, 12, 23, 12, 0, tzinfo=datetime.timezone.utc), changed_version=1)}, zones={}, history=()).position
+E        +  and   Position(value=30.0, value_range=None, value_source=<Source.LEARNED: 'learned'>, range_source=None, changed_at=datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), changed_version=2) = Position(30.0, None, <Source.LEARNED: 'learned'>, None, datetime.datetime(2026, 12, 24, 8, 30, tzinfo=datetime.timezone.utc), 2)
+E        +    where <Source.LEARNED: 'learned'> = Source.LEARNED
+
+tests/test_parameters.py:1207: AssertionError
+________ test_zone_with_only_its_own_range_keeps_it_and_gets_the_value _________
+
+    def test_zone_with_only_its_own_range_keeps_it_and_gets_the_value() -> None:
+        """The range stays the one of the administrator."""
+        state = _saved(_new(), RangeEdit(DURATION, 20, 25), zone="z1")
+    
+        state = _learned(state, DURATION, 10, zone="z1")
+    
+>       assert state.position(DURATION, "z1") == Position(
+            20.0, Bounds(20, 25), Source.LEARNED, Source.ADMINISTRATOR, LATER, 2
+        )
+E       AssertionError: assert Position(valu...ged_version=1) == Position(valu...ged_version=2)
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing attributes:
+E         ['value', 'value_source', 'changed_at', 'changed_version']
+E         
+E         Drill down into differing attribute value:
+E           value: None != 20.0...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_parameters.py:1229: AssertionError
+_____ test_zone_with_the_stored_value_follows_the_home_again_once_cleared ______
+
+    def test_zone_with_the_stored_value_follows_the_home_again_once_cleared() -> None:
+        """A change of the home reaches the other zone only."""
+        state = _learned(_new(), DURATION, 10, zone="z1")
+    
+        state = _saved(state, ValueEdit(DURATION, 28))
+    
+>       assert state.value(DURATION, "z1") == 20.0
+E       AssertionError: assert 28.0 == 20.0
+E        +  where 28.0 = value('mass_protection_duration', 'z1')
+E        +    where value = RegistryState(registry_id='registry-1', version=1, home={'mass_protection_duration': Position(value=28.0, value_range=...one, old_value=None, new_value=28.0, old_range=None, new_range=None, source=<Source.ADMINISTRATOR: 'administrator'>),)).value
+
+tests/test_parameters.py:1240: AssertionError
+______ test_value_stored_for_a_zone_can_refuse_a_longer_pulse_of_the_home ______
+
+    def test_value_stored_for_a_zone_can_refuse_a_longer_pulse_of_the_home() -> None:
+        """The zone keeps 20 minutes of protection while the home grows to 30."""
+        state = _learned(_new(), DURATION, 10, zone="z1")
+        state = _saved(state, ValueEdit(DURATION, 30))
+    
+>       errors = _refused(state, ValueEdit(PULSE, 25))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_parameters.py:1254: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+state = RegistryState(registry_id='registry-1', version=1, home={'mass_protection_duration': Position(value=30.0, value_range=...one, old_value=None, new_value=30.0, old_range=None, new_range=None, source=<Source.ADMINISTRATOR: 'administrator'>),))
+zone = None, edits = (ValueEdit(key='min_pulse', value=25),)
+
+    def _refused(
+        state: RegistryState, *edits: ParameterEdit, zone: str | None = None
+    ) -> tuple[FieldError, ...]:
+        result = _write(state, *edits, zone=zone)
+>       assert isinstance(result, Rejection), result
+E       AssertionError: RegistryState(registry_id='registry-1', version=2, home={'mass_protection_duration': Position(value=30.0, value_range=...None, old_value=None, new_value=25.0, old_range=None, new_range=None, source=<Source.ADMINISTRATOR: 'administrator'>)))
+E       assert False
+E        +  where False = isinstance(RegistryState(registry_id='registry-1', version=2, home={'mass_protection_duration': Position(value=30.0, value_range=...None, old_value=None, new_value=25.0, old_range=None, new_range=None, source=<Source.ADMINISTRATOR: 'administrator'>))), Rejection)
+
+tests/test_parameters.py:95: AssertionError
+_____ test_learning_that_starts_on_a_bound_is_reported_after_one_try[home] _____
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5T5ERGTGBF9RZ0F0HFS32 version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+zone_id = None, suffix = '', place = 'home', zone = {}
+
+    @pytest.mark.parametrize(
+        ("zone_id", "suffix", "place", "zone"),
+        [
+            pytest.param(None, "", "home", {}, id="home"),
+            pytest.param("z1", "_zone", "z1", {"zone": "Day"}, id="zone"),
+        ],
+    )
+    async def test_learning_that_starts_on_a_bound_is_reported_after_one_try(
+        hass: HomeAssistant,
+        config_entry: PredictiveRegulatorConfigEntry,
+        zone_id: str | None,
+        suffix: str,
+        place: str,
+        zone: dict[str, str],
+    ) -> None:
+        """The defaults of these two stand on a bound; a restart brings the issues back."""
+        await _setup_zones(hass, config_entry)
+    
+        await _learn(hass, config_entry, "mass_protection_duration", 10, zone_id=zone_id)
+        await _learn(hass, config_entry, "veto_threshold", -1, zone_id=zone_id)
+    
+        duration = _limit(
+            "Length",
+            "Protection of the thermal mass",
+            "20 min",
+            "20 min",
+            "30 min",
+            **zone,
+        )
+        veto = _limit("Veto threshold", "Model and AI", "0 °C", "0 °C", "0.5 °C", **zone)
+        expected = {
+            f"parameter_reached_lower{suffix}_mass_protection_duration_{place}": (
+                f"reached_lower{suffix}",
+                duration,
+            ),
+            f"parameter_reached_lowest{suffix}_veto_threshold_{place}": (
+                f"reached_lowest{suffix}",
+                veto,
+            ),
+        }
+>       assert _issues(hass) == expected
+E       AssertionError: assert {} == {'parameter_r...'0 °C', ...})}
+E         
+E         Right contains 2 more items:
+E         {'parameter_reached_lower_mass_protection_duration_home': ('reached_lower',
+E                                                                    {'group': 'Protection '
+E                                                                              'of the '
+E                                                                              'thermal '
+E                                                                              'mass',...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_repairs.py:1288: AssertionError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+_____ test_learning_that_starts_on_a_bound_is_reported_after_one_try[zone] _____
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5T5FJSZSZXRM45H85KQ83 version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+zone_id = 'z1', suffix = '_zone', place = 'z1', zone = {'zone': 'Day'}
+
+    @pytest.mark.parametrize(
+        ("zone_id", "suffix", "place", "zone"),
+        [
+            pytest.param(None, "", "home", {}, id="home"),
+            pytest.param("z1", "_zone", "z1", {"zone": "Day"}, id="zone"),
+        ],
+    )
+    async def test_learning_that_starts_on_a_bound_is_reported_after_one_try(
+        hass: HomeAssistant,
+        config_entry: PredictiveRegulatorConfigEntry,
+        zone_id: str | None,
+        suffix: str,
+        place: str,
+        zone: dict[str, str],
+    ) -> None:
+        """The defaults of these two stand on a bound; a restart brings the issues back."""
+        await _setup_zones(hass, config_entry)
+    
+        await _learn(hass, config_entry, "mass_protection_duration", 10, zone_id=zone_id)
+        await _learn(hass, config_entry, "veto_threshold", -1, zone_id=zone_id)
+    
+        duration = _limit(
+            "Length",
+            "Protection of the thermal mass",
+            "20 min",
+            "20 min",
+            "30 min",
+            **zone,
+        )
+        veto = _limit("Veto threshold", "Model and AI", "0 °C", "0 °C", "0.5 °C", **zone)
+        expected = {
+            f"parameter_reached_lower{suffix}_mass_protection_duration_{place}": (
+                f"reached_lower{suffix}",
+                duration,
+            ),
+            f"parameter_reached_lowest{suffix}_veto_threshold_{place}": (
+                f"reached_lowest{suffix}",
+                veto,
+            ),
+        }
+>       assert _issues(hass) == expected
+E       AssertionError: assert {} == {'parameter_r...'0 °C', ...})}
+E         
+E         Right contains 2 more items:
+E         {'parameter_reached_lower_zone_mass_protection_duration_z1': ('reached_lower_zone',
+E                                                                       {'group': 'Protection '
+E                                                                                 'of '
+E                                                                                 'the '
+E                                                                                 'thermal '...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_repairs.py:1288: AssertionError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+__ test_issue_of_a_value_stored_for_a_zone_ends_with_the_value[field cleared] __
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5T5GF5GQ1DY6PWR52Z5F7 version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+configure = <conftest.Configure object at 0xffffaacc0b90>, way = 'field cleared'
+
+    @pytest.mark.parametrize("way", ["field cleared", "zone removed"])
+    async def test_issue_of_a_value_stored_for_a_zone_ends_with_the_value(
+        hass: HomeAssistant,
+        config_entry: PredictiveRegulatorConfigEntry,
+        configure: Configure,
+        way: str,
+    ) -> None:
+        """The zone then reads the home again, or is gone."""
+        await _setup_zones(hass, config_entry)
+        await _learn(hass, config_entry, "mass_protection_duration", 10, zone_id="z1")
+>       assert list(_issues(hass)) == [
+            "parameter_reached_lower_zone_mass_protection_duration_z1"
+        ]
+E       AssertionError: assert [] == ['parameter_r..._duration_z1']
+E         
+E         Right contains one more item: 'parameter_reached_lower_zone_mass_protection_duration_z1'
+E         Use -v to get more diff
+
+tests/test_repairs.py:1305: AssertionError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+__ test_issue_of_a_value_stored_for_a_zone_ends_with_the_value[zone removed] ___
+
+hass = <HomeAssistant RUNNING>
+config_entry = <ConfigEntry entry_id=01MAM5T5H9GKVMF8EBM403MXHN version=1 domain=predictive_regulator title=Predictive Regulator state=ConfigEntryState.LOADED unique_id=None>
+configure = <conftest.Configure object at 0xffffaaa31480>, way = 'zone removed'
+
+    @pytest.mark.parametrize("way", ["field cleared", "zone removed"])
+    async def test_issue_of_a_value_stored_for_a_zone_ends_with_the_value(
+        hass: HomeAssistant,
+        config_entry: PredictiveRegulatorConfigEntry,
+        configure: Configure,
+        way: str,
+    ) -> None:
+        """The zone then reads the home again, or is gone."""
+        await _setup_zones(hass, config_entry)
+        await _learn(hass, config_entry, "mass_protection_duration", 10, zone_id="z1")
+>       assert list(_issues(hass)) == [
+            "parameter_reached_lower_zone_mass_protection_duration_z1"
+        ]
+E       AssertionError: assert [] == ['parameter_r..._duration_z1']
+E         
+E         Right contains one more item: 'parameter_reached_lower_zone_mass_protection_duration_z1'
+E         Use -v to get more diff
+
+tests/test_repairs.py:1305: AssertionError
+----------------------------- Captured stderr call -----------------------------
+INFO:homeassistant.loader:Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING:homeassistant.loader:We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO:homeassistant.setup:Setting up predictive_regulator
+------------------------------ Captured log call -------------------------------
+INFO     homeassistant.loader:loader.py:918 Loaded predictive_regulator from custom_components.predictive_regulator
+WARNING  homeassistant.loader:loader.py:833 We found a custom integration predictive_regulator which has not been tested by Home Assistant. This component might cause stability problems, be sure to disable it if you experience issues with Home Assistant
+INFO     homeassistant.setup:setup.py:530 Setting up predictive_regulator
+__ test_issue_of_a_bound_tells_the_value_without_claiming_a_move[home-lower] ___
+
+end = 'lower', suffix = '', place = 'of the home'
+
+    @pytest.mark.parametrize("end", ["lower", "upper", "lowest", "highest"])
+    @pytest.mark.parametrize(
+        ("suffix", "place"),
+        [("", "of the home"), ("_zone", 'of the zone "{zone}"')],
+        ids=["home", "zone"],
+    )
+    def test_issue_of_a_bound_tells_the_value_without_claiming_a_move(
+        end: str, suffix: str, place: str
+    ) -> None:
+        """The regulator can report a value it has left where it was."""
+        translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+        issue = _table(_table(translations, "issues"), f"reached_{end}{suffix}")
+        start = f'"{{parameter}}" {place}, tuned by the regulator, is {{value}}'
+    
+>       assert str(issue["description"]).startswith(start)
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0xffffaa593b20>('"{parameter}" of the home, tuned by the regulator, is {value}')
+E        +    where <built-in method startswith of str object at 0xffffaa593b20> = 'The regulator tuned "{parameter}" of the home to {value}, the lower end of its range from {lower} to {upper}, so it c.... Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}.'.startswith
+E        +      where 'The regulator tuned "{parameter}" of the home to {value}, the lower end of its range from {lower} to {upper}, so it c.... Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}.' = str('The regulator tuned "{parameter}" of the home to {value}, the lower end of its range from {lower} to {upper}, so it c.... Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}.')
+
+tests/test_package.py:427: AssertionError
+__ test_issue_of_a_bound_tells_the_value_without_claiming_a_move[home-upper] ___
+
+end = 'upper', suffix = '', place = 'of the home'
+
+    @pytest.mark.parametrize("end", ["lower", "upper", "lowest", "highest"])
+    @pytest.mark.parametrize(
+        ("suffix", "place"),
+        [("", "of the home"), ("_zone", 'of the zone "{zone}"')],
+        ids=["home", "zone"],
+    )
+    def test_issue_of_a_bound_tells_the_value_without_claiming_a_move(
+        end: str, suffix: str, place: str
+    ) -> None:
+        """The regulator can report a value it has left where it was."""
+        translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+        issue = _table(_table(translations, "issues"), f"reached_{end}{suffix}")
+        start = f'"{{parameter}}" {place}, tuned by the regulator, is {{value}}'
+    
+>       assert str(issue["description"]).startswith(start)
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0xffffaa5929e0>('"{parameter}" of the home, tuned by the regulator, is {value}')
+E        +    where <built-in method startswith of str object at 0xffffaa5929e0> = 'The regulator tuned "{parameter}" of the home to {value}, the upper end of its range from {lower} to {upper}, so it c.... Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}.'.startswith
+E        +      where 'The regulator tuned "{parameter}" of the home to {value}, the upper end of its range from {lower} to {upper}, so it c.... Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}.' = str('The regulator tuned "{parameter}" of the home to {value}, the upper end of its range from {lower} to {upper}, so it c.... Only you can widen the range: select Configure on the integration page, choose Parameters of the home, then {group}.')
+
+tests/test_package.py:427: AssertionError
+__ test_issue_of_a_bound_tells_the_value_without_claiming_a_move[home-lowest] __
+
+end = 'lowest', suffix = '', place = 'of the home'
+
+    @pytest.mark.parametrize("end", ["lower", "upper", "lowest", "highest"])
+    @pytest.mark.parametrize(
+        ("suffix", "place"),
+        [("", "of the home"), ("_zone", 'of the zone "{zone}"')],
+        ids=["home", "zone"],
+    )
+    def test_issue_of_a_bound_tells_the_value_without_claiming_a_move(
+        end: str, suffix: str, place: str
+    ) -> None:
+        """The regulator can report a value it has left where it was."""
+        translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+        issue = _table(_table(translations, "issues"), f"reached_{end}{suffix}")
+        start = f'"{{parameter}}" {place}, tuned by the regulator, is {{value}}'
+    
+>       assert str(issue["description"]).startswith(start)
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0xffffaa60abb0>('"{parameter}" of the home, tuned by the regulator, is {value}')
+E        +    where <built-in method startswith of str object at 0xffffaa60abb0> = 'The regulator tuned "{parameter}" of the home to {value}. No lower value is allowed, so its range from {lower} to {up... To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}.'.startswith
+E        +      where 'The regulator tuned "{parameter}" of the home to {value}. No lower value is allowed, so its range from {lower} to {up... To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}.' = str('The regulator tuned "{parameter}" of the home to {value}. No lower value is allowed, so its range from {lower} to {up... To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}.')
+
+tests/test_package.py:427: AssertionError
+_ test_issue_of_a_bound_tells_the_value_without_claiming_a_move[home-highest] __
+
+end = 'highest', suffix = '', place = 'of the home'
+
+    @pytest.mark.parametrize("end", ["lower", "upper", "lowest", "highest"])
+    @pytest.mark.parametrize(
+        ("suffix", "place"),
+        [("", "of the home"), ("_zone", 'of the zone "{zone}"')],
+        ids=["home", "zone"],
+    )
+    def test_issue_of_a_bound_tells_the_value_without_claiming_a_move(
+        end: str, suffix: str, place: str
+    ) -> None:
+        """The regulator can report a value it has left where it was."""
+        translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+        issue = _table(_table(translations, "issues"), f"reached_{end}{suffix}")
+        start = f'"{{parameter}}" {place}, tuned by the regulator, is {{value}}'
+    
+>       assert str(issue["description"]).startswith(start)
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0xffffaa60b7b0>('"{parameter}" of the home, tuned by the regulator, is {value}')
+E        +    where <built-in method startswith of str object at 0xffffaa60b7b0> = 'The regulator tuned "{parameter}" of the home to {value}. No higher value is allowed, so its range from {lower} to {u... To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}.'.startswith
+E        +      where 'The regulator tuned "{parameter}" of the home to {value}. No higher value is allowed, so its range from {lower} to {u... To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}.' = str('The regulator tuned "{parameter}" of the home to {value}. No higher value is allowed, so its range from {lower} to {u... To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}.')
+
+tests/test_package.py:427: AssertionError
+=============================== warnings summary ===============================
+../usr/src/homeassistant/homeassistant/components/http/server.py:249
+  /usr/src/homeassistant/homeassistant/components/http/server.py:249: DeprecationWarning: Inheritance class HomeAssistantApplication from web.Application is discouraged
+    class HomeAssistantApplication(web.Application):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_parameters.py::test_learning_past_the_bound_a_default_stands_on_stores_it_as_learned[mass protection duration]
+FAILED tests/test_parameters.py::test_learning_past_the_bound_a_default_stands_on_stores_it_as_learned[veto threshold]
+FAILED tests/test_parameters.py::test_learning_past_an_upper_bound_stores_the_value_too
+FAILED tests/test_parameters.py::test_target_past_the_bound_stores_the_value[rounds past the lower bound]
+FAILED tests/test_parameters.py::test_target_past_the_bound_stores_the_value[too low for a float]
+FAILED tests/test_parameters.py::test_target_past_the_bound_stores_the_value[too high for a float]
+FAILED tests/test_parameters.py::test_home_value_held_from_the_start_by_a_zone_is_reported_for_the_zone[upper]
+FAILED tests/test_parameters.py::test_home_value_held_from_the_start_by_a_zone_is_reported_for_the_zone[lower]
+FAILED tests/test_parameters.py::test_home_bound_is_reported_although_a_zone_wants_the_value_past_it
+FAILED tests/test_parameters.py::test_learning_past_a_bound_is_refused_where_the_home_contradicts_itself
+FAILED tests/test_parameters.py::test_contradiction_of_a_zone_does_not_keep_the_home_from_storing
+FAILED tests/test_parameters.py::test_zone_that_contradicts_itself_gets_no_value_of_its_own[own]
+FAILED tests/test_parameters.py::test_zone_that_contradicts_itself_gets_no_value_of_its_own[inherited]
+FAILED tests/test_parameters.py::test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own[default]
+FAILED tests/test_parameters.py::test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own[typed in the home]
+FAILED tests/test_parameters.py::test_zone_that_cannot_leave_a_bound_gets_the_value_as_its_own[learned in the home]
+FAILED tests/test_parameters.py::test_zone_with_only_its_own_range_keeps_it_and_gets_the_value
+FAILED tests/test_parameters.py::test_zone_with_the_stored_value_follows_the_home_again_once_cleared
+FAILED tests/test_parameters.py::test_value_stored_for_a_zone_can_refuse_a_longer_pulse_of_the_home
+FAILED tests/test_repairs.py::test_learning_that_starts_on_a_bound_is_reported_after_one_try[home]
+FAILED tests/test_repairs.py::test_learning_that_starts_on_a_bound_is_reported_after_one_try[zone]
+FAILED tests/test_repairs.py::test_issue_of_a_value_stored_for_a_zone_ends_with_the_value[field cleared]
+FAILED tests/test_repairs.py::test_issue_of_a_value_stored_for_a_zone_ends_with_the_value[zone removed]
+FAILED tests/test_package.py::test_issue_of_a_bound_tells_the_value_without_claiming_a_move[home-lower]
+FAILED tests/test_package.py::test_issue_of_a_bound_tells_the_value_without_claiming_a_move[home-upper]
+FAILED tests/test_package.py::test_issue_of_a_bound_tells_the_value_without_claiming_a_move[home-lowest]
+FAILED tests/test_package.py::test_issue_of_a_bound_tells_the_value_without_claiming_a_move[home-highest]
+================== 27 failed, 437 passed, 1 warning in 4.50s ===================
+

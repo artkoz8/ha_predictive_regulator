@@ -1,0 +1,60 @@
+ Image termostat/ha-test:2026.12.2 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 785B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 30B
+#2 transferring dockerfile: 265B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [1/3] FROM ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f
+#5 resolve ghcr.io/home-assistant/raspberrypi4-64-homeassistant:2026.12.2@sha256:e937b00711c58916e0c6c1910665606a9b8f6bc3579135113f302a59e897638f done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 36B done
+#6 DONE 0.0s
+
+#7 [2/3] COPY pyproject.toml /tmp/ha-test/pyproject.toml
+#7 CACHED
+
+#8 [3/3] RUN uv pip install --system --index-strategy unsafe-best-match     --group /tmp/ha-test/pyproject.toml:test
+#8 CACHED
+
+#9 exporting to image
+#9 exporting layers done
+#9 exporting manifest sha256:43bd144ae753f42eb23d0535d84bd9f6b16be1085f7734f4ce5e4005b05dfc59 done
+#9 exporting config sha256:8de8c821432f9691baf3b14ffa3eb2b6b248e2c3b6a56287cc1dd1417ac79332 done
+#9 exporting attestation manifest sha256:f3dc8cb0a775db77394ada96a344dde8378abac9ba7ba6fd5f4b9173e7cd1c3d done
+#9 exporting manifest list sha256:81f32df824e599f84913eb176be067482e00fd4aa235b8cbdedd687a1d311303 done
+#9 naming to docker.io/termostat/ha-test:2026.12.2 done
+#9 unpacking to docker.io/termostat/ha-test:2026.12.2 done
+#9 DONE 0.1s
+
+#10 resolving provenance for metadata file
+#10 DONE 0.0s
+ Image termostat/ha-test:2026.12.2 Built 
+ Container termostat-ha-test-run-f883c17c1353 Creating 
+ Container termostat-ha-test-run-f883c17c1353 Created 
+All checks passed!
+unformatted: File would be reformatted
+    --> tests/test_parameters.py:1014:45
+     |
+1013 |     )
+     -     assert reached_limits(state, ZONES) == (
+     -         ReachedLimit(key, None, value, Part.LOWER),
+     -     )
+1014 +     assert reached_limits(state, ZONES) == (ReachedLimit(key, None, value, Part.LOWER),)
+1015 |
+     |
+
+1 file would be reformatted, 23 files already formatted
+
