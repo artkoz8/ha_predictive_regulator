@@ -40,6 +40,7 @@ from custom_components.predictive_regulator.const import (
     CONF_ZONE_B,
     CONF_ZONE_ID,
     DOMAIN,
+    ENTRY_MINOR_VERSION,
     ISSUE_UNSUPPORTED_HA_VERSION,
     SUBENTRY_CIRCUIT,
     SUBENTRY_COUPLING,
@@ -1087,6 +1088,52 @@ async def test_share_of_the_floor_on_a_bound_is_shown_without_a_unit(
     }
 
 
+@pytest.mark.parametrize(
+    ("zone_id", "suffix", "place", "zone"),
+    [
+        pytest.param(None, "", "home", {}, id="home"),
+        pytest.param("z1", "_zone", "z1", {"zone": "Day"}, id="zone"),
+    ],
+)
+async def test_learned_value_on_an_outermost_limit_has_a_text_of_its_own(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+    zone_id: str | None,
+    suffix: str,
+    place: str,
+    zone: dict[str, str],
+) -> None:
+    """No range passes such a limit, also one the administrator extended up to it."""
+    await _setup_zones(hass, config_entry)
+    # The default range of the veto threshold starts at its outermost limit.
+    await _learn(hass, config_entry, "veto_threshold", 0.1, 0, zone_id=zone_id)
+    extended = RangeEdit("humidity_weight", 0, 0.1)
+    await configure.write(config_entry, extended, zone_id=zone_id)
+    # From 0.03 by seven steps of 0.01 up to the limit.
+    await _learn(hass, config_entry, "humidity_weight", *[1] * 7, zone_id=zone_id)
+
+    lowest = _limit("Veto threshold", "Model and AI", "0 °C", "0 °C", "0.5 °C", **zone)
+    highest = _limit(
+        "Effect of humidity",
+        "Comfort",
+        "0.1 °C per point",
+        "0 °C per point",
+        "0.1 °C per point",
+        **zone,
+    )
+    assert _issues(hass) == {
+        f"parameter_reached_lowest{suffix}_veto_threshold_{place}": (
+            f"reached_lowest{suffix}",
+            lowest,
+        ),
+        f"parameter_reached_highest{suffix}_humidity_weight_{place}": (
+            f"reached_highest{suffix}",
+            highest,
+        ),
+    }
+
+
 async def test_value_of_the_administrator_on_a_bound_is_not_reported(
     hass: HomeAssistant,
     config_entry: PredictiveRegulatorConfigEntry,
@@ -1253,10 +1300,13 @@ async def test_stored_values_outside_their_range_are_reported_while_they_are(
     config_entry: PredictiveRegulatorConfigEntry,
     configure: Configure,
 ) -> None:
-    """Also an own range of a zone that leaves out the value of the home."""
+    """Also an own range of a zone that leaves out the value of the home.
+
+    A learned value past a bound has not reached it, so it gets no second issue.
+    """
     _put_registry(
         hass,
-        home={"heating_time": _stored(40)},
+        home={"heating_time": {**_stored(40), "value_source": "learned"}},
         zones={
             "z1": {"heating_time": _stored(value_range=(50, 60))},
             "z2": {"cooling_time": _stored(120)},
@@ -1419,6 +1469,7 @@ def _damaged(*paths: str) -> tuple[str, dict[str, str]]:
 HOME_TOLERANCE = "Parameters of the home > Comfort > Tolerance"
 HOME_DELAY = "Parameters of the home > Valve and safety > Valve delay"
 DAY_PULSE = "Parameters of a zone > Day > Valve and safety > Shortest heating pulse"
+NIGHT_PULSE = DAY_PULSE.replace("Day", "Night")
 
 
 async def _submit_unchanged(
@@ -1474,6 +1525,23 @@ async def test_damaged_parameters_are_listed_until_each_is_approved(
 
     await _submit_unchanged(configure, config_entry, "valve", zone_id="z1")
     assert _issues(hass) == {}
+
+
+async def test_approval_in_one_zone_leaves_the_same_parameter_of_another(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    configure: Configure,
+) -> None:
+    """The administrator has not seen the form of the other zone."""
+    _put_registry(
+        hass, zones={"z1": {"min_pulse": DAMAGED}, "z2": {"min_pulse": DAMAGED}}
+    )
+    await _setup_zones(hass, config_entry)
+    assert _issues(hass) == {"parameter_damaged": _damaged(DAY_PULSE, NIGHT_PULSE)}
+
+    await _submit_unchanged(configure, config_entry, "valve", zone_id="z2")
+
+    assert _issues(hass) == {"parameter_damaged": _damaged(DAY_PULSE)}
 
 
 async def test_stored_parameter_no_form_has_is_not_listed(
@@ -1553,6 +1621,30 @@ async def test_lost_zones_and_damaged_parameters_share_one_issue(
 
     await _remove(hass, config_entry, "z1", "z2")
     assert _issues(hass) == {"parameter_damaged": _damaged(HOME_TOLERANCE)}
+
+
+async def test_lost_zone_covers_its_own_damaged_parameters_only(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """One of "Day", damaged before the whole zone was, is not named beside it."""
+    data: dict[str, object] = {
+        "registry_id": "r1",
+        "version": 2,
+        "home": {},
+        "zones": {"z1": "broken", "z2": {"min_pulse": DAMAGED}},
+        "history": [],
+        "skipped": [{"key": "min_pulse", "zone_id": "z1", "raw": "warm"}],
+    }
+    _put_data(hass, data)
+
+    await _setup_zones(hass, config_entry)
+
+    assert _issues(hass) == {
+        "parameter_damaged": (
+            "damaged_parameters_and_zones",
+            {"parameters": f"- {NIGHT_PULSE}", "zones": '"Day"'},
+        )
+    }
 
 
 def _file_without(section: str) -> str:
@@ -1636,6 +1728,154 @@ async def test_file_that_is_no_json_is_left_to_home_assistant_to_report(
 
     assert _issues(hass) == {}
     assert [domain for domain, _ in ir.async_get(hass).issues] == ["homeassistant"]
+
+
+# --- Parameters: damage and an ignored issue (N9) ------------------------------------
+
+HOME_REFERENCE = "Parameters of the home > Comfort > Reference humidity"
+HOME_SAFETY = "Parameters of the home > Valve and safety > Safety limit"
+# A file set aside before this start.
+SET_ASIDE_BEFORE = f"{PARAMETERS_KEY}.corrupt.{TIME}"
+
+
+def _ignore_before_start(hass: HomeAssistant, *issue_ids: str) -> None:
+    """Leave issues the administrator ignored, as HA loads them after a restart."""
+    for issue_id in issue_ids:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="rebuilt_registry",
+        )
+        ir.async_ignore_issue(hass, DOMAIN, issue_id, True)
+
+
+def _ignored(hass: HomeAssistant) -> list[str]:
+    """Return the ids of the issues of the domain the administrator ignores."""
+    return sorted(
+        issue_id
+        for (domain, issue_id), issue in ir.async_get(hass).issues.items()
+        if domain == DOMAIN and issue.dismissed_version is not None
+    )
+
+
+def _known_damage(**home: dict[str, object]) -> dict[str, object]:
+    """Return a registry that holds damage found before, and what is damaged now."""
+    skipped = [{"key": "humidity_reference", "zone_id": None, "raw": "warm"}]
+    return {
+        "registry_id": "r1",
+        "version": 2,
+        "home": home,
+        "zones": {},
+        "history": [],
+        "skipped": skipped,
+        "rebuilt_from": SET_ASIDE_BEFORE,
+    }
+
+
+async def _start(hass: HomeAssistant, *, migration: bool) -> None:
+    """Start an entry; one of minor version 1 first moves its offset to the file."""
+    data: dict[str, object] = {}
+    options: dict[str, object] = {CONF_OFFSET_LOWER: -0.5} if migration else {}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Predictive Regulator",
+        data=data,
+        options=options,
+        minor_version=1 if migration else ENTRY_MINOR_VERSION,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == ENTRY_MINOR_VERSION
+
+
+@pytest.mark.parametrize("migration", [False, True], ids=["setup", "migration"])
+async def test_ignored_issues_of_known_damage_stay_ignored(
+    hass: HomeAssistant, migration: bool
+) -> None:
+    """A start that finds nothing new shows neither of them again."""
+    _ignore_before_start(hass, "parameter_damaged", "parameter_rebuilt")
+    _put_data(hass, _known_damage())
+
+    await _start(hass, migration=migration)
+
+    assert _issues(hass) == {
+        "parameter_damaged": _damaged(HOME_REFERENCE),
+        "parameter_rebuilt": ("rebuilt_registry", {"file": SET_ASIDE_BEFORE}),
+    }
+    assert _ignored(hass) == ["parameter_damaged", "parameter_rebuilt"]
+
+
+@pytest.mark.parametrize("migration", [False, True], ids=["setup", "migration"])
+async def test_new_damaged_value_shows_the_ignored_issue_of_the_parameters_again(
+    hass: HomeAssistant, migration: bool
+) -> None:
+    """It lists the old damage too; the one of the replaced file stays ignored."""
+    _ignore_before_start(hass, "parameter_damaged", "parameter_rebuilt")
+    _put_data(hass, _known_damage(safety_limit=DAMAGED))
+
+    await _start(hass, migration=migration)
+
+    assert _issues(hass)["parameter_damaged"] == _damaged(HOME_REFERENCE, HOME_SAFETY)
+    assert _ignored(hass) == ["parameter_rebuilt"]
+
+
+@pytest.mark.parametrize("migration", [False, True], ids=["setup", "migration"])
+async def test_new_replaced_file_shows_the_ignored_issue_of_the_file_again(
+    hass: HomeAssistant, migration: bool
+) -> None:
+    """It names the file set aside now."""
+    _ignore_before_start(hass, "parameter_damaged", "parameter_rebuilt")
+    _put_file(hass, _file_without("home"))
+
+    await _start(hass, migration=migration)
+
+    names = await hass.async_add_executor_job(_set_aside_names, hass)
+    assert _issues(hass) == {
+        "parameter_rebuilt": ("rebuilt_registry", {"file": names[0]})
+    }
+    assert _ignored(hass) == []
+
+
+async def test_newly_lost_zone_shows_the_ignored_issue_again(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A zone damaged as a whole is new damage too."""
+    _ignore_before_start(hass, "parameter_damaged")
+    _put_registry(hass, zones={"z1": "broken"})
+
+    await _setup_zones(hass, config_entry)
+
+    assert _issues(hass) == {"parameter_damaged": ("damaged_zones", {"zones": '"Day"'})}
+    assert _ignored(hass) == []
+
+
+async def test_new_damage_of_a_file_that_cannot_be_written_shows_the_issue_again(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The start goes on, so the administrator has to see it now."""
+    _ignore_before_start(hass, "parameter_damaged")
+    _put_registry(hass, home={"safety_limit": DAMAGED})
+    path = Path(hass.config.path(".storage", PARAMETERS_KEY))
+    before = await hass.async_add_executor_job(path.read_text)
+
+    def _refuse_the_parameters(source: str, target: str) -> None:
+        if Path(target) == path:
+            raise OSError("disk full")
+        Path(source).replace(target)
+
+    monkeypatch.setattr("atomicwrites.replace_atomic", _refuse_the_parameters)
+
+    await _setup_zones(hass, config_entry)
+
+    assert _issues(hass) == {"parameter_damaged": _damaged(HOME_SAFETY)}
+    assert _ignored(hass) == []
+    assert await hass.async_add_executor_job(path.read_text) == before
 
 
 # --- Parameters: the issues and the entry --------------------------------------------

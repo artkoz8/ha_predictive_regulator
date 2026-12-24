@@ -34,6 +34,7 @@ from .const import (
     ERROR_DUPLICATE_NAME,
     ERROR_ENTRY_NOT_LOADED,
     ERROR_INVALID_STORED_VALUE,
+    ERROR_INVALID_STORED_ZONE_VALUE,
     ERROR_MOVED_PREFIX,
     ERROR_NAME_REQUIRED,
     ERROR_NOT_ON_STEP,
@@ -241,8 +242,14 @@ def _damage_marks(
     with no parameter, so every field of it has the error.
     """
     damaged = {item.key for item in skipped if item.zone_id == zone_id}
+    # A field of the home shows the value in force, one of a zone stays empty.
+    error = (
+        ERROR_INVALID_STORED_VALUE
+        if zone_id is None
+        else ERROR_INVALID_STORED_ZONE_VALUE
+    )
     return {
-        schema.parameter_field(item.key, part): ERROR_INVALID_STORED_VALUE
+        schema.parameter_field(item.key, part): error
         for item in definitions
         if None in damaged or item.key in damaged
         for part in schema.parameter_parts(item)
@@ -345,7 +352,11 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
         target = self._target(zone_id)
         if isinstance(target, str):
             return schema.abort_options(self, target)
-        return schema.show_options_menu(self, step_id, list(options))
+        placeholders: dict[str, str] | None = None
+        if zone_id is not None:
+            # The menu of a zone names it; the other menus have no description.
+            placeholders = {_ZONE_NAME: schema.zone_titles(target)[zone_id]}
+        return schema.show_options_menu(self, step_id, list(options), placeholders)
 
     async def async_step_init(
         self, user_input: Mapping[str, object] | None = None

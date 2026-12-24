@@ -25,6 +25,7 @@ from homeassistant.exceptions import (
     HomeAssistantError,
     UnsupportedStorageVersionError,
 )
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import STORAGE_DIR
 from homeassistant.util import dt as dt_util
 
@@ -35,6 +36,8 @@ from .const import (
     ERROR_PARAMETER_FILE,
     ERROR_SETPOINT_NOT_BELOW_LIMIT,
     ERROR_SETPOINT_NOT_BELOW_ZONE_LIMIT,
+    ISSUE_ID_DAMAGED,
+    ISSUE_ID_REBUILT,
     PARAMETERS_STORE_KEY,
 )
 from .parameters import PARAMETERS
@@ -387,7 +390,12 @@ def _set_aside(path: Path) -> str:
 async def _async_read(
     hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry, path: Path
 ) -> ParameterRegistry:
-    """Read the file into a registry, saving what the reading itself changed."""
+    """Read the file into a registry, saving what the reading itself changed.
+
+    Damage this reading finds is new: the saved file lists the known one. So it deletes
+    the issue of that damage, and with it an earlier "ignore"; the setup of the entry
+    creates it again. It does so before the save, which may fail.
+    """
     store = schema.parameter_store(hass)
     try:
         raw = await schema.async_load_stored(store)
@@ -408,6 +416,7 @@ async def _async_read(
         registry = ParameterRegistry(
             hass, entry, store, result.state, rebuilt_from=name
         )
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_ID_REBUILT)
         await registry.async_save()
         return registry
 
@@ -422,6 +431,7 @@ async def _async_read(
         hass, entry, store, state, skipped=skipped, rebuilt_from=rebuilt_from
     )
     if result.skipped:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_ID_DAMAGED)
         # The file then has neither the damaged positions nor a reason for a version.
         await registry.async_save()
     return registry

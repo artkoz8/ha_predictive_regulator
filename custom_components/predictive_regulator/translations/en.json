@@ -362,6 +362,7 @@
       },
       "zone_groups": {
         "title": "Parameters of the zone",
+        "description": "Own values of the zone \"{zone_name}\".",
         "menu_options": {
           "zone_comfort": "Comfort",
           "zone_base": "Basic control",
@@ -494,6 +495,7 @@
     "error": {
       "not_on_step": "Enter a value that fits the step named below the field.",
       "invalid_stored_value": "The stored value was invalid and is not used. Check the value shown and submit.",
+      "invalid_stored_zone_value": "The stored value of the zone was invalid and is not used. An empty field takes the value of the home. Enter an own value or leave the field empty, then submit.",
       "setpoint_not_below_safety_limit": "The setpoint must be lower than the safety limit of {limit} °C.",
       "setpoint_not_below_zone_safety_limit": "The setpoint must be lower than the safety limit of {limit} °C set for the zone \"{zone}\".",
       "refused_too": "This value is refused too. Correct the other refused fields and submit to see the reason.",
@@ -640,13 +642,29 @@
       "title": "\"{parameter}\" reached the upper end of its range in the zone \"{zone}\"",
       "description": "\"{parameter}\" of the zone \"{zone}\", tuned by the regulator, is {value}, the upper end of its range from {lower} to {upper}, so it cannot go any higher. Only you can widen the range: select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}."
     },
+    "reached_lowest": {
+      "title": "\"{parameter}\" reached its lowest possible value",
+      "description": "The regulator tuned \"{parameter}\" of the home to {value}. No lower value is allowed, so its range from {lower} to {upper} cannot be widened downwards. To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}."
+    },
+    "reached_lowest_zone": {
+      "title": "\"{parameter}\" reached its lowest possible value in the zone \"{zone}\"",
+      "description": "\"{parameter}\" of the zone \"{zone}\", tuned by the regulator, is {value}. No lower value is allowed, so its range from {lower} to {upper} cannot be widened downwards. To set another value yourself, select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}."
+    },
+    "reached_highest": {
+      "title": "\"{parameter}\" reached its highest possible value",
+      "description": "The regulator tuned \"{parameter}\" of the home to {value}. No higher value is allowed, so its range from {lower} to {upper} cannot be widened upwards. To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}."
+    },
+    "reached_highest_zone": {
+      "title": "\"{parameter}\" reached its highest possible value in the zone \"{zone}\"",
+      "description": "\"{parameter}\" of the zone \"{zone}\", tuned by the regulator, is {value}. No higher value is allowed, so its range from {lower} to {upper} cannot be widened upwards. To set another value yourself, select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}."
+    },
     "out_of_range": {
       "title": "\"{parameter}\" lies outside its range",
       "description": "\"{parameter}\" of the home is {value}, outside its range from {lower} to {upper}. The regulator does not tune it until the value lies in the range. To correct the value or the range, select Configure on the integration page, choose Parameters of the home, then {group}."
     },
     "out_of_range_zone": {
       "title": "\"{parameter}\" lies outside its range in the zone \"{zone}\"",
-      "description": "\"{parameter}\" of the zone \"{zone}\" is {value}, outside its range from {lower} to {upper}. The regulator does not tune it until the value lies in the range. To correct the value or the range, select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}. What the zone takes from the home is corrected in Parameters of the home."
+      "description": "\"{parameter}\" of the zone \"{zone}\" is {value}, outside its range from {lower} to {upper}. To correct the value or the range, select Configure on the integration page, choose Parameters of a zone, the zone \"{zone}\", then {group}. What the zone takes from the home is corrected in Parameters of the home."
     },
     "safety_not_above_setpoint": {
       "title": "The safety limit is not higher than the setpoint",
@@ -686,7 +704,7 @@
     },
     "rebuilt_registry": {
       "title": "The parameter file was damaged",
-      "description": "The file of the parameters could not be used, so every parameter of the home and of the zones has its default value, also the safety limits. The damaged file is kept in the .storage folder of the configuration as `{file}`. Select Configure on the integration page, choose Parameters of the home, set the values you need and submit a group; this issue then disappears. Then set the own values of the zones again."
+      "description": "The file of the parameters could not be used, so every parameter of the home and of the zones went back to its default value, also the safety limits. The damaged file is kept in the .storage folder of the configuration as `{file}`. Select Configure on the integration page, choose Parameters of the home, set the values you need and submit a group; this issue then disappears. Then set the own values of the zones again."
     }
   }
 }

@@ -39,11 +39,11 @@ Administrator w „Konfiguruj” ustawia nastawę, parametry domu i parametry wy
 - E1 — Administrator zmienia dowolny parametr z tabeli wartości dla domu. Regulator używa nowej wartości od razu i po restarcie HA.
 - E2 — Strefa może mieć własną wartość każdego parametru poza odstępem cyklu. Puste pole oznacza wartość domu i idzie za jej późniejszą zmianą.
 - E3 — Wartość spoza dozwolonego przedziału, spoza zakresu albo poza krokiem pola nie zapisuje się.
-- E4 — Wartości, które się wykluczają, nie zapisują się, a komunikat mówi, z czym się kłócą i w której strefie. Dotyczy to też zmiany nastawy w formularzu i akcją.
+- E4 — Wartości, które się wykluczają, nie zapisują się, a komunikat mówi, z czym się kłócą i w której strefie. Dotyczy to też zmiany nastawy w formularzu i akcją. Wyjątki: nowy zakres może przesunąć wartość uczoną w parze, która była sprzeczna już wcześniej, nawet gdy to pogłębia sprzeczność, a gdy dwa pola mają ten sam rodzaj błędu z inną liczbą albo strefą, drugie dostaje ogólny tekst, że też jest odrzucone, i powód widać po poprawieniu pierwszego [właściciel, czat, 2026-12-23].
 - E5 — Offset zapisany przed aktualizacją ma tę samą wartość po niej, tylko w parametrach domu. Strefa może mieć własny offset.
-- E6 — Każdy zapis, który coś zmienia, ma w rejestrze numer wersji, czas, pochodzenie oraz starą i nową wartość i zakres.
-- E7 — Wartość uczona nie wychodzi poza zakres ani nie zmienia się o więcej niż największy krok. Jej dojście do granicy widać w Naprawach.
-- E8 — Uszkodzony rejestr nie zatrzymuje regulatora. Wyjątek to plik z nowszej wersji integracji: wtedy start kończy się czytelnym błędem, a plik zostaje nietknięty. Uszkodzona pozycja działa jak brak własnej wartości, a administrator widzi zgłoszenie.
+- E6 — Każdy zapis, który coś zmienia, ma w rejestrze numer wersji, czas, pochodzenie oraz starą i nową wartość i zakres. Wyjątek: wpis o uszkodzonych danych nie ma starej wartości ani zakresu, bo nie da się ich odczytać, a wpis o strefie uszkodzonej w całości nie ma też nazwy parametru [właściciel, czat, 2026-12-24].
+- E7 — Wartość uczona nie wychodzi poza zakres ani nie zmienia się o więcej niż największy krok. Jej dojście do granicy widać w Naprawach. Wyjątek: gdy administrator zawęża zakres, wartość przechodzi od razu na najbliższą granicę, także o więcej niż największy krok, na przykład z 80 na 70 minut przy nowym zakresie 60–70 i kroku 5 [właściciel, czat, 2026-12-24].
+- E8 — Uszkodzony rejestr nie zatrzymuje regulatora. Wyjątki są dwa. Przy pliku z nowszej wersji integracji start kończy się czytelnym błędem, a plik zostaje nietknięty. Przy błędzie dysku w czasie odczytu pliku albo przenoszenia offsetu start jest wstrzymany, a HA ponawia go sam [właściciel, czat, 2026-12-24]. Uszkodzona pozycja działa jak brak własnej wartości, a administrator widzi zgłoszenie.
 - E9 — Po usunięciu strefy znikają jej wartości. Usunięcie wpisu usuwa rejestr.
 - E10 — Zmiana odstępu cyklu działa bez restartu HA.
 
@@ -65,12 +65,12 @@ Administrator w „Konfiguruj” ustawia nastawę, parametry domu i parametry wy
 | N1 | Obowiązuje wartość strefy, potem domu, potem domyślna. Zapisane są tylko odstępstwa. Strefa zachowuje każdą wpisaną wartość, także równą domyślnej. W domu jest jeden wyjątek: wartość uczona zostaje zapisana także wtedy, gdy jest równa domyślnej, bo bez niej nie widać dojścia do granicy, na której leży wartość domyślna. Puste pole strefy oznacza wartość domu. Odstęp cyklu nie ma wartości strefy. | wprowadzana | FR-005 (`context/foundation/prd.md:118`); decyzje właściciela z 2026-12-23 | nowe: reguły rejestru, formularz domu, formularz strefy | strefa równa domyślnej przy innej wartości domu; strefa równa domowi, potem zmiana domu; wartość 0 obok braku wartości; formularz strefy wysłany bez zmian nie zamraża dziedziczenia; formularz domu z domyślnymi nic nie zapisuje; dwie strefy, odstępstwo w jednej | 2, 4, 5 | — | tak | — | reguły rejestru → `tests/test_parameters.py` · Docker · faza 2; formularz domu → `tests/test_parameter_flow.py` · Docker · faza 4; formularz strefy → `tests/test_parameter_flow.py` · Docker · faza 5 |
 | N2 | Wartość z formularza i z pliku jest liczbą (nie bool, nie NaN), w dozwolonym przedziale i na kroku swojego parametru. Zakres uczony leży w granicach skrajnych, dolna granica jest nie wyższa niż górna, a obowiązująca wartość leży w obowiązującym zakresie, w domu i w każdej strefie, także gdy strefa bierze jedno z domu, a drugie ma własne. Naruszenie obecne wcześniej nie blokuje innych parametrów i jest w Naprawach. | wprowadzana | FR-004, FR-005 (`prd.md:117-118`); wzorzec `R/installation.py:162-177` | nowe: katalog, odczyt pliku, kroki formularza; `R/installation.py:146-177` dostaje krok jako parametr i służy nastawie i parametrom | krok inny niż 0,1: 0,15 i 0,03; suma 0,1+0,2; NaN; `True`; granica przedziału i krok za nią; dolna powyżej górnej; 1,5 h przy kroku 0,5 h; zakres strefy 80–90 przy wartości 75 z domu; zmiana wartości domu poza zakres strefy; zawężenie zakresu domu, z którego wypada własna wartość strefy; uszkodzona wartość domu zostawia dwie strefy poza ich zakresami: zapis innego parametru i naprawa jednej strefy przechodzą; uczona zmiana domu przy węższym zakresie strefy | 2, 3, 4, 5, 6 | — | nie | krok 0,1 jest dziś stałą wspólną: `R/const.py:68-70` | katalog i reguły → `tests/test_parameters.py` · Docker · faza 2; odczyt pliku → `tests/test_parameter_store.py` · Docker · faza 3; formularze → `tests/test_parameter_flow.py` · Docker · fazy 4 i 5; zgłoszenie → `tests/test_repairs.py` · Docker · faza 6 |
 | N3 | Wartość uczona zostaje w zakresie, a jedna zmiana nie przekracza największego kroku. Uczenie wartości, która już leży poza swoim zakresem, jest odrzucane, dopóki administrator nie poprawi wartości albo zakresu. Uczona wartość domu nie oddala się od własnego zakresu strefy, która ją dziedziczy i już jest poza nim. Parametr twardy nie przyjmuje zapisu uczonego. Krok nie ogranicza administratora. | wprowadzana | FR-005 (`prd.md:118`), `prd.md:205`; założenie o kroku; decyzje [właściciel, czat, 2026-12-23] | nowe: zapis uczony w regułach rejestru | krok dokładnie równy największemu i o jeden krok katalogu większy; strefa bez własnej wartości, krok liczony od odziedziczonej; parametr twardy; administrator zmienia o cały zakres; wartość poniżej i powyżej swojego zakresu; strefa poza własnym zakresem, ruch domu w jej stronę, w przeciwną i ponad cały jej zakres; dwie strefy z zakresami po przeciwnych stronach | 2 | wartość plus krok, rzędu 10^2, float; bez wzrostu w czasie | nie | — | zapis uczony → `tests/test_parameters.py` · Docker · faza 2 |
-| N4 | Dojście wartości uczonej do granicy zakresu daje zgłoszenie w Naprawach. Przetrwa ono przeładowanie i restart, a znika, gdy warunek ustaje. Wartość administratora go nie wywołuje. | wprowadzana | FR-028 (`prd.md:164`) | nowe: ocena granic przy starcie i po każdym zapisie; `R/__init__.py:299-312` nie może go usuwać | dolna i górna granica; suma kroków z błędem float; dom i dwie strefy naraz; odejście od granicy; przeładowanie i restart; usunięta strefa; administrator zmienia sam zakres wartości uczonej, potem drugie zawężenie; uczona wartość domu zatrzymana zakresem strefy | 6 | — | tak | sprzątanie obejmuje tylko przedrostek `item_`: `R/__init__.py:306-312` | ocena granic przy starcie i po zapisie → `tests/test_repairs.py` · Docker · faza 6 |
+| N4 | Dojście wartości uczonej do granicy zakresu daje zgłoszenie w Naprawach. Przetrwa ono przeładowanie i restart, a znika, gdy warunek ustaje. Wartość administratora go nie wywołuje. | wprowadzana | FR-028 (`prd.md:164`) | nowe: ocena granic przy starcie i po każdym zapisie; `R/__init__.py:299-312` nie może go usuwać | dolna i górna granica; suma kroków z błędem float; dom i dwie strefy naraz; odejście od granicy; przeładowanie i restart; usunięta strefa; administrator zmienia sam zakres wartości uczonej, potem drugie zawężenie; uczona wartość domu zatrzymana zakresem strefy; wartość na granicy skrajnej, także w zakresie rozszerzonym do skraju, w domu i w strefie | 6, 7 | — | tak | sprzątanie obejmuje tylko przedrostek `item_`: `R/__init__.py:306-312` | ocena granic przy starcie i po zapisie → `tests/test_repairs.py` · Docker · fazy 6 i 7 |
 | N5 | Każdy zapis, który coś zmienia, podnosi wersję o 1 i dopisuje historię z pochodzeniem. Zapis bez zmiany nie podnosi wersji. Pominięcie uszkodzonych pozycji przy odczycie, także całej strefy, tworzy jedną nową wersję z pochodzeniem `damaged`, a ta sama uszkodzona pozycja nie podnosi jej drugi raz. Identyfikator rejestru jest stały między startami. | wprowadzana | FR-005 (`prd.md:118`); założenia o wersji i historii; decyzja [właściciel, czat, 2026-12-23] | nowe: reguły rejestru, zapis w `Store` | kilka uszkodzonych pozycji i cała strefa przy jednym odczycie; drugi start po uszkodzeniu; formularz bez zmian; jeden krok zmienia kilka parametrów, a wersja rośnie o 1; usunięcie wartości strefy; czyszczenie usuniętej strefy; migracja; restart zachowuje wersję i identyfikator, także gdy nic jeszcze nie zmieniono; zmiana samego zakresu; 1001. wpis historii | 2, 3 | historia do 1000 wpisów, ok. 150 kB | nie | — | reguły rejestru → `tests/test_parameters.py` · Docker · faza 2; zapis i odczyt pliku → `tests/test_parameter_store.py` · Docker · faza 3 |
 | N6 | Wartości ma tylko strefa, która istnieje jako podwpis, także gdy wypadła z modelu. Zapis dla usuniętej strefy jest odrzucany, a osierocone wartości usuwa start wpisu. | wprowadzana | ADR 0002 punkt 4; podejście | nowe: czyszczenie w `async_setup_entry`, krok strefy w formularzu | strefa bez obiegu zachowuje wartości; usunięta przy otwartym formularzu; usunięta przy niezaładowanym wpisie; brak stref | 3, 5 | — | tak | model pomija strefę bez obiegu, więc czyścić trzeba po podwpisach: `R/installation.py:703-717` | czyszczenie przy starcie → `tests/test_parameter_store.py` · Docker · faza 3; krok strefy → `tests/test_parameter_flow.py` · Docker · faza 5 |
 | N7 | Offset ma jedno miejsce, rejestr. Zapisana wartość przechodzi bez zmiany, a opcje, model, formularz nastawy i akcja przestają go czytać i zapisywać. | zmieniana | S-02 (`context/foundation/roadmap.md:119`); PRD, pytanie otwarte 21 | nowe: `async_migrate_entry`; `R/const.py:38-63,130-135`, `R/installation.py:139-220,680-689`, `R/models.py:15-23`, `R/__init__.py:131-153`, `R/config_flow.py:110-144`, `R/schema.py:84-90` | brak opcji; offset inny niż domyślny i równy domyślnemu; jeden klucz; uszkodzony offset przy poprawnym drugim; uszkodzona nastawa przy poprawnym offsecie; migracja dwa razy; pierwszy zapis rejestru pada, a ponowienie przenosi offset; offset równy domyślnemu | 4 | — | nie | offset czytają tylko te pliki (Grep agenta w `R/`) | migracja → `tests/test_migration.py` · Docker · faza 4; formularz nastawy → `tests/test_options_flow.py` · Docker · faza 4; akcja → `tests/test_services.py` · Docker · faza 4; model → `tests/test_installation_model.py` · Docker · faza 4 |
 | N8 | Zapis nie może wprowadzić ani zmienić sprzecznej pary, także na wartościach obowiązujących w strefie. Para porównuje same wartości, więc sprzeczność obecna wcześniej nie blokuje zmiany zakresu ani innych parametrów i jest w Naprawach. Wyjątek od zakazu zmiany pary: nowy zakres przesuwa wartość uczoną na granicę także w parze, która była sprzeczna już wcześniej, nawet gdy to pogłębia sprzeczność [właściciel, czat, 2026-12-23]. Pary: granica bezpieczeństwa wobec nastawy, długość ochrony masy wobec minimalnego pulsu, próg weta wobec tolerancji. | wprowadzana | próg weta: `prd.md:204`; pozostałe pary: decyzja [właściciel, czat, 2026-12-23] | nowe: reguły rejestru, formularze, akcja „ustaw nastawę” | granica 23,0 przy nastawie 23,5; granica równa nastawie; puls 60 min przy ochronie 20 min; próg 0,5 przy tolerancji 0,1; zmiana domu psuje parę tylko w strefie; zmiana tolerancji przy istniejącej sprzeczności pulsu i ochrony masy przechodzi; zmiana samego zakresu ochrony masy przy tej sprzeczności przechodzi, w domu i w strefie, także gdy przesuwa wartość uczoną bliżej zgody albo dalej od niej; zakres, który przesunięciem tworzy nową sprzeczność, jest odrzucany; wartość wpisana razem z zakresem jest odrzucana, gdy sprzeczność zostaje; wyjście ze sprzeczności jednym zapisem | 2, 4, 5, 6 | — | tak | przedziały z tabeli wartości się krzyżują | reguły rejestru → `tests/test_parameters.py` · Docker · faza 2; formularz domu → `tests/test_parameter_flow.py` · Docker · faza 4; formularz nastawy → `tests/test_options_flow.py` · Docker · faza 4; akcja → `tests/test_services.py` · Docker · faza 4; formularz strefy → `tests/test_parameter_flow.py` · Docker · faza 5; zgłoszenie → `tests/test_repairs.py` · Docker · faza 6 |
-| N9 | Uszkodzona zapisana wartość działa jak brak własnej wartości. Administrator widzi ją w Naprawach i przy polu, dopóki sam nie zatwierdzi tego parametru. Strefa uszkodzona w całości przepada sama, a dom i pozostałe strefy zostają. Widać ją w Naprawach do zatwierdzenia dowolnej grupy parametrów tej strefy albo do usunięcia strefy. Brak całej sekcji domu albo stref to plik o złej budowie. Odtworzenie całego pliku o złej budowie widać w Naprawach, dopóki administrator nie zatwierdzi grupy parametrów domu. | wprowadzana | FR-005; ADR 0002 punkt 6 (`docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md:32`); decyzja [właściciel, czat, 2026-12-23] | nowe: lista uszkodzonych w magazynie, formularz domu, formularz strefy, zgłoszenie | strefa uszkodzona w całości przy zmienionej granicy bezpieczeństwa domu i dobrej drugiej strefie; plik bez sekcji domu i plik bez sekcji stref; uszkodzona wartość i osierocona strefa przy tym samym starcie; zapis uczony innego parametru; zatwierdzenie pokazanej wartości bez zmiany; zatwierdzenie innej grupy; uszkodzona wartość strefy przy dobrej wartości domu; usunięta strefa z uszkodzoną wartością; parametr nieznany katalogowi i odstęp cyklu zapisany przy strefie nie trafiają na listę; plik o złej budowie, potem przeładowanie; plik o złej budowie wykryty w migracji | 3, 4, 5, 6 | — | tak | — | magazyn → `tests/test_parameter_store.py` · Docker · faza 3; formularze → `tests/test_parameter_flow.py` · Docker · fazy 4 i 5; zgłoszenie → `tests/test_repairs.py` · Docker · faza 6 |
+| N9 | Uszkodzona zapisana wartość działa jak brak własnej wartości. Administrator widzi ją w Naprawach i przy polu, dopóki sam nie zatwierdzi tego parametru. Strefa uszkodzona w całości przepada sama, a dom i pozostałe strefy zostają. Widać ją w Naprawach do zatwierdzenia dowolnej grupy parametrów tej strefy albo do usunięcia strefy. Brak całej sekcji domu albo stref to plik o złej budowie. Odtworzenie całego pliku o złej budowie widać w Naprawach, dopóki administrator nie zatwierdzi grupy parametrów domu. Uszkodzenie znalezione przy odczycie pliku odkrywa zgłoszenie, które administrator zignorował. Uszkodzenie, które jest już w pliku na liście albo w nazwie odłożonego pliku, go nie odkrywa. Dlatego przy pliku, którego nie da się zapisać, zignorowane zgłoszenie wraca po każdym uruchomieniu HA. Przyjęte ograniczenie: zanik zasilania w ciągu około 3 minut od startu może zostawić nowe uszkodzenie ukryte. | wprowadzana | FR-005; ADR 0002 punkt 6 (`docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md:32`); decyzje [właściciel, czat, 2026-12-23 i 2026-12-24] | nowe: lista uszkodzonych w magazynie, formularz domu, formularz strefy, zgłoszenie, odczyt pliku, który kasuje zignorowane zgłoszenie | strefa uszkodzona w całości przy zmienionej granicy bezpieczeństwa domu i dobrej drugiej strefie; plik bez sekcji domu i plik bez sekcji stref; uszkodzona wartość i osierocona strefa przy tym samym starcie; zapis uczony innego parametru; zatwierdzenie pokazanej wartości bez zmiany; zatwierdzenie innej grupy; uszkodzona wartość strefy przy dobrej wartości domu; usunięta strefa z uszkodzoną wartością; parametr nieznany katalogowi i odstęp cyklu zapisany przy strefie nie trafiają na listę; plik o złej budowie, potem przeładowanie; plik o złej budowie wykryty w migracji; zignorowane zgłoszenie bez nowego uszkodzenia, z nową uszkodzoną wartością i z nowym plikiem o złej budowie, przy starcie i w migracji; strefa uszkodzona w całości przy zignorowanym zgłoszeniu; nowa uszkodzona wartość przy zignorowanym zgłoszeniu w pliku, którego nie da się zapisać; znak uszkodzenia przy polu ma inny tekst w strefie niż w domu, także po odrzuconym zapisie | 3, 4, 5, 6, 7 | — | tak | — | magazyn → `tests/test_parameter_store.py` · Docker · faza 3; formularze → `tests/test_parameter_flow.py` · Docker · fazy 4, 5 i 7; zgłoszenie → `tests/test_repairs.py` · Docker · faza 6; odczyt kasujący zignorowane zgłoszenie → `tests/test_repairs.py` · Docker · faza 7 |
 | N10 | Administrator rozszerza zakres wartości uczonej najwyżej do granic skrajnych parametru, w domu i w strefie. | wprowadzana | decyzja [właściciel, czat, 2026-12-23]; `prd.md:205` | nowe: katalog, reguły rejestru, formularz domu, formularz strefy | granica skrajna równo i krok za nią, z obu stron; zakres strefy szerszy niż zakres domu, ale w granicach skrajnych; zakres z pliku poza granicami trafia na listę uszkodzonych | 2, 4, 5 | — | nie | — | reguły → `tests/test_parameters.py` · Docker · faza 2; formularze → `tests/test_parameter_flow.py` · Docker · fazy 4 i 5 |
 | N11 | Gdy wpis nie jest załadowany, „Konfiguruj” kończy się komunikatem i niczego nie zapisuje. | wprowadzana | decyzja [właściciel, czat, 2026-12-23]; wzorzec akcji `R/__init__.py:134-138` | nowe: krok `init` i kroki zapisu w `R/config_flow.py` | wpis, który nie wystartował; wpis wyładowany; wpis wyładowany po otwarciu formularza, przed zapisem; wpis załadowany ponownie przy otwartym formularzu | 4, 5 | — | nie | — | `tests/test_options_flow.py` · Docker · faza 4 (nastawa); `tests/test_parameter_flow.py` · Docker · fazy 4 i 5 (parametry domu i strefy) |
 
@@ -539,6 +539,205 @@ Przegląd fazy: po całości
 
 ---
 
+## Phase 7: Poprawki przed MR (iteracja 1)
+
+### Overview
+
+Faza zamyka uwagi z przeglądu całej zmiany (`reviews/impl-review.md`), które właściciel kazał poprawić [właściciel, czat, 2026-12-24]. Zakres to wyłącznie poniższa lista. `R/` oznacza `custom_components/predictive_regulator/`.
+
+| Uwaga | Co poprawia | Trasa | Miejsce | Krok |
+|---|---|---|---|---|
+| F5 | brak testu, że start czyta konfigurację po ostatnim oczekiwaniu | `/10x:11x-implement` | `tests/test_init.py` | 1 |
+| F11 | nieścisły komentarz o końcówce nazw błędów | `/10x:11x-implement` | `R/const.py:165` | 1 |
+| F17 | kod zgłoszeń zajmuje prawie połowę pliku startu | `/10x:11x-implement` | `R/__init__.py:373-685` → `R/issues.py` | 2 |
+| F1 | zignorowane zgłoszenie ukrywa nowe uszkodzenie | `/10x:11x-implement` | `R/parameter_store.py:387-427` | 3 |
+| F13 | dwa nieprawdziwe teksty o uszkodzonych ustawieniach | `/10x:11x-implement` | `R/config_flow.py:225-249`, `R/translations/en.json` | 4 |
+| F14 | rada, żeby rozszerzyć zakres, którego nie da się rozszerzyć | `/10x:11x-implement` | `R/__init__.py:559-571`, `R/translations/en.json` | 4 |
+| F15 | nieprawdziwe zdanie o niedostrajaniu wartości strefy | `/10x:11x-implement` | `R/translations/en.json` | 4 |
+| F16 | menu grup nie podaje nazwy strefy | `/10x:11x-implement` | `R/config_flow.py:329-335`, `R/schema.py:530-537` | 4 |
+| F7 | testy, które powtarzają inne | `/10x:11x-implement` | `tests/test_parameter_flow.py`, `tests/test_parameters.py` | 5 |
+| F12 | brakujące zdania w ADR, sprzeczny wpis w roadmapie i to samo pytanie w PRD (PRD dopisane do listy [właściciel, czat, 2026-12-24]) | `/10x:11x-implement` | `docs/adr/0003-rejestr-parametrow-pracy.md`, `context/foundation/roadmap.md:291, 403`, `context/foundation/prd.md:286` | 6, 7 |
+| F6 | kryteria ostrzejsze niż przyjęte zachowanie | poprawione przy pisaniu tej fazy | „Desired End State”, E4, E6, E7 i E8 | — |
+
+Numery linii dotyczą drzewa sprzed fazy (commit 91ee002 i sześć przyjętych poprawek z przeglądu, które leżą niezacommitowane w `R/registry.py` i trzech plikach testów). Tych poprawek faza nie cofa.
+
+Kolejność kroków jest wiążąca. Test startu powstaje przed przeniesieniem kodu, bo pilnuje kolejności linii, którą przeniesienie dotyka. Przeniesienie kończy się zielonym zestawem bez żadnej zmiany w istniejących testach i dopiero po nim zmienia się zachowanie. Usuwanie testów jest ostatnią zmianą w kodzie, na zielonym zestawie, więc nie zasłoni błędu z kroków 1 do 4.
+
+Zasady fazy: brak
+Przegląd fazy: po całości
+
+### Changes Required:
+
+#### 1. Test zmiany nastawy w chwili startu i komentarz (F5, F11)
+
+**File**: `tests/test_init.py`, `custom_components/predictive_regulator/const.py`
+
+**Intent**: przypiąć, że zmiana konfiguracji zrobiona, gdy start na coś czeka, trafia do modelu. Dziś pilnuje tego sama kolejność linii.
+
+**Contract**:
+- jeden test z dwoma przypadkami: nastawa zmienia się na 22,0 °C w czasie odczytu nazw z tłumaczeń (`async_get_translations` w module startu) i w czasie czyszczenia usuniętych stref (`ParameterRegistry.async_remove_zones`). Po starcie model ma nastawę 22,0. Gotowa łatka jest w zleceniu tej iteracji, a ten opis wystarcza do jej odtworzenia;
+- komentarz przy `ERROR_ZONE_SUFFIX` mówi, że z końcówką jest klucz błędu parametru, którego tekst nazywa strefę. Nie mówi już o samym formularzu domu;
+- testu usunięcia wpisu faza nie dopisuje, a nieużywanej jednostki „na godzinę” nie usuwa.
+
+#### 2. Przeniesienie zgłoszeń do osobnego modułu (F17)
+
+**File**: `custom_components/predictive_regulator/issues.py` (nowy), `custom_components/predictive_regulator/__init__.py`
+
+**Intent**: w pliku startu zostaje cykl życia wpisu, a oba rodzaje zgłoszeń mają własny moduł. Działanie się nie zmienia.
+
+**Contract**:
+- do `issues.py` przechodzi bez zmiany treści wszystko od `_issue_key` do `_async_report_parameters`: zgłoszenia pozycji, sprzątanie według przedrostka, teksty jednostek, pomocnik czytający nazwy z tłumaczeń formularzy i zgłoszenia parametrów;
+- plik startu używa czterech nazw, więc tracą one podkreślnik na początku: `async_report_exclusions`, `async_report_parameters`, `async_delete_issues`, `FormNames`. Pozostałe zostają prywatne;
+- w `__init__.py` zostają: zgłoszenie o zbyt starej wersji HA (to nie jest żaden z dwóch rodzajów), słuchacze i wywołanie `await async_get_translations(...)` w `async_setup_entry`. Dzięki temu oba oczekiwania startu widać w jednym miejscu, a test z kroku 1 nie zmienia ścieżki;
+- `issues.py` importuje `ParameterRegistry` i typ wpisu tylko pod `TYPE_CHECKING`, więc nie ma cyklu importów, a `parameter_store.py` może korzystać ze stałych z `const.py`;
+- ruff nie usuwa sam nieużywanych importów w `__init__.py` (traktuje je jak celowy eksport), więc trzeba je usunąć ręcznie.
+
+Po tym kroku pełny pytest jest zielony, a w `tests/` nie ma innej zmiany niż test z kroku 1. Dopiero wtedy zaczyna się krok 3.
+
+#### 3. Nowe uszkodzenie odkrywa zignorowane zgłoszenie (F1)
+
+**File**: `custom_components/predictive_regulator/parameter_store.py`, `custom_components/predictive_regulator/const.py`, `custom_components/predictive_regulator/issues.py`, `tests/test_repairs.py`
+
+**Intent**: administrator widzi nowe uszkodzenie, także gdy wcześniej zignorował zgłoszenie o starym. Świadomie zignorowane stare nie wraca przy zwykłym restarcie (N9). Przyjęte wyjątki opisują „Znane ograniczenia” niżej.
+
+**Contract**:
+- `_async_read` usuwa zgłoszenie z rejestru HA (`ir.async_delete_issue`) w chwili, gdy ten odczyt sam znalazł uszkodzenie: zgłoszenie o uszkodzonych ustawieniach, gdy odczyt pominął jakąś pozycję albo strefę, a zgłoszenie o odtworzonym pliku, gdy odłożył plik. Usunięcie stoi przed zapisem nowego pliku. Start wpisu tworzy potem zgłoszenie od nowa, już bez „Ignoruj”;
+- odczyt, który niczego nowego nie znalazł, nie rusza żadnego zgłoszenia. Po udanym zapisie znane uszkodzenie jest w pliku na liście albo w nazwie odłożonego pliku, więc następny odczyt nie liczy go jako nowe;
+- oba zgłoszenia są niezależne: nowa uszkodzona wartość nie odkrywa zignorowanego zgłoszenia o odtworzonym pliku;
+- identyfikatory obu zgłoszeń przechodzą do `const.py`, bo używają ich teraz dwa moduły. Ich wartości się nie zmieniają (`parameter_damaged`, `parameter_rebuilt`);
+- `__init__.py` nie wymaga zmiany. Przenoszenie offsetu i start wpisu czytają plik tą samą funkcją, więc uszkodzenie znalezione już w czasie przenoszenia jest objęte bez osobnego przypadku.
+
+Dlaczego tak (obraz HA 2026.12.2, `homeassistant/helpers/issue_registry.py`): wybór „Ignoruj” to pole `dismissed_version` zapisane przy identyfikatorze zgłoszenia. `async_get_or_create` zmienia treść istniejącego zgłoszenia, ale tego pola nie rusza (linie 356 do 370), a `_async_load` odtwarza je po restarcie także dla zgłoszeń nietrwałych (linie 578 do 595). `async_delete` usuwa cały wpis razem z wyborem (linie 388 do 413), a zgłoszenie utworzone od nowa ma `dismissed_version=None` (linia 320). Tak samo integracja robi już ze zgłoszeniem o wersji HA (`R/__init__.py:178-179`). Odrzucone warianty: `async_ignore_issue(..., False)` rzuca błąd, gdy zgłoszenia nie ma, a znacznik „ten odczyt coś pominął” w obiekcie rejestru przepada między przenoszeniem offsetu a startem, bo każdy z tych kroków tworzy własny obiekt (`R/__init__.py:283, 309`).
+
+Znane ograniczenia (kod ich nie obsługuje):
+- uszkodzona pozycja strefy, której już nie ma, też raz odkrywa zignorowane zgłoszenie. Przy następnym starcie tej pozycji nie ma w pliku, więc się to nie powtarza [właściciel, czat, 2026-12-24];
+- gdy pliku nie da się zapisać, uszkodzone dane zostają na miejscu i każdy start znajduje je od nowa. Zignorowane zgłoszenie wraca wtedy po każdym uruchomieniu HA, dopóki nowy plik się nie zapisze [właściciel, czat, 2026-12-24]. Na dysku bez twardych dowiązań plik o złej budowie nie zostaje na miejscu, więc zgłoszenie o nim przepada (krok 6, „Konsekwencje”);
+- plik ustawień zapisuje się od razu, a HA zapisuje rejestr zgłoszeń dopiero około 3 minut od startu. Gdy w tym czasie zniknie zasilanie, uszkodzenie jest już w pliku jako znane, a w rejestrze HA zostaje stare „Ignoruj”. Zgłoszenie o nowym uszkodzeniu jest wtedy ukryte, a ślad zostaje w dzienniku i przy polu formularza, a przy odtworzonym pliku w dzienniku i w odłożonym pliku [właściciel, czat, 2026-12-24]. Zwykły restart tego nie powoduje, bo HA zapisuje rejestr przy zatrzymaniu.
+
+Testy w `tests/test_repairs.py`, na prawdziwym pliku. Zgłoszenia zignorowane przed restartem test tworzy w rejestrze HA przed startem wpisu, bo przeładowanie wpisu usuwa je razem z wyborem:
+- plik ze znaną wcześniej uszkodzoną pozycją i znanym odłożonym plikiem, bez nowego uszkodzenia: oba zgłoszenia zostają zignorowane;
+- ten sam plik z nową uszkodzoną granicą bezpieczeństwa: zgłoszenie o ustawieniach jest widoczne i wymienia obie pozycje, a zgłoszenie o pliku zostaje zignorowane;
+- plik o złej budowie: zgłoszenie o odtworzonym pliku jest widoczne i podaje nową nazwę;
+- każdy z trzech przypadków wyżej biegnie dwa razy: przy starcie wpisu i przy przenoszeniu offsetu (wpis z `minor_version` 1);
+- strefa uszkodzona w całości też odkrywa zgłoszenie, wystarczy przy starcie wpisu;
+- nowa uszkodzona granica bezpieczeństwa w pliku, którego nie da się zapisać, też odkrywa zgłoszenie, tylko przy starcie wpisu, bo przenoszenie offsetu bez udanego zapisu nie kończy startu. Odmowę zapisu daje podmiana `atomicwrites.replace_atomic`, jak w `tests/test_parameter_store.py`.
+
+#### 4. Pięć tekstów panelu (F13, F14, F15, F16)
+
+**File**: `custom_components/predictive_regulator/translations/en.json`, `custom_components/predictive_regulator/const.py`, `custom_components/predictive_regulator/config_flow.py`, `custom_components/predictive_regulator/schema.py`, `custom_components/predictive_regulator/issues.py`, `tests/test_parameter_flow.py`, `tests/test_repairs.py`, `tests/test_package.py`
+
+**Intent**: tekst mówi administratorowi prawdę i to, co może zrobić. Miejsce błędu przy jednej granicy zakresu i słowo „Configure” zostają bez zmian.
+
+**Contract**:
+
+| Miejsce | Klucz | Nowy tekst |
+|---|---|---|
+| błąd przy polu uszkodzonego ustawienia strefy | nowy `invalid_stored_zone_value` | The stored value of the zone was invalid and is not used. An empty field takes the value of the home. Enter an own value or leave the field empty, then submit. |
+| zgłoszenie o odtworzonym pliku, pierwsze zdanie | `rebuilt_registry` | The file of the parameters could not be used, so every parameter of the home and of the zones went back to its default value, also the safety limits. |
+| wartość wyuczona na skrajnej granicy, tytuł | nowe `reached_lowest`, `reached_highest` | "{parameter}" reached its lowest possible value (highest) |
+| to samo, opis | te same | The regulator tuned "{parameter}" of the home to {value}. No lower value is allowed, so its range from {lower} to {upper} cannot be widened downwards. To set another value yourself, select Configure on the integration page, choose Parameters of the home, then {group}. (higher, upwards) |
+| to samo dla strefy, dolna granica, tytuł | nowy `reached_lowest_zone` | "{parameter}" reached its lowest possible value in the zone "{zone}" |
+| to samo dla strefy, dolna granica, opis | ten sam | "{parameter}" of the zone "{zone}", tuned by the regulator, is {value}. No lower value is allowed, so its range from {lower} to {upper} cannot be widened downwards. To set another value yourself, select Configure on the integration page, choose Parameters of a zone, the zone "{zone}", then {group}. |
+| to samo dla strefy, górna granica, tytuł | nowy `reached_highest_zone` | "{parameter}" reached its highest possible value in the zone "{zone}" |
+| to samo dla strefy, górna granica, opis | ten sam | "{parameter}" of the zone "{zone}", tuned by the regulator, is {value}. No higher value is allowed, so its range from {lower} to {upper} cannot be widened upwards. To set another value yourself, select Configure on the integration page, choose Parameters of a zone, the zone "{zone}", then {group}. |
+| wartość strefy poza zakresem | `out_of_range_zone` | znika zdanie „The regulator does not tune it until the value lies in the range.”; w wersji dla domu (`out_of_range`) zostaje, bo tam jest prawdziwe |
+| menu grup strefy, opis | nowy `options.step.zone_groups.description` | Own values of the zone "{zone_name}". |
+
+- błąd uszkodzonego ustawienia w formularzu domu i w formularzu nastawy zostaje bez zmian, bo tam pole pokazuje wartość. W strefie nowy klucz mają wszystkie pola uszkodzonego parametru i wszystkie pola strefy uszkodzonej w całości, także po odrzuconym zapisie. Klucz nie kończy się na `_zone`, bo ta końcówka oznacza tekst, który nazywa strefę;
+- granica jest skrajna, gdy wartość na dolnej granicy zakresu równa się dolnej granicy skrajnej z katalogu, a na górnej górnej. Porównanie równością jest bezpieczne, bo odczyt zaokrągla wartości i granice do kroku. Dotyczy to też zakresu, który administrator sam rozszerzył do skraju. Dolna granica domyślna jest skrajna przy pięciu parametrach: wpływ wilgotności, udział podłogi, histereza, wyprzedzenie i próg weta;
+- `show_options_menu` dostaje opcjonalne zmienne tekstu i przekazuje je jako `description_placeholders`. Tytuł menu ich nie przyjmuje, a opis tak. Menu główne i menu domu nie mają opisu. Strefa bez nazwy ma „no name”, jak w formularzach;
+- tekst zgłoszenia o pliku zastępuje w tym zakresie zdanie z fazy 6, że tekst mówi o wartościach domyślnych wszystkich parametrów. Teraz opisuje zdarzenie, bo po przeniesieniu offsetu dom może mieć własną wartość.
+
+Testy:
+- `tests/test_parameter_flow.py`: znaki uszkodzenia w strefie mają nowy klucz, a w domu stary; menu grup podaje nazwę strefy, także pustej;
+- `tests/test_repairs.py`: wartość wyuczona na dolnej i na górnej granicy skrajnej, w domu i w strefie, daje nowy klucz; zakres rozszerzony do skraju też; granica zakresu, która nie jest skrajna, daje dotychczasowy (istniejące testy bez zmian);
+- `tests/test_package.py`: nowe klucze mają teksty, opis menu nazywa tylko `zone_name`, nowy błąd nie nazywa żadnej zmiennej, a zdanie o niedostrajaniu jest w wersji dla domu i nie ma go w wersji dla strefy.
+
+#### 5. Usunięcie powtórzonych testów (F7)
+
+**File**: `tests/test_parameter_flow.py`, `tests/test_parameters.py`
+
+**Intent**: mniej testów do utrzymania przy tym samym wykrywaniu błędów. Krok tylko usuwa i niczego w testach nie dopisuje.
+
+**Contract**: znika 12 testów i 2 przypadki, razem 218 linii z pustymi liniami. Przed fazą w pliku stoją pod innymi numerami niż w przeglądzie, więc obowiązują nazwy.
+
+| Usuwany test | Co pilnuje tego samego |
+|---|---|
+| `test_parameter_flow.py` test_change_of_the_home_is_refused_by_what_was_set_for_a_zone | testy zmiany domu, która psuje strefę albo parę w strefie |
+| `test_parameter_flow.py` test_second_error_that_names_another_number_is_marked_without_it | test_refused_form_keeps_marks_entries_and_changes_of_others_together |
+| `test_parameter_flow.py` test_value_changed_while_the_form_was_open_survives_a_refusal | ten sam test zbiorczy |
+| `test_parameter_flow.py` test_zero_is_a_value_of_its_own | test_each_group_saves_its_parameters_without_reloading_the_entry |
+| `test_parameter_flow.py` test_saved_parameter_is_read_from_the_registry_at_once | ten sam test zapisu grup |
+| `test_parameter_flow.py` test_submitting_a_group_of_the_home_ends_the_report_of_a_replaced_file | `test_repairs.py` test_rebuilt_file_is_reported_with_its_name_until_the_home_is_approved |
+| `test_parameter_flow.py` test_refused_field_of_a_zone_shows_why_and_nothing_is_saved, tylko przypadki „Two mistakes at once” i „Two errors of one kind” | testy domu, wspólny kod błędów pól |
+| `test_parameters.py` test_broken_pair_of_the_home_is_reported_once | test_safety_limit_must_be_above_the_setpoint |
+| `test_parameters.py` test_safety_limit_of_a_zone_names_the_zone | inne testy par strefy i formularz strefy |
+| `test_parameters.py` test_learned_value_on_a_bound_is_reported_for_each_place | testy granicy w `tests/test_repairs.py` |
+| `test_parameters.py` test_value_of_the_administrator_on_a_bound_is_not_reported | test o tej samej nazwie w `tests/test_repairs.py` (zostaje) |
+| `test_parameters.py` test_change_of_a_range_alone_is_a_version | test_narrowed_home_range_records_the_moved_value_of_a_zone |
+| `test_parameters.py` test_learned_write_is_recorded_as_learned | `test_parameter_store.py` test_values_ranges_history_and_version_survive_a_reload |
+
+Trzy testy formularza strefy oznaczone w przeglądzie gwiazdką (cudza zmiana, przeładowanie i koniec zakresu w strefie) zostają. Pozostałe przypadki testu odrzuconych pól strefy też zostają.
+
+#### 6. ADR 0003 (F12)
+
+**File**: `docs/adr/0003-rejestr-parametrow-pracy.md`
+
+**Intent**: ADR mówi o czterech przyjętych zachowaniach i odróżnia decyzje właściciela od wyborów technicznych. Numery punktów się nie zmieniają.
+
+**Contract**: dochodzą cztery treści, prostym językiem i bez odesłań do zadań, pytań, uwag i plików spoza gita:
+- punkt 13: nowy zakres przesuwa wartość uczoną, która z niego wypada, od razu na najbliższą granicę, także o więcej niż największy krok. Dzieje się tak również w parze, która była sprzeczna już wcześniej, nawet gdy to pogłębia sprzeczność;
+- punkt 14: błąd dysku przy odczycie pliku albo przy przenoszeniu offsetu wstrzymuje start, a HA ponawia go sam;
+- punkt 15: zmiana budowy pliku wymaga nowej głównej wersji pliku. Przy nowszej wersji pobocznej starsza integracja otworzyłaby plik, HA oznaczyłby go starszą wersją, a pierwszy zapis integracji zgubiłby nowe pola;
+- „Konsekwencje”: na dysku bez twardych dowiązań zgłoszenie o uszkodzonym pliku przepada przy następnym starcie, gdy do tego czasu nie uda się zapisać nowego. Regulator pracuje wtedy na wartościach domyślnych, a ślad zostaje w dzienniku i w odłożonym pliku.
+
+Pod nagłówkiem „Wybory techniczne” staje jedno zdanie: dopisek „(decyzja właściciela)” oznacza zdanie, które rozstrzygnął właściciel. Dopisek dostają zdania o tym, że:
+- punkt 7: uczona wartość domu zostaje w pliku także wtedy, gdy jest równa domyślnej;
+- punkt 10: numer oznacza zawsze jeden zestaw wartości, a obok niego zapisuje się wersję integracji;
+- punkt 12: uczenie wartości spoza zakresu czeka na administratora, a uczenie domu nie oddala strefy od jej zakresu;
+- punkt 13: stara sprzeczność nie blokuje zmiany zakresu, a nowy zakres przesuwa wartość uczoną także w takiej parze;
+- punkt 14: uszkodzona strefa przepada sama, zgłoszenie o niej znika po zatwierdzeniu dowolnej grupy jej parametrów, a brak całej części domu albo stref to plik o złej budowie.
+
+#### 7. Roadmapa i PRD (F12)
+
+**File**: `context/foundation/roadmap.md`, `context/foundation/prd.md`
+
+**Intent**: sprawdzić dysk docelowego sprzętu przy uruchomieniu i usunąć sprzeczność o pytaniu, które go nie blokuje.
+
+**Contract**:
+- S-14, „Unknowns”: nowy wpis, czy dysk docelowego sprzętu obsługuje twarde dowiązania, ze skutkiem ich braku (jak w ADR 0003) i sprawdzeniem na tym sprzęcie przy uruchomieniu. Właściciel, `Block: no`;
+- S-14, wpis o kryterium górnej granicy przy innym źródle ciepła: bez zmian, zostaje `Block: no`;
+- pytanie otwarte nr 24: zamiast „Block: —, do rozstrzygnięcia przed `S-14`” stoi `Block: no` i zdanie, że nie blokuje `S-14` (decyzja właściciela z 2026-12-24);
+- PRD, pytanie otwarte nr 25 (`context/foundation/prd.md:286`): znika „przed uruchomieniem na jego instalacji”. Koniec wpisu brzmi: „Kto: właściciel. Block: no. Nie blokuje uruchomienia na jego instalacji (decyzja właściciela z 2026-12-24).” Reszta wpisu bez zmian;
+- pole `updated` w nagłówku roadmapy. PRD nie ma pola z datą aktualizacji.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Test startu przechodzi na kodzie sprzed przeniesienia, a na kopii poza repo każdy z dwóch przypadków pada na swoim przestawieniu (odczyt nazw albo czyszczenie stref za budową modelu): `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_init.py`
+- Po samym przeniesieniu zgłoszeń, przed krokiem 3, lint, typy i pełny pytest są zielone (`docker compose -f docker-compose.yaml run --rm ha-test`), jedyną zmianą w `tests/` od początku fazy jest test startu, a przeniesione funkcje różnią się od dawnych tylko czterema nazwami
+- F1 przypięte testami: zgłoszenie zignorowane przed restartem wraca po nowym uszkodzeniu i nie wraca bez niego, gdy plik da się zapisać, przy starcie wpisu i przy przenoszeniu offsetu. Na kopii testy padają po usunięciu kasowania i po kasowaniu przy każdym starcie: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_repairs.py tests/test_parameter_store.py tests/test_migration.py`
+- Pięć tekstów przypiętych testami, a na kopii testy padają, gdy strefa dostaje błąd domu, gdy granica skrajna daje dawny tekst i gdy menu nie dostaje nazwy strefy: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_repairs.py tests/test_package.py`
+- Usunięcie powtórzeń rusza na zielonym pełnym pytest, w `tests/test_parameter_flow.py` i `tests/test_parameters.py` tylko usuwa linie (218), a testy z prawej kolumny tabeli zostają. Po usunięciu, na kopii, `tests/test_repairs.py` nadal pada, gdy zgłoszenie granicy obejmuje wartość administratora, gdy pomija strefę i gdy zatwierdzenie domu nie zdejmuje zgłoszenia o odtworzonym pliku
+- ADR nie odsyła do zadań, pytań, uwag ani plików spoza gita: `grep -nE '\.dev/|PM-[0-9]|parameter-registry|\b[PFND][0-9]+\b' docs/adr/0003-rejestr-parametrow-pracy.md` nie zwraca nic, a `grep -n 'do rozstrzygnięcia przed `S-14`' context/foundation/roadmap.md` i `grep -n 'przed uruchomieniem na jego instalacji' context/foundation/prd.md` też nie
+- Lint, format, typy i pełny pytest przechodzą na końcu fazy, bo repo nie ma osobnych bramek: `docker compose -f docker-compose.yaml run --rm ha-test`
+- Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+
+#### Manual Verification:
+
+Kroki wykonuje osobny tester w panelu testowego HA w Chrome. Przed nimi kopia `.dev/ha-dev/config`, po nich jej przywrócenie. Plik rejestru zmienia się tylko przy zatrzymanym HA, a restart to restart całego HA. Przeładowanie samej integracji nie wystarcza, bo usuwa zgłoszenia razem z wyborem „Ignoruj”.
+
+- E8 — Zgłoszenie o uszkodzonej wilgotności odniesienia, zignorowane w Naprawach, po zwykłym restarcie HA zostaje ukryte. Po następnym restarcie z dodatkowo uszkodzoną granicą bezpieczeństwa domu jest znów widoczne i wymienia obie wartości
+- E8 — Zgłoszenie o odtworzonym pliku, zignorowane w Naprawach, po zwykłym restarcie HA zostaje ukryte. Po następnym restarcie z plikiem bez części domu jest znów widoczne i podaje nową nazwę odłożonego pliku
+- E7 — Wartość wyuczona wpisana do pliku na skrajnej granicy (próg weta 0 °C) daje zgłoszenie, które nie każe rozszerzać zakresu, a na zwykłej granicy (czas nagrzewania 30 minut przy zakresie 15–30) daje dotychczasowy tekst
+- Uszkodzone ustawienie strefy ma przy pustym polu tekst o wartości domu, zgłoszenie o odtworzonym pliku mówi, że wartości wróciły do domyślnych, a zgłoszenie o strefie poza zakresem nie mówi o niedostrajaniu
+- Menu grup strefy pokazuje pod tytułem jej nazwę, a menu domu nie ma opisu
+
+**Implementation Note**: czerwony test po kroku 2 oznacza błąd przeniesienia. Trzeba go naprawić w `issues.py` albo `__init__.py`, nie w teście. Żaden krok nie dotyka produkcyjnego HA.
+
+---
+
 ## Testing Strategy
 
 ### Poziomy testów
@@ -547,8 +746,8 @@ Przegląd fazy: po całości
 
 | Poziom | Decyzja | Faza |
 |---|---|---|
-| Testy w Dockerze (pytest-homeassistant w `ha-test`, z ruff, mypy i hassfest) | robimy: reguły bez `hass` (`tests/test_parameters.py`), trwałość i start (`tests/test_parameter_store.py`, `tests/test_init.py`), migracja (`tests/test_migration.py`), formularze (`tests/test_parameter_flow.py`, `tests/test_options_flow.py`), akcja (`tests/test_services.py`), zgłoszenia (`tests/test_repairs.py`), teksty i układ pakietu (`tests/test_package.py`) | 2, 3, 4, 5, 6 |
-| Test manualny | robimy: `Manual Verification` faz; dokumenty czyta właściciel, panel testowego HA na `localhost:18123` sprawdza subagent-tester w Chrome | 1, 3, 4, 5, 6 |
+| Testy w Dockerze (pytest-homeassistant w `ha-test`, z ruff, mypy i hassfest) | robimy: reguły bez `hass` (`tests/test_parameters.py`), trwałość i start (`tests/test_parameter_store.py`, `tests/test_init.py`), migracja (`tests/test_migration.py`), formularze (`tests/test_parameter_flow.py`, `tests/test_options_flow.py`), akcja (`tests/test_services.py`), zgłoszenia (`tests/test_repairs.py`), teksty i układ pakietu (`tests/test_package.py`) | 2, 3, 4, 5, 6, 7 |
+| Test manualny | robimy: `Manual Verification` faz; dokumenty czyta właściciel, panel testowego HA na `localhost:18123` sprawdza subagent-tester w Chrome | 1, 3, 4, 5, 6, 7 |
 
 #### Przypadki zewnętrzne
 
@@ -564,8 +763,8 @@ Brak.
 | E4 | Wykluczające się wartości są odrzucane z wyjaśnieniem | Zawór zostaje zamknięty mimo chłodu, bo granica leży poniżej nastawy | klasy danych N8 | Testy w Dockerze, Test manualny | 2, 4, 5 | `tests/test_parameters.py` testy par; `tests/test_services.py` test nastawy wobec granicy; Manual: E4 — granica 23,0 przy nastawie 23,5 |
 | E5 | Offset po aktualizacji ma tę samą wartość, a strefa może mieć własny | Aktualizacja po cichu zmienia granicę korekty odczucia | klasy danych N7 | Testy w Dockerze, Test manualny | 4, 5 | `tests/test_migration.py` testy przeniesienia i nieudanego zapisu; Manual: E5 — offset sprzed aktualizacji i offset strefy |
 | E6 | Każda zmiana ma wersję, czas i pochodzenie | Zebranych danych nie da się powiązać z ustawieniami, przy których powstały | klasy danych N5 | Testy w Dockerze | 2, 3 | `tests/test_parameters.py` testy wersji i historii; `tests/test_parameter_store.py` test wersji po restarcie |
-| E7 | Wartość uczona trzyma się zakresu i kroku, a granicę widać w Naprawach | Regulator uczy się w ścianę i nikt o tym nie wie | klasy danych N3, N4 | Testy w Dockerze | 2, 6 | `tests/test_parameters.py` testy zapisu uczonego; `tests/test_repairs.py` testy zgłoszenia granicy |
-| E8 | Uszkodzony rejestr nie zatrzymuje regulatora i jest zgłoszony | Dom zostaje bez regulatora albo działa na innych wartościach bez wiedzy administratora | brak pliku; zły JSON; JSON o złej budowie, także bez sekcji domu albo stref; jedna zła pozycja obok dobrych; strefa uszkodzona w całości; plik z nowszej wersji | Testy w Dockerze, Test manualny | 3, 6 | `tests/test_parameter_store.py` testy uszkodzonego pliku; `tests/test_repairs.py` test zgłoszenia; Manual: E8 — uszkodzony plik i uszkodzona wartość |
+| E7 | Wartość uczona trzyma się zakresu i kroku, a granicę widać w Naprawach | Regulator uczy się w ścianę i nikt o tym nie wie | klasy danych N3, N4 | Testy w Dockerze, Test manualny | 2, 6, 7 | `tests/test_parameters.py` testy zapisu uczonego; `tests/test_repairs.py` testy zgłoszenia granicy; Manual: E7 — skrajna granica |
+| E8 | Uszkodzony rejestr nie zatrzymuje regulatora i jest zgłoszony | Dom zostaje bez regulatora albo działa na innych wartościach bez wiedzy administratora | brak pliku; zły JSON; JSON o złej budowie, także bez sekcji domu albo stref; jedna zła pozycja obok dobrych; strefa uszkodzona w całości; plik z nowszej wersji | Testy w Dockerze, Test manualny | 3, 6, 7 | `tests/test_parameter_store.py` testy uszkodzonego pliku; `tests/test_repairs.py` test zgłoszenia; Manual: E8 — uszkodzony plik i uszkodzona wartość, zignorowane zgłoszenie |
 | E9 | Usunięta strefa nie zostawia wartości | Nowa strefa albo ochrona masy dostaje cudze ustawienia | klasy danych N6 | Testy w Dockerze, Test manualny | 3, 5 | `tests/test_parameter_store.py` testy usunięcia strefy i wpisu; Manual: E9 — strefa o tej samej nazwie |
 | E10 | Nowy odstęp cyklu działa bez restartu | Regulator liczy decyzje w starym rytmie albo ma dwa cykle naraz | najmniejszy i największy odstęp; zmiana dwa razy z rzędu; zmiana innego parametru; wyładowanie po zmianie | Testy w Dockerze, Test manualny | 3, 4 | `tests/test_init.py` testy timera; Manual: E10 — cykl co minutę |
 
@@ -668,10 +867,31 @@ Brak. Migracja wykonuje się sama przy starcie wpisu, a integracja nie jest zain
 
 #### Automated
 
-- [x] 6.1 Pełny przebieg lintu, typów i testów przechodzi, bo to ostatnia faza: `docker compose -f docker-compose.yaml run --rm ha-test`
-- [x] 6.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 6.3 Reguły N2, N4, N8, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 6.1 Pełny przebieg lintu, typów i testów przechodzi, bo to ostatnia faza: `docker compose -f docker-compose.yaml run --rm ha-test` — 91ee002
+- [x] 6.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — 91ee002
+- [x] 6.3 Reguły N2, N4, N8, N9 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji) — 91ee002
 
 #### Manual
 
-- [x] 6.4 E8 — Jedna celowo uszkodzona wartość w pliku rejestru testowego HA daje zgłoszenie w Naprawach z nazwą parametru, a pozostałe wartości działają; po poprawnym zapisie w formularzu zgłoszenie znika
+- [x] 6.4 E8 — Jedna celowo uszkodzona wartość w pliku rejestru testowego HA daje zgłoszenie w Naprawach z nazwą parametru, a pozostałe wartości działają; po poprawnym zapisie w formularzu zgłoszenie znika — 91ee002
+
+### Phase 7: Poprawki przed MR (iteracja 1)
+
+#### Automated
+
+- [x] 7.1 Test startu przechodzi na kodzie sprzed przeniesienia, a na kopii poza repo każdy z dwóch przypadków pada na swoim przestawieniu (odczyt nazw albo czyszczenie stref za budową modelu): `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_init.py`
+- [x] 7.2 Po samym przeniesieniu zgłoszeń, przed krokiem 3, lint, typy i pełny pytest są zielone (`docker compose -f docker-compose.yaml run --rm ha-test`), jedyną zmianą w `tests/` od początku fazy jest test startu, a przeniesione funkcje różnią się od dawnych tylko czterema nazwami
+- [x] 7.3 F1 przypięte testami: zgłoszenie zignorowane przed restartem wraca po nowym uszkodzeniu i nie wraca bez niego, gdy plik da się zapisać, przy starcie wpisu i przy przenoszeniu offsetu. Na kopii testy padają po usunięciu kasowania i po kasowaniu przy każdym starcie: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_repairs.py tests/test_parameter_store.py tests/test_migration.py`
+- [x] 7.4 Pięć tekstów przypiętych testami, a na kopii testy padają, gdy strefa dostaje błąd domu, gdy granica skrajna daje dawny tekst i gdy menu nie dostaje nazwy strefy: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_parameter_flow.py tests/test_repairs.py tests/test_package.py`
+- [x] 7.5 Usunięcie powtórzeń rusza na zielonym pełnym pytest, w `tests/test_parameter_flow.py` i `tests/test_parameters.py` tylko usuwa linie (218), a testy z prawej kolumny tabeli zostają. Po usunięciu, na kopii, `tests/test_repairs.py` nadal pada, gdy zgłoszenie granicy obejmuje wartość administratora, gdy pomija strefę i gdy zatwierdzenie domu nie zdejmuje zgłoszenia o odtworzonym pliku
+- [x] 7.6 ADR nie odsyła do zadań, pytań, uwag ani plików spoza gita: `grep -nE '\.dev/|PM-[0-9]|parameter-registry|\b[PFND][0-9]+\b' docs/adr/0003-rejestr-parametrow-pracy.md` nie zwraca nic, a `grep -n 'do rozstrzygnięcia przed `S-14`' context/foundation/roadmap.md` i `grep -n 'przed uruchomieniem na jego instalacji' context/foundation/prd.md` też nie
+- [x] 7.7 Lint, format, typy i pełny pytest przechodzą na końcu fazy, bo repo nie ma osobnych bramek: `docker compose -f docker-compose.yaml run --rm ha-test`
+- [x] 7.8 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+
+#### Manual
+
+- [x] 7.9 E8 — Zgłoszenie o uszkodzonej wilgotności odniesienia, zignorowane w Naprawach, po zwykłym restarcie HA zostaje ukryte. Po następnym restarcie z dodatkowo uszkodzoną granicą bezpieczeństwa domu jest znów widoczne i wymienia obie wartości
+- [x] 7.10 E8 — Zgłoszenie o odtworzonym pliku, zignorowane w Naprawach, po zwykłym restarcie HA zostaje ukryte. Po następnym restarcie z plikiem bez części domu jest znów widoczne i podaje nową nazwę odłożonego pliku
+- [x] 7.11 E7 — Wartość wyuczona wpisana do pliku na skrajnej granicy (próg weta 0 °C) daje zgłoszenie, które nie każe rozszerzać zakresu, a na zwykłej granicy (czas nagrzewania 30 minut przy zakresie 15–30) daje dotychczasowy tekst
+- [x] 7.12 Uszkodzone ustawienie strefy ma przy pustym polu tekst o wartości domu, zgłoszenie o odtworzonym pliku mówi, że wartości wróciły do domyślnych, a zgłoszenie o strefie poza zakresem nie mówi o niedostrajaniu
+- [x] 7.13 Menu grup strefy pokazuje pod tytułem jej nazwę, a menu domu nie ma opisu

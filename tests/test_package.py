@@ -368,6 +368,7 @@ def test_error_text_names_only_what_the_flow_gives(key: str) -> None:
     plain = (
         "not_on_step",
         "invalid_stored_value",
+        "invalid_stored_zone_value",
         "refused_too",
         "not_a_number",
         "out_of_bounds",
@@ -387,6 +388,34 @@ def test_error_text_names_only_what_the_flow_gives(key: str) -> None:
         if key.endswith("_zone"):
             expected.add(f"{key}_zone")
         assert named == expected
+
+
+def test_only_the_menu_of_a_zone_has_a_description_and_it_names_the_zone() -> None:
+    """The flow gives that menu the name of the zone and the other ones nothing."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    steps = _table(_table(translations, "options"), "step")
+
+    assert _placeholders(_table(steps, "zone_groups")["description"]) == {"zone_name"}
+    for step_id in ("init", "home"):
+        assert "description" not in _table(steps, step_id)
+
+
+def test_only_the_issue_of_the_home_says_that_the_value_is_not_tuned() -> None:
+    """A value a zone takes from the home moves when the home learns."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    issues = _table(translations, "issues")
+    sentence = "The regulator does not tune it until the value lies in the range."
+
+    assert sentence in str(_table(issues, "out_of_range")["description"])
+    assert sentence not in str(_table(issues, "out_of_range_zone")["description"])
+
+
+def test_issue_of_a_replaced_file_tells_what_happened_to_the_values() -> None:
+    """The home can have a value of its own again, such as a moved offset."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    issue = _table(_table(translations, "issues"), "rebuilt_registry")
+
+    assert "went back to its default value" in str(issue["description"])
 
 
 def _assert_item_issue_texts(translations: dict[str, object]) -> None:

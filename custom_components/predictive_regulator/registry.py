@@ -1021,7 +1021,8 @@ def _read_position(raw: object, definition: ParameterDefinition) -> Position | N
 
 def _place_name(zone_id: str | None) -> str:
     """Return how a log message names the place of a stored position."""
-    return "the home" if zone_id is None else f"zone {zone_id}"
+    # Text of the file is logged with its line breaks escaped, here and below.
+    return "the home" if zone_id is None else f"zone {zone_id!r}"
 
 
 def _read_positions(
@@ -1036,7 +1037,7 @@ def _read_positions(
         if definition is None:
             # No form has a field for it, so nothing could take it off a list.
             _LOGGER.warning(
-                "Ignoring stored parameter %s of %s: the catalog has none there",
+                "Ignoring stored parameter %r of %s: the catalog has none there",
                 key,
                 _place_name(zone_id),
             )
@@ -1044,7 +1045,7 @@ def _read_positions(
         position = _read_position(stored, definition)
         if position is None:
             _LOGGER.warning(
-                "Ignoring damaged parameter %s of %s: %s",
+                "Ignoring damaged parameter %s of %s: %r",
                 definition.key,
                 _place_name(zone_id),
                 stored,
@@ -1157,7 +1158,7 @@ def read_state(raw: object, new_id: str) -> ReadResult:
             # JSON has no such key, so this is no stored registry.
             return rebuilt
         if not _is_mapping(stored):
-            _LOGGER.warning("Ignoring damaged zone %s: %s", zone_id, stored)
+            _LOGGER.warning("Ignoring damaged zone %r: %r", zone_id, stored)
             skipped.append(SkippedPosition(None, zone_id, stored))
             continue
         positions = _read_positions(stored, zone_id, skipped)

@@ -13,6 +13,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
+from custom_components import predictive_regulator as integration
 from custom_components.predictive_regulator import async_setup
 from custom_components.predictive_regulator.const import (
     CONF_SETPOINT,
@@ -29,6 +30,7 @@ from custom_components.predictive_regulator.models import (
     ItemKind,
     RegulatorSettings,
 )
+from custom_components.predictive_regulator.parameter_store import ParameterRegistry
 from custom_components.predictive_regulator.parameters import PARAMETERS
 from custom_components.predictive_regulator.registry import ValueEdit
 
@@ -39,7 +41,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from custom_components.predictive_regulator import PredictiveRegulatorConfigEntry
-    from custom_components.predictive_regulator.parameter_store import ParameterRegistry
 
 # The interval of the cycle of an entry with no own parameters.
 CYCLE = timedelta(minutes=PARAMETERS["cycle_interval"].default)
@@ -184,6 +185,35 @@ async def test_subentry_add_change_and_removal_reload_entry(
     assert config_entry.state is ConfigEntryState.LOADED
     assert len({id(runtime) for runtime in runtimes}) == 4
     assert _update_listener_count(config_entry) == 1
+
+
+@pytest.mark.parametrize(
+    ("owner", "waited_for"),
+    [
+        pytest.param(integration, "async_get_translations", id="names of the issues"),
+        pytest.param(ParameterRegistry, "async_remove_zones", id="removed zones"),
+    ],
+)
+async def test_setpoint_changed_while_the_entry_starts_reaches_the_model(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+    owner: object,
+    waited_for: str,
+) -> None:
+    """Nothing reloads the entry after it: the listener is not registered yet."""
+
+    async def _change_the_setpoint(*args: object) -> dict[str, str]:
+        options: dict[str, object] = {"setpoint": 22.0}
+        hass.config_entries.async_update_entry(config_entry, options=options)
+        return {}
+
+    monkeypatch.setattr(owner, waited_for, _change_the_setpoint)
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.runtime_data.model.settings.setpoint == 22.0
 
 
 async def test_unload_removes_update_listener(

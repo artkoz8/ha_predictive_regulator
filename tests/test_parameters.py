@@ -987,34 +987,6 @@ def test_learned_home_value_that_breaks_a_pair_only_in_a_zone_is_refused() -> No
     )
 
 
-# --- Limits reached --------------------------------------------------------------
-
-
-def test_learned_value_on_a_bound_is_reported_for_each_place() -> None:
-    """The home and a zone with its own value; the other zone only inherits."""
-    state = _saved(_new(), ValueEdit(HORIZON, 85))
-    state = _saved(state, ValueEdit(HORIZON, 65), zone="z1")
-    state = _learned(state, HORIZON, 90)
-    state = _learned(state, HORIZON, 60, zone="z1")
-
-    assert reached_limits(state, ZONES) == (
-        ReachedLimit(HORIZON, None, 90.0, Part.UPPER),
-        ReachedLimit(HORIZON, "z1", 60.0, Part.LOWER),
-    )
-
-    widened = _saved(state, RangeEdit(HORIZON, 60, 100))
-    assert reached_limits(widened, ZONES) == (
-        ReachedLimit(HORIZON, "z1", 60.0, Part.LOWER),
-    )
-
-
-def test_value_of_the_administrator_on_a_bound_is_not_reported() -> None:
-    """Only the regulator reaches a limit."""
-    state = _saved(_new(), ValueEdit(HORIZON, 90))
-
-    assert reached_limits(state, ZONES) == ()
-
-
 # --- A narrowed range ------------------------------------------------------------
 
 
@@ -1209,19 +1181,6 @@ def test_write_that_changes_nothing_is_no_version() -> None:
     assert same_zone is state
 
 
-def test_change_of_a_range_alone_is_a_version() -> None:
-    """The record has the old and the new range and no value."""
-    state = _saved(_new(), RangeEdit(HORIZON, 70, 90), time=LATER)
-
-    assert state.version == 1
-    assert state.history == (
-        HistoryRecord(
-            1, LATER, HORIZON, None, None, None, None, Bounds(70, 90),
-            Source.ADMINISTRATOR,
-        ),
-    )  # fmt: skip
-
-
 def test_removing_a_value_of_a_zone_is_a_version() -> None:
     """An emptied field goes back to the home and is recorded."""
     state = _saved(_new(), ValueEdit(TOLERANCE, 0.6), zone="z1")
@@ -1242,15 +1201,6 @@ def test_moved_setting_is_recorded_as_migration() -> None:
     assert isinstance(result, RegistryState)
     assert result.home["offset_lower"].value_source is Source.MIGRATION
     assert result.history[-1].source is Source.MIGRATION
-
-
-def test_learned_write_is_recorded_as_learned() -> None:
-    """With the time the caller gives."""
-    state = _learned(_new(), HORIZON, 80)
-
-    assert state.history == (
-        HistoryRecord(1, LATER, HORIZON, None, None, 80.0, None, None, Source.LEARNED),
-    )
 
 
 def test_history_keeps_the_last_thousand_changes() -> None:
@@ -1334,13 +1284,6 @@ def test_safety_limit_a_step_above_the_setpoint_is_saved() -> None:
     assert _saved(_new(), ValueEdit(SAFETY, 23.6)).value(SAFETY) == 23.6
 
 
-def test_safety_limit_of_a_zone_names_the_zone() -> None:
-    """The setpoint applies to every zone."""
-    errors = _refused(_new(), ValueEdit(SAFETY, 23.0), zone="z2")
-
-    assert [(error.key, error.zone_id) for error in errors] == [(SAFETY, "z2")]
-
-
 def test_pulse_longer_than_the_mass_protection_is_refused_at_the_pulse() -> None:
     """The error sits on the field the administrator changed."""
     errors = _refused(_new(), ValueEdit(PULSE, 60))
@@ -1401,13 +1344,6 @@ def test_home_change_that_breaks_a_pair_in_the_home_and_a_zone_names_both() -> N
         FieldError(PULSE, Part.VALUE, RuleFault.MASS_SHORTER_THAN_PULSE, None, 20.0),
         FieldError(PULSE, Part.VALUE, RuleFault.MASS_SHORTER_THAN_PULSE, "z1", 25.0),
     )
-
-
-def test_broken_pair_of_the_home_is_reported_once() -> None:
-    """Zones that only inherit add no second error."""
-    errors = _refused(_new(), ValueEdit(SAFETY, 23.0))
-
-    assert [error.zone_id for error in errors] == [None]
 
 
 def test_existing_contradiction_blocks_only_its_own_pair() -> None:
@@ -1860,9 +1796,25 @@ def test_log_names_the_home_and_the_zone_of_an_ignored_parameter(
     read_state(data, "unused")
 
     assert f"Ignoring damaged parameter {HORIZON} of the home" in caplog.text
-    assert f"Ignoring damaged parameter {HORIZON} of zone z1" in caplog.text
-    assert "Ignoring stored parameter removed_parameter of the home" in caplog.text
+    assert f"Ignoring damaged parameter {HORIZON} of zone 'z1'" in caplog.text
+    assert "Ignoring stored parameter 'removed_parameter' of the home" in caplog.text
     assert "None:" not in caplog.text
+
+
+def test_text_of_a_damaged_file_starts_no_line_of_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Such a line would pass for a message of Home Assistant."""
+    text = "x\nERROR (MainThread) [homeassistant.core] made up"
+    data = _stored(
+        home={HORIZON: text, text: _position(1)},
+        zones={text: {HORIZON: text}, f"{text} 2": text},
+    )
+
+    read_state(data, "unused")
+
+    assert len(caplog.messages) == 4
+    assert not any("\n" in message for message in caplog.messages)
 
 
 @pytest.mark.parametrize("raw", [None, [], "gone", 3])

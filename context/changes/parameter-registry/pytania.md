@@ -406,3 +406,271 @@
 - **Odpowiedź**: „Zacommituj lokalnie” (opcja A)
 - **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
 - **Zapisano w**: —
+
+### P24 — Czy nowe uszkodzenie ma odkryć zgłoszenie, które administrator zignorował
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), pierwsza z sześciu decyzji po przeglądzie całej zmiany, jedyna o błędzie w działaniu. HA pozwala zignorować zgłoszenie w Naprawach i pamięta to po restarcie. Wszystkie uszkodzone ustawienia mają jedno wspólne zgłoszenie (`custom_components/predictive_regulator/__init__.py:645`), więc „Ignoruj” obejmuje też późniejsze uszkodzenia. Przykład: administrator ignoruje zgłoszenie o uszkodzonej wilgotności odniesienia. Po następnym starcie uszkodzona jest także granica bezpieczeństwa i zamiast ustawionych 23,0 °C działa domyślne 26,5 °C. Zgłoszenie ma nową treść, ale zostaje ukryte. Ślad jest tylko w dzienniku HA i przy polu w formularzu. Czy nowe uszkodzenie ma odkryć takie zgłoszenie?
+- **Opcje**:
+  - A: Tak. Gdy przy starcie pojawi się nowe uszkodzenie, zgłoszenie znów jest widoczne, a świadomie zignorowane stare nie wraca przy każdym restarcie. Zmienia `parameter_store.py`, `__init__.py` i `tests/test_repairs.py`.
+  - B: Nie. Kod się nie zmienia, a `docs/adr/0003-rejestr-parametrow-pracy.md` dostaje zdanie, że „Ignoruj” obejmuje też późniejsze uszkodzenia.
+  - Rekomendacja: opcja A, bo inaczej granica bezpieczeństwa może wrócić do domyślnej bez widocznego ostrzeżenia. Dokładnie tej wersji nikt jeszcze nie próbował, a uproszczona przeszła testy na kopii. Przegrywa, gdy nie warto dokładać kodu dla przypadku, w którym administrator wcześniej zignorował zgłoszenie, a potem uszkodziło się coś jeszcze.
+- **Odpowiedź**: „Odkryć zgłoszenie” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: Decyzje właściciela
+
+### P25 — Czy poprawić teksty panelu, które mylą administratora
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), druga z sześciu decyzji po przeglądzie całej zmiany. Przegląd i testy w panelu znalazły pięć miejsc, w których tekst mówi nieprawdę albo czegoś nie mówi. Pierwsze: przy uszkodzonym ustawieniu strefy błąd każe sprawdzić pokazaną wartość, a pole jest puste. Drugie: zgłoszenie o odtworzonym pliku ustawień mówi, że wszystko ma wartości domyślne, także gdy granica korekty −0,5 została przeniesiona ze starszej wersji. Trzecie: zgłoszenie o wartości wyuczonej na granicy każe rozszerzyć zakres, choć formularz tego nie przyjmie, gdy granica jest już skrajna, na przykład 0 przy progu weta. Czwarte: zgłoszenie o strefie poza zakresem mówi, że regulator nie dostraja wartości, a uczenie wartości domu może ją przesunąć. Piąte: menu grup strefy nie podaje jej nazwy (`custom_components/predictive_regulator/config_flow.py:455`). Czy je poprawić?
+- **Opcje**:
+  - A: Poprawić wszystkie pięć. Zmienia `translations/en.json`, `config_flow.py`, `schema.py`, `const.py`, `__init__.py` i testy.
+  - B: Zostawić wszystkie. Kod się nie zmienia, a uwagi trafiają do raportu przeglądu jako świadoma decyzja.
+  - Rekomendacja: opcja A, bo cztery z tych tekstów mówią nieprawdę, a administrator nie ma innego źródła. Dwóch innych uwag o tekstach nie obejmuje: błąd zakresu z jedną granicą stoi tam, gdzie brakuje liczby, a słowo „Configure” w zgłoszeniach rozwiąże dopiero polskie tłumaczenie. Przegrywa, gdy teksty i tak powstaną od nowa z polskim tłumaczeniem albo z uczeniem wartości.
+- **Odpowiedź**: „Poprawić teksty” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: Decyzje właściciela
+
+### P26 — Czy dopisać przyjęte wyjątki do planu i decyzji architektonicznej o ustawieniach
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), trzecia decyzja po przeglądzie całej zmiany. Właściciel przyjął w trakcie pracy kilka wyjątków, których nie ma w dokumentach. Przykład: kryterium w planie mówi, że wartość wyuczona nie zmienia się o więcej niż jeden krok, a zawężenie zakresu do 60–70 minut przesuwa ją z 80 od razu na 70. Kto odbierze zmianę po samym kryterium, uzna przyjęte zachowanie za błąd. W `plan.md` dotyczy to czterech kryteriów (E4, E6, E7, E8, linie 42–46). W `docs/adr/0003-rejestr-parametrow-pracy.md` brakuje czterech zdań: nowy zakres przesuwa wartość wyuczoną, błąd dysku wstrzymuje start i HA go ponawia, zmiana formatu pliku wymaga nowej głównej wersji, a na dysku bez twardych dowiązań ostrzeżenie o uszkodzonym pliku może zginąć. ADR nie oznacza też, które punkty rozstrzygnął właściciel. Czy to dopisać?
+- **Opcje**:
+  - A: Dopisać. Zmienia `plan.md` i ADR 0003, a w `context/foundation/roadmap.md` przy uruchomieniu na instalacji właściciela dochodzi sprawdzenie dowiązań na docelowym sprzęcie. Kod się nie zmienia.
+  - B: Nie dopisywać. Wyjątki zostają tylko w `pytania.md` i raportach przeglądów, które trafią do archiwum razem ze zmianą.
+  - Rekomendacja: opcja A, bo ADR zostaje po archiwizacji i to z niego skorzysta następna osoba, która zmieni format pliku albo zacznie uczyć wartości. Przegrywa, gdy dokumenty mają opisywać tylko główne zasady, a wyjątki mają zostać w kodzie i testach.
+- **Odpowiedź**: „Dopisać wyjątki” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: Decyzje właściciela
+
+### P27 — Czy pytanie o przegrzanie przez inne źródło ciepła ma blokować uruchomienie regulatora
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), czwarta decyzja po przeglądzie całej zmiany. Dotyczy zapisu w roadmapie, nie kodu. Jednym z kryteriów sukcesu uruchomienia na instalacji właściciela jest to, że temperatura ani razu nie przekroczy górnej granicy bezpieczeństwa. Nie wiadomo jeszcze, jak to liczyć, gdy strefę przegrzeje kominek albo słońce przy zamkniętym zaworze. Roadmapa sama sobie przeczy: na liście pytań otwartych mówi, że trzeba to rozstrzygnąć przed uruchomieniem (`context/foundation/roadmap.md:403`), a przy samym uruchomieniu (S-14) stoi, że to pytanie go nie blokuje (`context/foundation/roadmap.md:291`). Które ma obowiązywać?
+- **Opcje**:
+  - A: Blokuje. Uruchomienie czeka, aż właściciel ustali sposób liczenia. Zmienia jeden wpis przy S-14 w `roadmap.md`.
+  - B: Nie blokuje. Regulator można uruchomić bez tego ustalenia, a spór o wynik rozstrzyga się później. Zmienia wpis na liście pytań otwartych w `roadmap.md`.
+  - Rekomendacja: opcja A, bo bez ustalenia jeden słoneczny dzień może przekreślić wynik 14-dniowej próby i nie będzie wiadomo, czy zawinił regulator. Decyzja jest krótka, a uruchomienie i tak czeka na inne kawałki. Przegrywa, gdy właściciel woli najpierw zobaczyć dane z pierwszych dni i dopiero wtedy ustalić regułę.
+- **Odpowiedź**: „Nie blokuje” (opcja B)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: Decyzje właściciela
+
+### P28 — Czy dopisać test zmiany nastawy w chwili startu integracji
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), piąta decyzja po przeglądzie całej zmiany. Start integracji ma kilka kroków, a na dwóch z nich czeka (odczyt nazw i czyszczenie usuniętych stref). Jeśli administrator w tej chwili zmieni nastawę na 22 °C, regulator ma pracować już na nowej. Dziś tak działa, ale tylko dzięki kolejności linii, której pilnuje sam komentarz (`custom_components/predictive_regulator/__init__.py:309-316`). Gdyby ktoś później przestawił te kroki, regulator pracowałby na starej nastawie do następnego przeładowania, a wszystkie testy byłyby zielone. Czy dopisać test, który tego pilnuje?
+- **Opcje**:
+  - A: Dopisać jeden test z dwoma przypadkami, około 30 linii. Zmienia `tests/test_init.py`. Przy okazji poprawiony zostaje nieścisły komentarz w `const.py:165`.
+  - B: Nie dopisywać. Zostaje sam komentarz, a brak testu trafia do raportu przeglądu jako świadoma decyzja. Komentarz w `const.py` i tak zostanie poprawiony.
+  - Rekomendacja: opcja A, bo skutek błędu byłby niewidoczny, a test jest gotowy: według raportu na kopii przechodzi na dzisiejszym kodzie i pada przy każdym z dwóch przestawień. Przegrywa, gdy objętość testów jest ważniejsza niż ten rzadki przypadek.
+- **Odpowiedź**: „Dopisać test” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: Decyzje właściciela
+
+### P29 — Czy usunąć testy, które powtarzają inne
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), szósta decyzja po przeglądzie całej zmiany. Zmiana ma 3207 linii kodu i 8499 linii testów, czyli 2,65 raza więcej testów niż kodu. Przegląd znalazł około 280 linii testów, które niczego dodatkowo nie pilnują (lista w `reviews/impl-review.md`, „Powtórzone testy”). Na kopii bez tych testów 83 celowe błędy dały ten sam wynik co z nimi. Reszta objętości bierze się głównie stąd, że plan żąda osobnych testów dla domu i dla strefy. Czy usunąć powtórzenia?
+- **Opcje**:
+  - A: Usunąć około 218 linii. Zostają trzy testy formularza strefy, których plan żąda wprost. Zmienia `tests/test_parameter_flow.py` i `tests/test_parameters.py`. Stosunek testów do kodu spadnie tylko do około 2,6.
+  - B: Zostawić wszystkie testy. Nic się nie zmienia, a uwaga trafia do raportu jako świadoma decyzja.
+  - Rekomendacja: opcja A, bo przy późniejszej zmianie formularza jest mniej testów do poprawiania, a wykrywanie błędów na próbie się nie pogorszyło. Przegrywa, gdy ważniejsze jest, żeby test wskazywał dokładną przyczynę: część usuwanych testów robi to lepiej niż zbiorcze. Próba nie obejmowała też wszystkich możliwych błędów.
+- **Odpowiedź**: „Usunąć powtórzenia” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: Decyzje właściciela
+
+### P30 — Czy przenieść kod zgłoszeń w Naprawach do osobnego pliku
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), ostatnia z siedmiu decyzji po przeglądzie całej zmiany. Plik, który uruchamia integrację (`custom_components/predictive_regulator/__init__.py`), urósł z 325 do 703 linii. Około 310 z nich to zgłoszenia w Naprawach: starsze o pozycjach instalacji i nowe o ustawieniach. Kod jest zgodny z planem i działa poprawnie, a żadna reguła repo tego nie zabrania. Inne tematy, na przykład ustawienia i model instalacji, mają własne pliki. Czy przenieść zgłoszenia do osobnego pliku?
+- **Opcje**:
+  - A: Przenieść oba rodzaje zgłoszeń do nowego `issues.py`, bez zmiany działania. Plik startu wraca do około 390 linii. Zmienia `__init__.py`, nowy `issues.py`, zdanie w `plan.md` i być może ścieżki w testach.
+  - B: Zostawić. Kod się nie zmienia, a przeniesienie czeka na następną zmianę, która doda zgłoszenia.
+  - Rekomendacja: opcja A, bo w pliku startu zostaje wtedy samo uruchamianie i zatrzymywanie integracji, a następne części regulatora i tak dodadzą kolejne zgłoszenia. Przeniesienia nikt jeszcze nie próbował, a testy zgłoszeń sprawdzają działanie przez HA, więc powinny je wyłapać. Przegrywa, gdy ta zmiana nie ma już rosnąć o przesunięty kod, który utrudni czytanie różnicy.
+- **Odpowiedź**: „Przenieść zgłoszenia” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: Decyzje właściciela
+
+### P31 — Zgoda na zlecenie poprawek po przeglądzie całej zmiany
+
+- **Status**: zamknięte
+- **Krok**: impl-review
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref). Przegląd całej zmiany jest skończony, a właściciel rozstrzygnął wszystkie uwagi. Do poprawy jest osiem rzeczy: nowe uszkodzenie odkrywa zignorowane zgłoszenie; pięć mylących tekstów panelu; wyjątki w kryteriach planu; brakujące zdania w `docs/adr/0003-rejestr-parametrow-pracy.md`; dwa wpisy w `context/foundation/roadmap.md` (sprawdzenie twardych dowiązań przy uruchomieniu i pytanie o inne źródło ciepła, które go nie blokuje); test zmiany nastawy w chwili startu z poprawką komentarza; usunięcie około 218 linii powtórzonych testów; przeniesienie zgłoszeń do `issues.py`. Poprawki robią osobni wykonawcy po kolei: plan poprawek jako nowa faza w `plan.md`, przegląd tego planu, wdrożenie, przegląd samej różnicy. Najwyżej trzy takie rundy. Po wdrożeniu osobny tester sprawdza w panelu testowego HA zmienione teksty i odkrywanie zgłoszenia. Czy uruchomić poprawki w tym zakresie?
+- **Opcje**:
+  - A: Uruchomić. Wykonawcy zmieniają pliki w `custom_components/predictive_regulator/`, `tests/`, `plan.md`, ADR 0003 i roadmapę bez kolejnych pytań w tym zakresie. Każdy commit wymaga osobnej zgody na wiadomość i listę plików, a push nie jest objęty. Sprawa spoza listy wraca jako pytanie.
+  - B: Nie uruchamiać jeszcze, najpierw zmienić listę albo sposób pracy według uwag właściciela.
+  - Rekomendacja: opcja A, bo lista zawiera wyłącznie rzeczy już rozstrzygnięte, a plan i dwa przeglądy pilnują, żeby przeniesienie kodu i zmiana zgłoszeń niczego nie zepsuły. Przegrywa, gdy właściciel woli krótszą drogę bez planu poprawek, kosztem słabszej kontroli.
+- **Odpowiedź**: „Uruchom poprawki” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: petla-poprawek.md: Zgoda na blok zlecenia
+
+### P32 — Czy zignorowane zgłoszenie może wracać, gdy pliku ustawień nie da się zapisać
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), plan poprawek po przeglądzie, pierwsza z trzech decyzji po sprawdzeniu tego planu. Właściciel ustalił, że nowe uszkodzenie ustawień odkrywa zignorowane zgłoszenie w Naprawach, a stare zignorowane nie wraca przy każdym restarcie. Sprawdzenie planu znalazło wyjątek: dysk, który nie przyjmuje zapisu. Przykład: administrator ignoruje zgłoszenie o uszkodzonej wilgotności odniesienia. Integracja nie może zapisać na dysku, że już o tym uszkodzeniu wie, więc przy każdym restarcie znajduje je od nowa i zgłoszenie znów się pokazuje. Na kopii wróciło trzy razy z rzędu (`context/changes/parameter-registry/reviews/plan-review.md`, uwaga F1). Dzieje się tak tylko do naprawy dysku. Czy zgłoszenie może wtedy wracać?
+- **Opcje**:
+  - A: Może wracać. Kod powstaje tak, jak zaplanowano, a wyjątek zostaje opisany w `plan.md`.
+  - B: Nie może. „Ignoruj” kasuje się dopiero po udanym zapisie pliku. Przy takim dysku ukryte zostaje wtedy także nowe uszkodzenie, na przykład granicy bezpieczeństwa. Zmienia `plan.md`, a potem `parameter_store.py` i `tests/test_repairs.py`. Nikt tego nie próbował.
+  - Rekomendacja: opcja A, bo przy zepsutym dysku ważniejsze jest, żeby nowe uszkodzenie było widać, a powracające zgłoszenie samo wskazuje na niezałatwiony problem. Przegrywa, gdy powracające zgłoszenie przeszkadza bardziej niż ryzyko, że nowe uszkodzenie zostanie ukryte.
+- **Odpowiedź**: „Może wracać” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: plan.md: faza 7, krok 3
+
+### P33 — Czy zabezpieczyć zgłoszenie na wypadek zaniku zasilania tuż po starcie HA
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), plan poprawek po przeglądzie, druga z trzech decyzji po sprawdzeniu tego planu. Właściciel ustalił, że nowe uszkodzenie ustawień odkrywa zignorowane zgłoszenie w Naprawach. Sama integracja zapisuje swój plik od razu, ale HA zapisuje listę zgłoszeń dopiero około 3 minut po uruchomieniu. Przykład: administrator zignorował wcześniejsze zgłoszenie. Po starcie HA uszkodzona okazuje się granica bezpieczeństwa i zgłoszenie znów się pokazuje. W ciągu tych 3 minut znika prąd. Po powrocie zasilania zgłoszenie jest znów ukryte, choć granica działa na wartości domyślnej. Odtworzono to na kopii (`context/changes/parameter-registry/reviews/plan-review.md`, uwaga F2). Zwykły restart tego nie powoduje. Ślad zostaje w dzienniku HA i przy polu w formularzu. Czy to zabezpieczyć?
+- **Opcje**:
+  - A: Nie zabezpieczać. Kod powstaje tak, jak zaplanowano, a przypadek zostaje opisany w `plan.md` jako znane ograniczenie.
+  - B: Zabezpieczyć. Każde nowe uszkodzenie dostaje zgłoszenie z nowym identyfikatorem, więc stare „Ignoruj” go nie obejmuje. Dochodzi pole w pliku ustawień i zmienia się zaplanowane rozwiązanie. Zmienia `plan.md`, a potem `parameter_store.py`, `schema.py`, `issues.py`, `const.py` i testy. Nikt tego nie próbował.
+  - Rekomendacja: opcja A, bo muszą się zbiec trzy rzadkie rzeczy: wcześniejsze „Ignoruj”, nowe uszkodzenie i zanik prądu w ciągu 3 minut od startu. Przegrywa, gdy na docelowym sprzęcie prąd często zanika, bo wtedy uszkodzenia plików i szybkie ponowne starty zdarzają się razem.
+- **Odpowiedź**: „Nie zabezpieczać” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: plan.md: faza 7, krok 3
+
+### P34 — Czy poprawić cztery nieścisłe opisy w planie poprawek
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), plan poprawek po przeglądzie, ostatnia z trzech decyzji po sprawdzeniu tego planu. Sprawdzenie znalazło cztery nieścisłe opisy; żaden nie zmienia działania kodu (`context/changes/parameter-registry/reviews/plan-review.md`, uwagi F3–F6). Pierwszy: planowane zdanie w ADR 0003 mówi, że HA zgubi nowe pola przy otwarciu nowszego pliku przez starszą integrację, a na próbie zgubił je dopiero pierwszy zapis integracji. Drugi: planowane zdanie w ADR mówi, że na dysku bez twardych dowiązań zgłoszenie o uszkodzonym pliku przepada od razu, a przepada przy następnym starcie, i ślad zostaje też w odłożonym pliku. Trzeci: tekst zgłoszenia o skrajnej granicy w strefie nie ma w planie pełnego brzmienia i mógłby powiedzieć, że regulator dostroił strefę, choć dostroił dom. Czwarty: tabele reguł i testów w planie nie wymieniają nowego zachowania zignorowanych zgłoszeń, więc przegląd różnicy może je pominąć. Czy poprawić te opisy przed wdrożeniem?
+- **Opcje**:
+  - A: Poprawić wszystkie cztery według brzmień z raportu. Zmienia `plan.md`, a przez niego treść ADR 0003 i jeden tekst panelu.
+  - B: Zostawić. Wdrożenie rusza od razu, ale ADR dostanie dwa niedokładne zdania, a brzmienie tekstu w panelu ustali wykonawca.
+  - Rekomendacja: opcja A, bo to poprawki samego opisu, sprawdzone na próbie, a ADR zostaje na lata. Przegrywa tylko wtedy, gdy ADR ma podawać same zasady, bez wyjaśnienia przyczyn.
+- **Odpowiedź**: „Poprawić opisy” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: plan.md: faza 7, kroki 4 i 6, reguły mapy i pokrycie kryteriów
+
+### P35 — Czy zignorowane zgłoszenie może raz wrócić po usunięciu strefy
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), plan poprawek po przeglądzie, pierwsza z dwóch spraw, które wyszły przy ponownym czytaniu planu. Właściciel ustalił, że nowe uszkodzenie ustawień odkrywa zignorowane zgłoszenie w Naprawach. Jest przypadek, w którym zgłoszenie wróci bez nowej treści. Przykład: administrator zignorował zgłoszenie o uszkodzonej wilgotności odniesienia. Potem usunął strefę, gdy integracja nie działała, a zapisana wartość tej strefy w pliku jest uszkodzona. Przy następnym starcie integracja znajduje to uszkodzenie i zgłoszenie znów się pokazuje, ale wymienia tylko wilgotność, bo usuniętych stref nie pokazuje. Dzieje się to raz, potem wartości usuniętej strefy znikają z pliku (`context/changes/parameter-registry/plan.md`, faza 7, krok 3). Czy tak może zostać?
+- **Opcje**:
+  - A: Może wrócić raz. Kod powstaje tak, jak zaplanowano, a w `plan.md` dochodzi źródło tej decyzji.
+  - B: Nie może. Uszkodzenia usuniętych stref nie odkrywają zgłoszenia. Dochodzi jeden warunek i jeden test. Zmienia `plan.md`, a potem `parameter_store.py` i `tests/test_repairs.py`. Nikt tego nie próbował.
+  - Rekomendacja: opcja A, bo przypadek jest rzadki, zdarza się raz i kończy się tylko ponownym kliknięciem „Ignoruj”. Przegrywa, gdy zignorowane zgłoszenie nigdy nie ma wracać bez nowej treści.
+- **Odpowiedź**: „Może wrócić raz” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: plan.md: faza 7, krok 3
+
+### P36 — Czy poprawić w PRD zdanie o innym źródle ciepła
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), plan poprawek po przeglądzie, ostatnia sprawa przed wdrożeniem. Właściciel ustalił, że pytanie, jak liczyć przekroczenie górnej granicy bezpieczeństwa, gdy strefę grzeje kominek albo słońce, nie blokuje uruchomienia regulatora. Poprawki obejmują już wpis w roadmapie. To samo pytanie stoi też w wymaganiach produktu i nadal mówi „przed uruchomieniem na jego instalacji”, a zaraz potem, że nie blokuje (`context/foundation/prd.md:286`). PRD nie było na zatwierdzonej liście poprawek. Czy poprawić też to zdanie?
+- **Opcje**:
+  - A: Poprawić. Słowa „przed uruchomieniem na jego instalacji” znikają, a zostaje, że pytanie nie blokuje uruchomienia. Dochodzi jeden wpis w `plan.md` i jedno zdanie w `context/foundation/prd.md`.
+  - B: Zostawić. PRD bez zmian, a oba dokumenty mówią o tym innymi słowami.
+  - Rekomendacja: opcja A, bo to jedno zdanie, a ta sama niezgodność w roadmapie właśnie wymagała decyzji właściciela. Wykonawca przeglądu planu radził zostawić, bo PRD ma już dopisek, że pytanie nie blokuje. Opcja A przegrywa, gdy lista poprawek ma pozostać dokładnie taka, jak zatwierdzona.
+- **Odpowiedź**: „Poprawić PRD” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: plan.md: faza 7, krok 7
+
+### P37 — Czy opisać w ADR, że nowe uszkodzenie znów pokazuje zignorowane zgłoszenie
+
+- **Status**: zamknięte
+- **Krok**: fix-loop
+- **Rodzaj**: decyzja
+- **Praca w toku**: tester-p7: sprawdza poprawki w panelu testowego HA; odpowiedź zmienia najwyżej treść ADR 0003, a nie kod ani teksty, które sprawdza tester
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), poprawki po przeglądzie, jedyna uwaga z przeglądu samej różnicy. Właściciel ustalił, że nowe uszkodzenie ustawień znów pokazuje zgłoszenie, które administrator zignorował. Kod już tak działa. Decyzja architektoniczna o ustawieniach nic o tym nie mówi (`docs/adr/0003-rejestr-parametrow-pracy.md`, punkt 14), a wcześniejsza, o konfiguracji instalacji, mówi, że zignorowanie trwa do następnego przeładowania (`docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md:64`). Przykład skutku: dysk nie przyjmuje zapisu, więc zignorowane zgłoszenie wraca po każdym uruchomieniu HA. Kto sprawdzi to w ADR, uzna przyjęte zachowanie za błąd. Czy to dopisać?
+- **Opcje**:
+  - A: Dopisać w ADR 0003 zachowanie i trzy przyjęte ograniczenia: dysk bez zapisu, zanik zasilania tuż po starcie i usuniętą strefę. To trzy albo cztery zdania w jednym pliku.
+  - B: Nie dopisywać. Po archiwizacji zmiany decyzję widać tylko w planie, w opisie funkcji w kodzie i w testach.
+  - Rekomendacja: opcja A, bo to decyzja właściciela ze skutkami, które administrator zobaczy. Przegrywa, gdy ADR ma zawierać tylko główne zasady.
+- **Odpowiedź**: „Dopisać do ADR” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: docs/adr/0003-rejestr-parametrow-pracy.md: punkt 14 i Konsekwencje
+
+### P38 — Commit poprawek po przeglądzie całej zmiany
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), poprawki po przeglądzie całej zmiany są gotowe. Osobny przegląd różnicy nie zostawił otwartych uwag. Lint, format, typy i 1013 testów są zielone dla tych samych plików. Test w panelu testowego HA potwierdził pięć kryteriów: zignorowane zgłoszenie o uszkodzonym ustawieniu i o odtworzonym pliku zostaje ukryte po zwykłym restarcie i wraca po nowym uszkodzeniu, nowe teksty stoją we właściwych miejscach, a menu strefy podaje jej nazwę. W panelu nie sprawdzano dysku, który nie przyjmuje zapisu; pilnują tego tylko testy. Commit obejmuje też sześć drobnych poprawek, które wgrał sam przegląd. Czy zacommitować to na lokalnej gałęzi `main`, bez wypychania, z wiadomością i plikami podanymi niżej?
+  Wiadomość:
+  `fix(parameter-registry): Fix the findings of the review of the whole change (p7)`
+  (pusta linia)
+  `- Show an ignored issue of the parameters again when a start finds new damage`
+  `- Give a value on an outermost limit a text that does not ask to widen the range`
+  `- Correct the texts of a damaged value of a zone, of a replaced file and of a zone out of range`
+  `- Name the zone in the menu of its groups`
+  `- Move the repair issues from the setup module to issues.py`
+  `- Quote the text of a damaged file in the log, so that it starts no line of its own`
+  `- Add tests of a setpoint changed during the start, of the list of zones and of zone values`
+  `- Remove tests that repeat others`
+  `- Record the accepted behaviour in ADR 0003 and settle the open question in the roadmap and the PRD`
+  `- Record the review of the whole change, its decisions and the manual test`
+  Pliki: w `custom_components/predictive_regulator/`: `__init__.py`, `config_flow.py`, `const.py`, `issues.py` (nowy), `parameter_store.py`, `registry.py`, `schema.py`, `translations/en.json`; w `tests/`: `test_init.py`, `test_package.py`, `test_parameter_flow.py`, `test_parameters.py`, `test_repairs.py`; `docs/adr/0003-rejestr-parametrow-pracy.md`, `context/foundation/prd.md`, `context/foundation/roadmap.md`; w `context/changes/parameter-registry/`: `plan.md`, `orkiestrator.md`, `pytania.md`, `petla-poprawek.md`, `reviews/impl-review.md`, `reviews/plan-review.md`, `evidence/wyniki-weryfikacji.jsonl`, `evidence/manual-panel-test-phase7-2026-12-24.md`, 4 logi `evidence/wynik-impl-review-*20261224*.log` i 9 logów `evidence/wynik-implement-p7*.log`.
+- **Opcje**:
+  - A: Zacommitować tę treść i te pliki na lokalnej gałęzi `main`, bez push, i przejść do samoprzeglądu całej gałęzi, ostatniego kroku przed wypchnięciem.
+  - B: Nie commitować jeszcze, najpierw poprawić wiadomość, listę plików, teksty albo kod według uwag właściciela.
+  - Rekomendacja: opcja A, bo poprawki są sprawdzone, a samoprzegląd ocenia zamknięte commity. Przegrywa, gdy właściciel chce najpierw sam obejrzeć teksty w testowym HA albo przeczytać kod.
+- **Odpowiedź**: „Zacommituj lokalnie” (opcja A), zaraz potem „stop”: zgoda wycofana przed commitem, zapytać od nowa
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: —
+
+### P39 — Commit poprawek po przeglądzie całej zmiany, ponowne pytanie
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `parameter-registry` (ustawienia pracy regulatora dla domu i stref), poprawki po przeglądzie całej zmiany są gotowe, ale niezacommitowane. Pierwszą zgodę na ten commit właściciel wycofał słowem „stop”, więc pytanie pada od nowa. Wznowienie sprawdziło, że kod, testy i dokumenty są dokładnie w stanie z tamtej chwili, a commita nie ma. Lint, format, typy i 1013 testów były zielone; po nich zmienił się tylko opis w ADR 0003. Pięć kryteriów potwierdził test w panelu testowego HA. W panelu nie sprawdzano dysku, który nie przyjmuje zapisu; pilnują tego tylko testy. Czy zacommitować poprawki na lokalnej gałęzi `main`, bez wypychania, z wiadomością i plikami podanymi niżej?
+  Wiadomość:
+  `fix(parameter-registry): Fix the findings of the review of the whole change (p7)`
+  (pusta linia)
+  `- Show an ignored issue of the parameters again when a start finds new damage`
+  `- Give a value on an outermost limit a text that does not ask to widen the range`
+  `- Correct the texts of a damaged value of a zone, of a replaced file and of a zone out of range`
+  `- Name the zone in the menu of its groups`
+  `- Move the repair issues from the setup module to issues.py`
+  `- Quote the text of a damaged file in the log, so that it starts no line of its own`
+  `- Add tests of a setpoint changed during the start, of the list of zones and of zone values`
+  `- Remove tests that repeat others`
+  `- Record the accepted behaviour in ADR 0003 and settle the open question in the roadmap and the PRD`
+  `- Record the review of the whole change, its decisions and the manual test`
+  Pliki: w `custom_components/predictive_regulator/`: `__init__.py`, `config_flow.py`, `const.py`, `issues.py` (nowy), `parameter_store.py`, `registry.py`, `schema.py`, `translations/en.json`; w `tests/`: `test_init.py`, `test_package.py`, `test_parameter_flow.py`, `test_parameters.py`, `test_repairs.py`; `docs/adr/0003-rejestr-parametrow-pracy.md`, `context/foundation/prd.md`, `context/foundation/roadmap.md`; w `context/changes/parameter-registry/`: `plan.md`, `orkiestrator.md`, `pytania.md`, `petla-poprawek.md`, `reviews/impl-review.md`, `reviews/plan-review.md`, `evidence/wyniki-weryfikacji.jsonl`, `evidence/manual-panel-test-phase7-2026-12-24.md`, 4 logi `evidence/wynik-impl-review-*20261224*.log` i 9 logów `evidence/wynik-implement-p7*.log`.
+- **Opcje**:
+  - A: Zacommitować tę treść i te pliki na lokalnej gałęzi `main`, bez push, i przejść do samoprzeglądu całej gałęzi, ostatniego kroku przed wypchnięciem.
+  - B: Nie commitować jeszcze, najpierw poprawić wiadomość, listę plików, teksty albo kod według uwag właściciela.
+  - Rekomendacja: opcja A, bo poprawki są sprawdzone, a samoprzegląd ocenia zamknięte commity. Commit jest lokalny, więc da się go jeszcze poprawić przed wypchnięciem. Przegrywa, gdy „stop” wynikał z zastrzeżeń do treści albo kodu.
+- **Odpowiedź**: „zacommituj lokalnie na main” (opcja A)
+- **Data**: 2026-12-24 zadano, 2026-12-24 odpowiedziano
+- **Zapisano w**: —

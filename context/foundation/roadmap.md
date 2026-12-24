@@ -3,7 +3,7 @@ project: "Predykcyjny Regulator Temperatury"
 version: 1
 status: draft
 created: 2026-11-29
-updated: 2026-12-23
+updated: 2026-12-24
 prd_version: 1
 main_goal: other  # kanban bez terminu: kolejność wyznaczają zależności i bezpieczeństwo zaworów
 top_blocker: decisions
@@ -289,6 +289,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Wartości tymczasowe z sekcji „Parametry pracy” w PRD (m.in. górna granica bezpieczeństwa, minimalne czasy pracy, limit zmian zaworu, odstęp cyklu) muszą być potwierdzone przed pierwszym ruchem prawdziwego zaworu. — Owner: właściciel. Block: yes.
   - Jak liczyć kryterium „ani razu powyżej górnej granicy bezpieczeństwa”, gdy strefę ogrzewa inne źródło ciepła przy zamkniętym zaworze (pytanie otwarte nr 24). — Owner: właściciel. Block: no.
+  - Czy dysk docelowego sprzętu obsługuje twarde dowiązania? Bez nich zgłoszenie o uszkodzonym pliku ustawień przepada przy następnym starcie, gdy do tego czasu nie uda się zapisać nowego. Sprawdza się to na tym sprzęcie przy uruchomieniu. — Owner: właściciel. Block: no.
   - Czy lista kawałków wymaganych przed uruchomieniem (wyżej w Prerequisites) jest kompletna i nie za szeroka? — Owner: właściciel. Block: no.
 - **Risk:** Jedyny kawałek, który dotyka prawdziwych zaworów. Stoi po wszystkich zabezpieczeniach; stare automatyzacje działają do tego momentu i nigdy nie sterują zaworami równocześnie z regulatorem.
 - **Status:** blocked
@@ -400,7 +401,7 @@ Nowe, z tej roadmapy:
 
 Z PRD, dopisane 2026-12-23:
 
-24. **Kryterium górnej granicy bezpieczeństwa przy innym źródle ciepła:** jak liczyć „ani razu powyżej granicy”, gdy strefę ogrzewa kominek albo słońce przy zamkniętym zaworze. — Owner: właściciel. Block: —, do rozstrzygnięcia przed `S-14`.
+24. **Kryterium górnej granicy bezpieczeństwa przy innym źródle ciepła:** jak liczyć „ani razu powyżej granicy”, gdy strefę ogrzewa kominek albo słońce przy zamkniętym zaworze. — Owner: właściciel. Block: no. Nie blokuje `S-14` (decyzja właściciela z 2026-12-24).
 
 ## Parked
 

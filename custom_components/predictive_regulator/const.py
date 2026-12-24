@@ -40,8 +40,15 @@ ISSUE_UNNAMED_ITEM: Final = "no name"
 
 # Their own prefix, so neither cleanup drops the issues of the other kind.
 ISSUE_PARAMETER_PREFIX: Final = "parameter_"
+# The one issue of the damaged positions and the one of a replaced file. The reading of
+# the file deletes them on new damage, so that an ignored one is shown again.
+ISSUE_ID_DAMAGED: Final = f"{ISSUE_PARAMETER_PREFIX}damaged"
+ISSUE_ID_REBUILT: Final = f"{ISSUE_PARAMETER_PREFIX}rebuilt"
 # A learned value on a bound of its range: the prefix and the value of registry.Part.
 ISSUE_REACHED_PREFIX: Final = "reached_"
+# The same on a bound that is an outermost limit of the catalog, which no range passes.
+ISSUE_REACHED_LOWEST: Final = f"{ISSUE_REACHED_PREFIX}lowest"
+ISSUE_REACHED_HIGHEST: Final = f"{ISSUE_REACHED_PREFIX}highest"
 # The key of an issue about a zone ends with this.
 ISSUE_ZONE_SUFFIX: Final = "_zone"
 ISSUE_DAMAGED_PARAMETERS: Final = "damaged_parameters"
@@ -54,6 +61,8 @@ ISSUE_REBUILT_REGISTRY: Final = "rebuilt_registry"
 PLACED_PARAMETER_ISSUES: Final = (
     "reached_lower",
     "reached_upper",
+    ISSUE_REACHED_LOWEST,
+    ISSUE_REACHED_HIGHEST,
     "out_of_range",
     "safety_not_above_setpoint",
     "mass_shorter_than_pulse",
@@ -150,6 +159,8 @@ ABORT_ALREADY_CONFIGURED: Final = "already_configured"
 ERROR_NOT_ON_STEP: Final = "not_on_step"
 # A stored value is invalid and not in use.
 ERROR_INVALID_STORED_VALUE: Final = "invalid_stored_value"
+# The same at a field of a parameter of a zone, which is shown empty.
+ERROR_INVALID_STORED_ZONE_VALUE: Final = "invalid_stored_zone_value"
 # A field is refused, but its reason names another number or zone than an error of the
 # same kind shown already. The texts of a form share their placeholders.
 ERROR_REFUSED_TOO: Final = "refused_too"
@@ -162,7 +173,7 @@ ERROR_SETPOINT_NOT_BELOW_ZONE_LIMIT: Final = "setpoint_not_below_zone_safety_lim
 # that leaves a value out are one rule shown at two kinds of field.
 ERROR_VALUE_OUT_OF_RANGE: Final = "value_out_of_range"
 ERROR_RANGE_EXCLUDES_VALUE: Final = "range_excludes_value"
-# The key of an error of a zone, shown by the form of the home, ends with this.
+# The key of an error of a parameter whose text names a zone ends with this.
 ERROR_ZONE_SUFFIX: Final = "_zone"
 # The key of an error of a range that would move a learned value begins with this. The
 # moved value then breaks the rule named by the rest of the key.
@@ -178,6 +189,7 @@ ZONE_PARAMETER_ERRORS: Final = (
 OPTIONS_ERRORS: Final = (
     ERROR_NOT_ON_STEP,
     ERROR_INVALID_STORED_VALUE,
+    ERROR_INVALID_STORED_ZONE_VALUE,
     ERROR_REFUSED_TOO,
     ERROR_SETPOINT_NOT_BELOW_LIMIT,
     ERROR_SETPOINT_NOT_BELOW_ZONE_LIMIT,

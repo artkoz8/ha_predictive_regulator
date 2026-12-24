@@ -5,21 +5,21 @@
 - **Status**: rozpoczęty
 - **Wejście**: zmiana
 - **Etap**: od-planu
-- **Postęp**: faza 6 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit p6, impl-review, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
+- **Postęp**: faza 7 z 7 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: commit poprawek, pre-mr, gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: `origin/main` (9ba99763ef962d6615c78b7cd659ffd423aa8605)
-- **Drzewo przy zapisie**: c6871807d3ca33001ba207067abd67000731f982
-- **HEAD przy zapisie**: 99fcaaddd3f2e08e118c4c5e7b0bd7010da56a2b
-- **Drzewo przed fazą**: b24ae7406aa636d159a2b09a1ea949040857c320
+- **Drzewo przy zapisie**: fa56d8bf6570b580c2aca0b218b6aceb8d257d1c
+- **HEAD przy zapisie**: 91ee002eb9076d5d064412d364c528191a6db288
+- **Drzewo przed fazą**: 790446e745aeeee5a3097c05bbecf9c473c471c8
 - **Opis MR zapisany**: —
 - **Repo zmiany**: —
 - **Cechy repo**: —
 
 ## Notatki do wznowienia
 
-Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P23), uwagi z przeglądów w `reviews/`.
+Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela są w `pytania.md` (P1–P39), uwagi z przeglądów w `reviews/`.
 
-- **NASTĘPNY KROK: commit fazy 6 po odpowiedzi na P23**, wiadomość i pliki stoją w P23. Po „tak” zlecić commit wykonawcy (`faza.py zamknij --faza 6 …`), potem przegląd całości (impl-review), a po nim samoprzegląd (pre-mr).
+- **Do samoprzeglądu:** reguły uczenia, wersji z historią i przeniesienia offsetu (N3, N5, N7) nie miały osobnego przebiegu w przeglądzie całości.
 - **Test ręczny fazy 6** zrobiony: `evidence/manual-panel-test-phase6-2026-12-24.md`. Testowe HA przywrócone, ma kod fazy 6 w pamięci. Kopia `.dev/ha-dev/config.bak-p6-2026-12-24`.
 - **Do przeglądu całości z fazy 6:** teksty zgłoszeń każą wybrać „Configure”, a polski panel pokazuje ikonę z etykietą „Konfiguruj”; pomocnik czytający nazwy z tłumaczeń formularzy i cały kod zgłoszeń stoją w `__init__.py`, który urósł o około 250 linii.
 - **Test ręczny fazy 5** zrobiony: `evidence/manual-panel-test-phase5-2026-12-23.md`. Testowe HA przywrócone, ma kod fazy 5 w pamięci. Kopia `.dev/ha-dev/config.bak-p5-2026-12-23`.
@@ -101,3 +101,35 @@ Ustalenia, których nie ma w planie ani w raportach. Odpowiedzi właściciela s�
 | 2026-12-24 00:39 | implement p6 | ukończony | c6871807 | 99fcaadd | Krok ręczny 6.4 `[x]`, raport w `evidence/manual-panel-test-phase6-2026-12-24.md`, sesja sprawdziła dzienniki i pliki testowego HA |
 | 2026-12-24 00:39 | commit | czeka na właściciela: P23 | c6871807 | 99fcaadd | Commit fazy 6; `tag: brak reguły tagowania w repo` |
 | 2026-12-24 07:05 | commit | rozpoczęty | c6871807 | 99fcaadd | Zgoda właściciela na treść i pliki (P23) |
+| 2026-12-24 07:06 | commit | ukończony | c6871807 | 91ee002e | Commit fazy 6: 91ee002, lokalnie, bez push i bez tagu |
+| 2026-12-24 07:06 | impl-review | rozpoczęty | c6871807 | 91ee002e | Pełny przegląd całego planu, zakres 9ba9976..91ee002; fazy 5 i 6 bez wcześniejszego przeglądu |
+| 2026-12-24 08:26 | impl-review | czeka na właściciela: P24 | 790446e7 | 91ee002e | `reviews/impl-review.md`: 0 krytycznych, 7 ważnych, 10 drobnych; 6 poprawionych, 11 do decyzji właściciela w 6 pytaniach, zadawanych po jednym. Sesja sprawdziła: lint, format, typy, 1010 testów i hassfest zielone; wyzwalacze: 0 trafień |
+| 2026-12-24 08:42 | impl-review | czeka na właściciela: P25 | 790446e7 | 91ee002e | P24 rozstrzygnięte: nowe uszkodzenie odkrywa zignorowane zgłoszenie. Poprawki po zebraniu wszystkich decyzji |
+| 2026-12-24 08:44 | impl-review | czeka na właściciela: P26 | 790446e7 | 91ee002e | P25 rozstrzygnięte: poprawić pięć mylących tekstów panelu; miejsce błędu przy jednej granicy i słowo „Configure” zostają |
+| 2026-12-24 08:47 | impl-review | czeka na właściciela: P27 | 790446e7 | 91ee002e | P26 rozstrzygnięte: przyjęte wyjątki dopisać do planu i ADR 0003, a sprawdzenie twardych dowiązań do roadmapy przy S-14 |
+| 2026-12-24 08:50 | impl-review | czeka na właściciela: P28 | 790446e7 | 91ee002e | P27 rozstrzygnięte: pytanie o przegrzanie przez inne źródło ciepła nie blokuje uruchomienia; poprawić wpis na liście pytań otwartych roadmapy |
+| 2026-12-24 08:51 | impl-review | czeka na właściciela: P29 | 790446e7 | 91ee002e | P28 rozstrzygnięte: dopisać test zmiany nastawy w chwili startu i poprawić komentarz w const.py |
+| 2026-12-24 10:12 | impl-review | czeka na właściciela: P30 | 790446e7 | 91ee002e | P29 rozstrzygnięte: usunąć około 218 linii powtórzonych testów, bez trzech testów formularza strefy |
+| 2026-12-24 10:43 | impl-review | czeka na właściciela: P31 | 790446e7 | 91ee002e | P30 rozstrzygnięte: przenieść oba rodzaje zgłoszeń do issues.py. Wszystkie uwagi rozstrzygnięte, pytanie o zgodę na blok zlecenia poprawek |
+| 2026-12-24 10:50 | impl-review | ukończony | 790446e7 | 91ee002e | Wszystkie uwagi rozstrzygnięte (P24–P30), decyzje w `petla-poprawek.md` |
+| 2026-12-24 10:50 | fix-loop | rozpoczęty | 790446e7 | 91ee002e | Zgoda na blok zlecenia (P31). Runda 1: plan poprawek zlecony wykonawcy (DM-8), baza delty 790446e7 |
+| 2026-12-24 11:03 | fix-loop | rozpoczęty | 790446e7 | 91ee002e | Runda 1: plan poprawek gotowy (faza 7 w `plan.md`), bez pytań; przegląd planu zlecony świeżemu wykonawcy (DM-5) |
+| 2026-12-24 11:20 | fix-loop | czeka na właściciela: P32 | 790446e7 | 91ee002e | Runda 1: `reviews/plan-review.md` REVISE, 0 krytycznych, 2 ważne, 5 drobnych; 1 poprawiona, 6 do właściciela w 3 pytaniach |
+| 2026-12-24 11:24 | fix-loop | czeka na właściciela: P33 | 790446e7 | 91ee002e | P32 rozstrzygnięte: przy pliku, którego nie da się zapisać, zignorowane zgłoszenie może wracać; opisać w planie |
+| 2026-12-24 11:30 | fix-loop | czeka na właściciela: P34 | 790446e7 | 91ee002e | P33 rozstrzygnięte: zaniku zasilania tuż po starcie nie zabezpieczamy; opisać w planie jako znane ograniczenie |
+| 2026-12-24 11:35 | fix-loop | rozpoczęty | 790446e7 | 91ee002e | P34 rozstrzygnięte: poprawić cztery nieścisłe opisy (F3–F6 przeglądu planu). Wpisanie P32–P34 do planu zlecone wykonawcy przeglądu planu |
+| 2026-12-24 11:42 | fix-loop | czeka na właściciela: P35 | 790446e7 | 91ee002e | Runda 1: P32–P34 w planie, werdykt SOUND po poprawkach; dwie nowe drobne sprawy do właściciela (F11, F12) |
+| 2026-12-24 11:43 | fix-loop | czeka na właściciela: P36 | 790446e7 | 91ee002e | P35 rozstrzygnięte: zignorowane zgłoszenie może raz wrócić po usunięciu strefy |
+| 2026-12-24 11:52 | fix-loop | rozpoczęty | 790446e7 | 91ee002e | P36 rozstrzygnięte: poprawić też zdanie w PRD o innym źródle ciepła. Wpisanie P35 i P36 do planu zlecone wykonawcy przeglądu planu |
+| 2026-12-24 11:52 | fix-loop | rozpoczęty | 790446e7 | 91ee002e | Runda 1: przegląd planu zamknięty (12 uwag FIXED, SOUND), wdrożenie fazy 7 zlecone wykonawcy (DM-3), baza delty 790446e7 |
+| 2026-12-24 12:05 | fix-loop | rozpoczęty | a8e868c1 | 91ee002e | Runda 1: faza 7 wdrożona, wiersze 7.1–7.8 `[x]`. Sesja sprawdziła: lint, format, typy, 1013 testów i hassfest zielone; wyzwalacze: 0 trafień. Przegląd delty 790446e7..a8e868c1 zlecony świeżemu wykonawcy (DM-5) |
+| 2026-12-24 12:14 | fix-loop | czeka na właściciela: P37 | 78fb0f13 | 91ee002e | Runda 1: przegląd delty bez uwag blokujących i ważnych, jedna drobna do właściciela (F18, ADR 0003). Sesja sprawdziła: lint, format, typy i 1013 testów zielone. Kroki ręczne 7.9–7.13 zlecone osobnemu testerowi (DM-2), raport w `evidence/manual-panel-test-phase7-2026-12-24.md` |
+| 2026-12-24 12:16 | fix-loop | rozpoczęty | 78fb0f13 | 91ee002e | P37 rozstrzygnięte: opisać w ADR 0003 powrót zignorowanego zgłoszenia i trzy ograniczenia. Edycja jednego dokumentu zlecona wykonawcy wdrożenia, potem przegląd tej różnicy |
+| 2026-12-24 12:18 | fix-loop | ukończony | fa56d8bf | 91ee002e | Koniec: brak uwag, po rundzie 1. F18 dopisane do ADR 0003 i sprawdzone przez innego wykonawcę |
+| 2026-12-24 12:18 | implement p7 | rozpoczęty | fa56d8bf | 91ee002e | Kroki ręczne 7.9–7.13 w toku u testera |
+| 2026-12-24 12:23 | implement p7 | ukończony | fa56d8bf | 91ee002e | Kroki ręczne 7.9–7.13 `[x]`, raport w `evidence/manual-panel-test-phase7-2026-12-24.md`, sesja sprawdziła rejestr zgłoszeń i dzienniki z etapów |
+| 2026-12-24 12:23 | commit | czeka na właściciela: P38 | fa56d8bf | 91ee002e | Commit fazy 7 i sześciu poprawek z przeglądu; `tag: brak reguły tagowania w repo` |
+| 2026-12-24 12:25 | commit | rozpoczęty | fa56d8bf | 91ee002e | Zgoda właściciela na treść i pliki (P38) |
+| 2026-12-24 12:25 | commit | rozpoczęty | fa56d8bf | 91ee002e | Wstrzymany przez właściciela przed wykonaniem; commita nie ma, HEAD bez zmian |
+| 2026-12-24 12:28 | commit | czeka na właściciela: P39 | fa56d8bf | 91ee002e | Nowa sesja. Drzewo i HEAD zgodne z zapisem. Pytanie o commit fazy 7 zadane od nowa po wycofaniu zgody z P38 |
+| 2026-12-24 12:44 | commit | rozpoczęty | fa56d8bf | 91ee002e | Zgoda właściciela na treść i pliki (P39) |

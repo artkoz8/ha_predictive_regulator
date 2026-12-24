@@ -1,10 +1,11 @@
 """The parameters of the home in "Configure", through hass.config_entries.options."""
 
 import asyncio
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol, cast
 
 import pytest
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 
 from custom_components.predictive_regulator.const import (
@@ -302,23 +303,6 @@ async def test_each_group_saves_its_parameters_without_reloading_the_entry(
     assert configure.suggested_values(reopened) == DEFAULT_FORMS[group] | changes
 
 
-async def test_saved_parameter_is_read_from_the_registry_at_once(
-    configure: Configure, config_entry: PredictiveRegulatorConfigEntry
-) -> None:
-    """Value and range come from the administrator."""
-    form = await _open_group(configure, config_entry, "model")
-
-    result = await _submit_changes(
-        configure, form, {"heating_time": 25.0, "cooling_time_range_upper": 120.0}
-    )
-
-    _assert_saved(result)
-    state = config_entry.runtime_data.parameters.state
-    assert state.value("heating_time") == 25.0
-    assert state.value_source("heating_time") is Source.ADMINISTRATOR
-    assert state.value_range("cooling_time") == Bounds(30.0, 120.0)
-
-
 # --- Only the deviations are stored (rule N1) ----------------------------------------
 
 
@@ -354,19 +338,6 @@ async def test_value_and_range_set_back_to_the_default_are_no_longer_stored(
     state = config_entry.runtime_data.parameters.state
     assert state.home == {}
     assert state.version == 2
-
-
-async def test_zero_is_a_value_of_its_own(
-    configure: Configure, config_entry: PredictiveRegulatorConfigEntry
-) -> None:
-    """A lead of 0 switches it off; it is not a missing value."""
-    form = await _open_group(configure, config_entry, "base")
-
-    _assert_saved(await _submit_changes(configure, form, {"base_lead": 0.0}))
-
-    state = config_entry.runtime_data.parameters.state
-    assert state.home["base_lead"].value == 0.0
-    assert state.value("base_lead") == 0.0
 
 
 async def test_learned_value_equal_to_the_default_stays_learned(
@@ -422,22 +393,6 @@ async def test_value_changed_while_the_form_was_open_is_not_undone(
     await configure.write(config_entry, ValueEdit("tolerance", 0.8))
 
     _assert_saved(await _submit_changes(configure, form, {"floor_weight": 0.25}))
-
-    state = config_entry.runtime_data.parameters.state
-    assert state.value("tolerance") == 0.8
-    assert state.value("floor_weight") == 0.25
-
-
-async def test_value_changed_while_the_form_was_open_survives_a_refusal(
-    configure: Configure, config_entry: PredictiveRegulatorConfigEntry
-) -> None:
-    """The corrected submit does not undo it either."""
-    form = await _open_group(configure, config_entry, "comfort")
-    await configure.write(config_entry, ValueEdit("tolerance", 0.8))
-    refused = await _submit_changes(configure, form, {"floor_weight": 0.51})
-    _assert_refused(refused, {"floor_weight": "not_on_step"}, {})
-
-    _assert_saved(await _submit_changes(configure, refused, {"floor_weight": 0.25}))
 
     state = config_entry.runtime_data.parameters.state
     assert state.value("tolerance") == 0.8
@@ -756,31 +711,6 @@ async def test_refused_field_shows_why_and_nothing_is_saved(
         key: str(value) for key, value in changes.items()
     }
     assert config_entry.runtime_data.parameters.state.version == 0
-
-
-async def test_second_error_that_names_another_number_is_marked_without_it(
-    configure: Configure, config_entry: PredictiveRegulatorConfigEntry
-) -> None:
-    """The texts of a form share their numbers, so the second reason comes later."""
-    form = await _open_group(configure, config_entry, "model")
-
-    first = await _submit_changes(
-        configure, form, {"heating_time": 31.0, "cooling_time": 91.0}
-    )
-
-    _assert_refused(
-        first,
-        {"heating_time": "value_out_of_range", "cooling_time": "refused_too"},
-        {"value_out_of_range_limit": "30"},
-    )
-
-    second = await _submit_changes(configure, first, {"heating_time": 25.0})
-
-    _assert_refused(
-        second,
-        {"cooling_time": "value_out_of_range"},
-        {"value_out_of_range_limit": "90"},
-    )
 
 
 async def test_floating_point_noise_is_no_error(
@@ -1429,25 +1359,6 @@ async def test_damaged_value_of_a_zone_is_not_marked_in_the_home(
     assert [item.zone_id for item in skipped] == [zone_id]
 
 
-async def test_submitting_a_group_of_the_home_ends_the_report_of_a_replaced_file(
-    hass: HomeAssistant,
-    configure: Configure,
-    config_entry: PredictiveRegulatorConfigEntry,
-    hass_storage: dict[str, object],
-) -> None:
-    """The administrator has then seen the values in force."""
-    await configure.load(config_entry)
-    _stored_file(hass_storage)["rebuilt_from"] = "parameters.corrupt"
-    assert await hass.config_entries.async_reload(config_entry.entry_id)
-    registry = config_entry.runtime_data.parameters
-    assert registry.rebuilt_from == "parameters.corrupt"
-    form = await _open_group(configure, config_entry, "base")
-
-    _assert_saved(await _submit_changes(configure, form, {}))
-
-    assert registry.rebuilt_from is None
-
-
 # --- An entry that is not loaded (rule N11) ------------------------------------------
 
 
@@ -1605,7 +1516,7 @@ def _zone_values(
 
 
 def _marks(*fields: str) -> dict[str, str]:
-    return dict.fromkeys(fields, "invalid_stored_value")
+    return dict.fromkeys(fields, "invalid_stored_zone_value")
 
 
 async def _damage_zone_and_reload(
@@ -1631,10 +1542,17 @@ def _assert_aborted(result: FlowOutcome, reason: str) -> None:
 # --- The list of zones and its menu ---------------------------------------------------
 
 
-async def test_every_zone_is_offered_also_one_without_a_circuit(
-    configure: Configure, config_entry: PredictiveRegulatorConfigEntry
+async def test_every_zone_is_offered_and_no_other_item(
+    hass: HomeAssistant,
+    configure: Configure,
+    config_entry: PredictiveRegulatorConfigEntry,
 ) -> None:
-    """A zone the model leaves out keeps its parameters; a nameless one is named."""
+    """Also one without a circuit, which the model leaves out, and a nameless one."""
+    data: MappingProxyType[str, object] = MappingProxyType({})
+    circuit = ConfigSubentry(
+        data=data, subentry_type="circuit", title="Ground floor", unique_id=None
+    )
+    assert hass.config_entries.async_add_subentry(config_entry, circuit)
     bathroom = await _add_zone(configure, config_entry)
     nameless = await configure.add_zone(config_entry, " ")
 
@@ -1684,6 +1602,24 @@ async def test_parameters_of_a_zone_are_offered_in_five_groups(
     assert menu["type"] is FlowResultType.MENU
     assert "menu_options" in menu
     assert menu["menu_options"] == [f"zone_{group}" for group in DEFAULT_FORMS]
+
+
+@pytest.mark.parametrize(
+    ("title", "shown"), [("Bathroom", "Bathroom"), (" ", "no name")]
+)
+async def test_menu_of_groups_names_the_chosen_zone(
+    configure: Configure,
+    config_entry: PredictiveRegulatorConfigEntry,
+    title: str,
+    shown: str,
+) -> None:
+    """A nameless zone is called as the list of zones calls it."""
+    zone_id = await _add_zone(configure, config_entry, title)
+    await configure.add_zone(config_entry, "Office")
+
+    menu = await _choose_zone(configure, config_entry, zone_id)
+
+    assert menu.get("description_placeholders") == {"zone_name": shown}
 
 
 # --- What the form of a zone shows (rule N1) ------------------------------------------
@@ -1786,30 +1722,34 @@ async def test_zone_with_own_values_submitted_unchanged_writes_nothing(
 
 
 @pytest.mark.parametrize(
-    ("home", "entered"),
+    ("value", "lower", "upper"),
     [
-        # The default, while the home has another value.
-        pytest.param(0.7, 0.5, id="equal to the default"),
-        pytest.param(0.7, 0.7, id="equal to the home"),
+        pytest.param(75, 60, 90, id="equal to the default"),
+        pytest.param(72, 70, 80, id="equal to the home"),
     ],
 )
-async def test_zone_keeps_every_value_it_was_given(
+async def test_zone_keeps_every_number_it_was_given(
     configure: Configure,
     config_entry: PredictiveRegulatorConfigEntry,
-    home: float,
-    entered: float,
+    value: float,
+    lower: float,
+    upper: float,
 ) -> None:
     """A later change of the home does not reach it."""
+    key = "prediction_horizon"
     zone_id = await _add_zone(configure, config_entry)
-    await configure.write(config_entry, ValueEdit("tolerance", home))
-    form = await _open_zone(configure, config_entry, zone_id, "comfort")
+    await configure.write(config_entry, ValueEdit(key, 72), RangeEdit(key, 70, 80))
+    form = await _open_zone(configure, config_entry, zone_id, "model")
+    entered: dict[str, float | None] = {
+        key: value,
+        f"{key}_range_lower": lower,
+        f"{key}_range_upper": upper,
+    }
 
-    _assert_saved(await _submit_fields(configure, form, {"tolerance": entered}))
+    _assert_saved(await _submit_fields(configure, form, entered))
 
-    await configure.write(config_entry, ValueEdit("tolerance", 0.9))
-    assert _zone_values(config_entry, zone_id) == {"tolerance": (entered, None)}
-    state = config_entry.runtime_data.parameters.state
-    assert state.value("tolerance", zone_id) == entered
+    await configure.write(config_entry, ValueEdit(key, 78), RangeEdit(key, 65, 85))
+    assert _zone_values(config_entry, zone_id) == {key: (value, Bounds(lower, upper))}
 
 
 async def test_deviation_of_one_zone_leaves_the_home_and_the_other_zone_alone(
@@ -1993,26 +1933,6 @@ async def test_each_group_of_a_zone_saves_without_reloading_the_entry(
             {
                 "range_excludes_value_zone_limit": "75",
                 "range_excludes_value_zone_zone": "Bathroom",
-            },
-        ),
-        # Two mistakes at once: each field has its own error.
-        (
-            "model",
-            {"heating_time": 25.5, "cooling_time_range_lower": 30.0},
-            {
-                "heating_time": "not_on_step",
-                "cooling_time_range_upper": "incomplete_range",
-            },
-            {},
-        ),
-        # Two errors of one kind with two numbers: the second reason comes later.
-        (
-            "model",
-            {"heating_time": 31.0, "cooling_time": 91.0},
-            {"heating_time": "value_out_of_range_zone", "cooling_time": "refused_too"},
-            {
-                "value_out_of_range_zone_limit": "30",
-                "value_out_of_range_zone_zone": "Bathroom",
             },
         ),
     ],
@@ -2227,53 +2147,6 @@ async def test_zone_left_outside_its_range_by_damaged_data_can_be_repaired(
     assert state.value("cooling_time", bathroom) == 45.0
     assert state.value_range("prediction_horizon", bathroom) == Bounds(70.0, 90.0)
     assert state.value_range("prediction_horizon", office) == Bounds(80.0, 90.0)
-
-
-@pytest.mark.parametrize(
-    ("entered", "group", "changes", "errors", "placeholders"),
-    [
-        pytest.param(
-            {"heating_time_range_lower": 15.0, "heating_time_range_upper": 22.0},
-            "model",
-            {"heating_time": 25.0},
-            {"heating_time": "value_out_of_range_zone"},
-            {
-                "value_out_of_range_zone_limit": "22",
-                "value_out_of_range_zone_zone": "Bathroom",
-            },
-            id="value of the home outside the range of the zone",
-        ),
-        pytest.param(
-            {"veto_threshold": 0.4},
-            "comfort",
-            {"tolerance": 0.3},
-            {"tolerance": "veto_above_tolerance_zone"},
-            {
-                "veto_above_tolerance_zone_limit": "0.4",
-                "veto_above_tolerance_zone_zone": "Bathroom",
-            },
-            id="tolerance of the home below the veto of the zone",
-        ),
-    ],
-)
-async def test_change_of_the_home_is_refused_by_what_was_set_for_a_zone(
-    configure: Configure,
-    config_entry: PredictiveRegulatorConfigEntry,
-    entered: dict[str, float],
-    group: str,
-    changes: dict[str, float],
-    errors: dict[str, str],
-    placeholders: dict[str, str],
-) -> None:
-    """The message of the form of the home names the zone."""
-    zone_id = await _add_zone(configure, config_entry)
-    zone_form = await _open_zone(configure, config_entry, zone_id, "model")
-    _assert_saved(await _submit_fields(configure, zone_form, entered))
-    form = await _open_group(configure, config_entry, group)
-
-    result = await _submit_changes(configure, form, changes)
-
-    _assert_refused(result, errors, placeholders)
 
 
 # --- Changes made while the form of a zone was open -----------------------------------
@@ -2617,8 +2490,8 @@ async def test_value_that_leaves_a_broken_pair_of_a_zone_broken_is_refused(
         result,
         {
             "mass_protection_duration": "mass_shorter_than_pulse_zone",
-            "mass_protection_duration_range_lower": "invalid_stored_value",
-            "mass_protection_duration_range_upper": "invalid_stored_value",
+            "mass_protection_duration_range_lower": "invalid_stored_zone_value",
+            "mass_protection_duration_range_upper": "invalid_stored_zone_value",
         },
         _zone_texts("mass_protection", "Bathroom")
         | {

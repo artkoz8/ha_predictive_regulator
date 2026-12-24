@@ -528,12 +528,22 @@ def show_options_form(
 
 
 def show_options_menu(
-    flow: OptionsFlow, step_id: str, menu_options: list[str]
+    flow: OptionsFlow,
+    step_id: str,
+    menu_options: list[str],
+    placeholders: Mapping[str, str] | None = None,
 ) -> FlowStep:
-    """Show a menu of the options flow; each option is the id of a step."""
+    """Show a menu of the options flow; each option is the id of a step.
+
+    placeholders are what the description of the menu names; its title takes none.
+    """
     return cast(
         "FlowStep",
-        flow.async_show_menu(step_id=step_id, menu_options=menu_options),
+        flow.async_show_menu(
+            step_id=step_id,
+            menu_options=menu_options,
+            description_placeholders=placeholders,
+        ),
     )
 
 
