@@ -22,6 +22,14 @@ SETUP_ERRORS: Final = (ERROR_NEWER_PARAMETER_FILE, ERROR_PARAMETER_FILE)
 
 ISSUE_UNSUPPORTED_HA_VERSION: Final = "unsupported_ha_version"
 
+# --- History of the changes of the sources (.storage) -----------------------------
+
+SOURCE_HISTORY_STORE_KEY: Final = f"{DOMAIN}.source_history"
+# A file of a higher version stays as it is, and no history is saved.
+SOURCE_HISTORY_STORE_VERSION: Final = 1
+# The most changes the history keeps.
+SOURCE_HISTORY_LIMIT: Final = 1000
+
 # --- Repair issues of the configured items ----------------------------------------
 
 # The id of the issue of an item is the prefix and its subentry_id, so the cleanup

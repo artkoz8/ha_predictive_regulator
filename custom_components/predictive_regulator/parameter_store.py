@@ -364,12 +364,11 @@ def _read_kept(raw: object) -> tuple[tuple[SkippedPosition, ...], str | None]:
     return skipped, rebuilt_from if isinstance(rebuilt_from, str) else None
 
 
-def _set_aside(path: Path) -> str:
-    """Give the file the name Home Assistant gives a corrupt one; return that name.
+def keep_as_corrupt(path: Path) -> Path:
+    """Give the file the name Home Assistant gives a corrupt one; return the new path.
 
-    The file also stays under its own name until the write of the new one replaces
-    it. When that write fails, the next start finds the damage and reports it again.
-    Without hard links the file is renamed, and a failed write then loses the report.
+    The file also stays under its own name until the write of a new one replaces it.
+    Without hard links it is renamed instead. Raises OSError; call in the executor.
     """
     target = path.with_name(f"{path.name}.corrupt.{dt_util.utcnow().isoformat()}")
     try:
@@ -378,6 +377,16 @@ def _set_aside(path: Path) -> str:
         if err.errno not in _NO_HARD_LINKS:
             raise
         path.rename(target)
+    return target
+
+
+def _set_aside(path: Path) -> str:
+    """Keep the damaged parameter file under a name of its own; return that name.
+
+    When the write of the new file fails, the next start finds the damage and reports
+    it again. Without hard links a failed write loses the report.
+    """
+    target = keep_as_corrupt(path)
     _LOGGER.error(
         "%s holds no parameter registry; the file is kept as %s and every parameter "
         "has its default",

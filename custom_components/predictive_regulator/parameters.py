@@ -22,6 +22,11 @@ MIN_PULSE: Final = "min_pulse"
 SAFETY_LIMIT: Final = "safety_limit"
 MASS_DURATION: Final = "mass_protection_duration"
 VETO_THRESHOLD: Final = "veto_threshold"
+SILENCE_LIMIT: Final = "silence_limit"
+FLOOR_QUALITY_THRESHOLD: Final = "floor_quality_threshold"
+WATER_QUALITY_THRESHOLD: Final = "water_quality_threshold"
+OUTDOOR_QUALITY_THRESHOLD: Final = "outdoor_quality_threshold"
+SOLAR_QUALITY_THRESHOLD: Final = "solar_quality_threshold"
 
 # A number rounded to its step keeps no floating point noise below this digit.
 STEP_DECIMALS: Final = 6
@@ -35,6 +40,7 @@ class ParameterGroup(StrEnum):
     VALVE = "valve"
     MASS_PROTECTION = "mass_protection"
     MODEL = "model"
+    INPUT_SOURCES = "input_sources"
 
 
 class ParameterRole(StrEnum):
@@ -356,6 +362,60 @@ _CATALOG: Final = (
         step=0.1,
         allowed=Bounds(0.0, 1.0),
         learning=Learning(default_range=Bounds(0.0, 0.5), max_step=0.1),
+    ),
+    # --- Input sources -----------------------------------------------------------
+    ParameterDefinition(
+        # A sensor silent for longer gives no valid reading.
+        key=SILENCE_LIMIT,
+        group=ParameterGroup.INPUT_SOURCES,
+        role=ParameterRole.HARD_LIMIT,
+        unit=ParameterUnit.MINUTES,
+        default=120.0,
+        step=5.0,
+        # From 15 minutes, the longest cycle, to 48 hours.
+        allowed=Bounds(15.0, 2880.0),
+        home_only=True,
+    ),
+    # A source of a lower quality is not taken; 0 switches the threshold off.
+    ParameterDefinition(
+        key=FLOOR_QUALITY_THRESHOLD,
+        group=ParameterGroup.INPUT_SOURCES,
+        role=ParameterRole.HARD_LIMIT,
+        unit=ParameterUnit.FRACTION,
+        default=0.0,
+        step=0.05,
+        allowed=Bounds(0.0, 1.0),
+        home_only=True,
+    ),
+    ParameterDefinition(
+        key=WATER_QUALITY_THRESHOLD,
+        group=ParameterGroup.INPUT_SOURCES,
+        role=ParameterRole.HARD_LIMIT,
+        unit=ParameterUnit.FRACTION,
+        default=0.0,
+        step=0.05,
+        allowed=Bounds(0.0, 1.0),
+        home_only=True,
+    ),
+    ParameterDefinition(
+        key=OUTDOOR_QUALITY_THRESHOLD,
+        group=ParameterGroup.INPUT_SOURCES,
+        role=ParameterRole.HARD_LIMIT,
+        unit=ParameterUnit.FRACTION,
+        default=0.0,
+        step=0.05,
+        allowed=Bounds(0.0, 1.0),
+        home_only=True,
+    ),
+    ParameterDefinition(
+        key=SOLAR_QUALITY_THRESHOLD,
+        group=ParameterGroup.INPUT_SOURCES,
+        role=ParameterRole.HARD_LIMIT,
+        unit=ParameterUnit.FRACTION,
+        default=0.0,
+        step=0.05,
+        allowed=Bounds(0.0, 1.0),
+        home_only=True,
     ),
 )
 

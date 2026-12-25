@@ -273,7 +273,8 @@
           "home_base": "Basic control",
           "home_valve": "Valve and safety",
           "home_mass_protection": "Protection of the thermal mass",
-          "home_model": "Model and AI"
+          "home_model": "Model and AI",
+          "home_input_sources": "Input sources"
         }
       },
       "home_comfort": {
@@ -396,6 +397,24 @@
           "veto_threshold": "How far below the setpoint the veto acts; 0 switches it off and it is not greater than the tolerance. From 0 to 1 °C, in steps of 0.1.",
           "veto_threshold_range_lower": "Lower end of the range the regulator tunes the value in. Same limits and step as the value.",
           "veto_threshold_range_upper": "Upper end of the range the regulator tunes the value in. Same limits and step as the value."
+        }
+      },
+      "home_input_sources": {
+        "title": "Input sources",
+        "description": "Values for the whole home. Submit keeps what you did not change and approves every value shown.",
+        "data": {
+          "silence_limit": "Silence limit",
+          "floor_quality_threshold": "Quality threshold: floor temperature",
+          "water_quality_threshold": "Quality threshold: water temperature",
+          "outdoor_quality_threshold": "Quality threshold: outdoor temperature",
+          "solar_quality_threshold": "Quality threshold: solar irradiance"
+        },
+        "data_description": {
+          "silence_limit": "A sensor that has not reported for longer has no valid reading. A change applies from the next cycle. From 15 to 2880 min, in steps of 5.",
+          "floor_quality_threshold": "A source of a lower quality is not used for the floor temperature; a sensor has the quality 1. 0 switches the threshold off. From 0 to 1, in steps of 0.05.",
+          "water_quality_threshold": "A source of a lower quality is not used for the water temperature of a circuit; a sensor has the quality 1. 0 switches the threshold off. From 0 to 1, in steps of 0.05.",
+          "outdoor_quality_threshold": "A source of a lower quality is not used for the outdoor temperature; a sensor has the quality 1. 0 switches the threshold off. From 0 to 1, in steps of 0.05.",
+          "solar_quality_threshold": "A source of a lower quality is not used for the solar irradiance; a sensor has the quality 1. 0 switches the threshold off. From 0 to 1, in steps of 0.05."
         }
       },
       "zone": {

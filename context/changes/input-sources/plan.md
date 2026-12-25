@@ -692,33 +692,33 @@ Brak. Zmiana nie wymaga działań poza kodem, a integracja działa na razie tylk
 
 #### Automated
 
-- [x] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [x] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_installation_model.py tests/test_subentry_flows.py tests/test_options_flow.py tests/test_services.py tests/test_repairs.py tests/test_package.py tests/test_init.py tests/test_migration.py tests/test_parameter_flow.py`
-- [x] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 3.4 Reguły N1, N9, N11, N12, N19, N20, N22, N23, N25 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"` — ff5885a
+- [x] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_installation_model.py tests/test_subentry_flows.py tests/test_options_flow.py tests/test_services.py tests/test_repairs.py tests/test_package.py tests/test_init.py tests/test_migration.py tests/test_parameter_flow.py` — ff5885a
+- [x] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — ff5885a
+- [x] 3.4 Reguły N1, N9, N11, N12, N19, N20, N22, N23, N25 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji) — ff5885a
 
 #### Manual
 
-- [x] 3.5 K1 — W testowym HA lista podłogi strefy z dwoma czujnikami zachowuje kolejność wybierania po ponownym otwarciu i po restarcie, a odznaczenie i ponowne wybranie ją zmienia
-- [x] 3.6 K7 — Dwa obiegi mają różne listy wody, a „Konfiguruj” ma jedną listę temperatury zewnętrznej i jedną nasłonecznienia
-- [x] 3.7 K1 — Po zmianie nastawy w formularzu i akcją listy domu zostają bez zmian
-- [x] 3.8 K11 — Po usunięciu czujnika z regulatora Naprawy pokazują zgłoszenie przy liście, która go używała, a po zapisaniu listy bez niego zgłoszenie znika
-- [x] 3.9 K20 — Czujnika z pomieszczenia nie da się dodać do listy, a czujnika z listy do pomieszczenia; komunikat mówi dlaczego
+- [x] 3.5 K1 — W testowym HA lista podłogi strefy z dwoma czujnikami zachowuje kolejność wybierania po ponownym otwarciu i po restarcie, a odznaczenie i ponowne wybranie ją zmienia — ff5885a
+- [x] 3.6 K7 — Dwa obiegi mają różne listy wody, a „Konfiguruj” ma jedną listę temperatury zewnętrznej i jedną nasłonecznienia — ff5885a
+- [x] 3.7 K1 — Po zmianie nastawy w formularzu i akcją listy domu zostają bez zmian — ff5885a
+- [x] 3.8 K11 — Po usunięciu czujnika z regulatora Naprawy pokazują zgłoszenie przy liście, która go używała, a po zapisaniu listy bez niego zgłoszenie znika — ff5885a
+- [x] 3.9 K20 — Czujnika z pomieszczenia nie da się dodać do listy, a czujnika z listy do pomieszczenia; komunikat mówi dlaczego — ff5885a
 
 ### Phase 4: Ocena w cyklu, limit ciszy, progi jakości i historia zmian źródła
 
 #### Automated
 
-- [ ] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [ ] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_input_cycle.py tests/test_source_history.py tests/test_parameters.py tests/test_parameter_flow.py tests/test_package.py tests/test_init.py tests/test_subentry_flows.py tests/test_repairs.py tests/test_parameter_store.py`
-- [ ] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 4.4 Reguły N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N16, N17, N21, N25, N26 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [x] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_input_cycle.py tests/test_source_history.py tests/test_parameters.py tests/test_parameter_flow.py tests/test_package.py tests/test_init.py tests/test_subentry_flows.py tests/test_repairs.py tests/test_parameter_store.py`
+- [x] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 4.4 Reguły N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N16, N17, N21, N25, N26 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 4.5 K8 — „Konfiguruj” ma grupę źródeł wejść tylko dla domu; limit ciszy 30 minut i próg 0,5 zapisują się bez przeładowania i są widoczne po restarcie testowego HA, a limit 10 minut jest odrzucony
-- [ ] 4.6 K5 — Gdy pierwszy czujnik z listy staje się niedostępny, plik historii testowego HA dostaje jedną zmianę na drugi czujnik, a po powrocie pierwszego jedną zmianę z powrotem
-- [ ] 4.7 K9 — Po kilku cyklach lista stanów testowego HA nie ma żadnego stanu regulatora, a dziennik nie ma wyjątków `predictive_regulator`
+- [x] 4.5 K8 — „Konfiguruj” ma grupę źródeł wejść tylko dla domu; limit ciszy 30 minut i próg 0,5 zapisują się bez przeładowania i są widoczne po restarcie testowego HA, a limit 10 minut jest odrzucony
+- [x] 4.6 K5 — Gdy pierwszy czujnik z listy staje się niedostępny, plik historii testowego HA dostaje jedną zmianę na drugi czujnik, a po powrocie pierwszego jedną zmianę z powrotem
+- [x] 4.7 K9 — Po kilku cyklach lista stanów testowego HA nie ma żadnego stanu regulatora, a dziennik nie ma wyjątków `predictive_regulator`
 
 ### Phase 5: Zgłoszenia o ciszy i baterii
 

@@ -640,6 +640,12 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
         """Change the parameters of the model and the AI of the home."""
         return await self._async_group(ParameterGroup.MODEL, user_input, None)
 
+    async def async_step_home_input_sources(
+        self, user_input: Mapping[str, object] | None = None
+    ) -> schema.FlowStep:
+        """Change the rules of the input sources, which are set for the home only."""
+        return await self._async_group(ParameterGroup.INPUT_SOURCES, user_input, None)
+
     async def async_step_zone(
         self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
@@ -662,7 +668,13 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
         self, user_input: Mapping[str, object] | None = None
     ) -> schema.FlowStep:
         """Ask which group of parameters of the zone to change."""
-        groups = [f"{_ZONE_GROUP_PREFIX}{group.value}" for group in ParameterGroup]
+        # A group whose parameters are all of the home only would be an empty form.
+        of_zones = {item.group for item in PARAMETERS.values() if not item.home_only}
+        groups = [
+            f"{_ZONE_GROUP_PREFIX}{group.value}"
+            for group in ParameterGroup
+            if group in of_zones
+        ]
         return self._menu(_STEP_ZONE_GROUPS, groups, self._zone_id)
 
     async def async_step_zone_comfort(

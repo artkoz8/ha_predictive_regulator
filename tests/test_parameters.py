@@ -226,6 +226,35 @@ _TABLE: dict[str, tuple[ParameterGroup, ParameterRole, ParameterUnit, float, flo
     "cooling_time": (ParameterGroup.MODEL, HYBRID, M, 60.0, 1.0),
     "prediction_horizon": (ParameterGroup.MODEL, LEARNED, M, 75.0, 1.0),
     "veto_threshold": (ParameterGroup.MODEL, HYBRID, C, 0.0, 0.1),
+    "silence_limit": (ParameterGroup.INPUT_SOURCES, HARD, M, 120.0, 5.0),
+    "floor_quality_threshold": (
+        ParameterGroup.INPUT_SOURCES,
+        HARD,
+        ParameterUnit.FRACTION,
+        0.0,
+        0.05,
+    ),
+    "water_quality_threshold": (
+        ParameterGroup.INPUT_SOURCES,
+        HARD,
+        ParameterUnit.FRACTION,
+        0.0,
+        0.05,
+    ),
+    "outdoor_quality_threshold": (
+        ParameterGroup.INPUT_SOURCES,
+        HARD,
+        ParameterUnit.FRACTION,
+        0.0,
+        0.05,
+    ),
+    "solar_quality_threshold": (
+        ParameterGroup.INPUT_SOURCES,
+        HARD,
+        ParameterUnit.FRACTION,
+        0.0,
+        0.05,
+    ),
 }
 
 # The values an administrator may choose for a hard limit.
@@ -241,6 +270,11 @@ _HARD_ALLOWED: dict[str, tuple[float, float]] = {
     "valve_changes_per_hour": (1.0, 6.0),
     "valve_delay": (0.0, 15.0),
     "min_pulse": (5.0, 60.0),
+    "silence_limit": (15.0, 2880.0),
+    "floor_quality_threshold": (0.0, 1.0),
+    "water_quality_threshold": (0.0, 1.0),
+    "outdoor_quality_threshold": (0.0, 1.0),
+    "solar_quality_threshold": (0.0, 1.0),
 }
 
 # Default range, largest step and outermost limits of the other parameters.
@@ -259,13 +293,13 @@ _ADAPTIVE: dict[str, tuple[tuple[float, float], float, tuple[float, float]]] = {
 
 
 def test_catalog_has_exactly_the_parameters_of_the_table() -> None:
-    """Each of the 21 parameters has the group, role, unit, default and step."""
+    """Each of the 26 parameters has the group, role, unit, default and step."""
     catalog = {
         key: (item.group, item.role, item.unit, item.default, item.step)
         for key, item in PARAMETERS.items()
     }
 
-    assert len(PARAMETERS) == 21
+    assert len(PARAMETERS) == 26
     assert catalog == _TABLE
 
 
@@ -291,11 +325,43 @@ def test_catalog_limits_and_ranges_match_the_table() -> None:
     assert {key for key, item in PARAMETERS.items() if item.role is HARD} == set(hard)
 
 
-def test_only_the_cycle_interval_has_no_value_per_zone() -> None:
-    """The regulator has one cycle; every other parameter can differ per zone."""
+def test_cycle_interval_and_input_source_rules_have_no_value_per_zone() -> None:
+    """One cycle and one set of rules of the sources for the home; the rest per zone."""
     home_only = [key for key, item in PARAMETERS.items() if item.home_only]
 
-    assert home_only == ["cycle_interval"]
+    assert home_only == [
+        "cycle_interval",
+        "silence_limit",
+        "floor_quality_threshold",
+        "water_quality_threshold",
+        "outdoor_quality_threshold",
+        "solar_quality_threshold",
+    ]
+
+
+@pytest.mark.parametrize("minutes", [15.0, 30.0, 2880.0])
+def test_silence_limit_from_15_minutes_to_48_hours_is_saved(minutes: float) -> None:
+    """Both ends of the range are allowed."""
+    state = _saved(_new(), ValueEdit("silence_limit", minutes))
+
+    assert state.value("silence_limit") == minutes
+
+
+@pytest.mark.parametrize(
+    ("minutes", "fault"),
+    [
+        (10.0, NumberFault.OUT_OF_BOUNDS),
+        (2885.0, NumberFault.OUT_OF_BOUNDS),
+        (17.0, NumberFault.NOT_ON_STEP),
+    ],
+)
+def test_silence_limit_outside_its_range_or_step_is_refused(
+    minutes: float, fault: NumberFault
+) -> None:
+    """A typo cannot set a limit shorter than a cycle."""
+    errors = _refused(_new(), ValueEdit("silence_limit", minutes))
+
+    assert errors == (FieldError("silence_limit", Part.VALUE, fault, None),)
 
 
 def test_defaults_break_no_rule_even_at_the_highest_setpoint() -> None:

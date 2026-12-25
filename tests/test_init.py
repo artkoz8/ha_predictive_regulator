@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components import predictive_regulator as integration
-from custom_components.predictive_regulator import async_setup
+from custom_components.predictive_regulator import async_setup, schema
 from custom_components.predictive_regulator.const import (
     CONF_SETPOINT,
     DOMAIN,
@@ -192,6 +192,7 @@ async def test_subentry_add_change_and_removal_reload_entry(
     [
         pytest.param(integration, "async_get_translations", id="names of the issues"),
         pytest.param(ParameterRegistry, "async_remove_zones", id="removed zones"),
+        pytest.param(schema, "async_load_stored_history", id="history of sources"),
     ],
 )
 async def test_setpoint_changed_while_the_entry_starts_reaches_the_model(
@@ -203,10 +204,11 @@ async def test_setpoint_changed_while_the_entry_starts_reaches_the_model(
 ) -> None:
     """Nothing reloads the entry after it: the listener is not registered yet."""
 
-    async def _change_the_setpoint(*args: object) -> dict[str, str]:
+    async def _change_the_setpoint(*args: object) -> dict[str, str] | None:
         options: dict[str, object] = {"setpoint": 22.0}
         hass.config_entries.async_update_entry(config_entry, options=options)
-        return {}
+        # No history file; the names of the issues are an empty translation.
+        return None if owner is schema else {}
 
     monkeypatch.setattr(owner, waited_for, _change_the_setpoint)
 
@@ -240,6 +242,7 @@ async def test_setup_entry_loads_with_fresh_runtime_data(
     assert config_entry.state is ConfigEntryState.LOADED
     assert config_entry.runtime_data.cycle_count == 0
     assert config_entry.runtime_data.last_cycle_at is None
+    assert config_entry.runtime_data.evaluation is None
     assert _domain_issue_ids(hass) == []
 
 
@@ -278,6 +281,8 @@ async def test_no_entities_and_no_issue_after_cycle(
     await hass.async_block_till_done()
     await _advance(hass, freezer, CYCLE)
     assert config_entry.runtime_data.cycle_count == 1
+    # The inputs of the home were evaluated, so the check covers the evaluation.
+    assert config_entry.runtime_data.evaluation is not None
 
     entity_registry = er.async_get(hass)
     assert (

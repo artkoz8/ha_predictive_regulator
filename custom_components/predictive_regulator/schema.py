@@ -9,16 +9,29 @@ the integration that uses ``cast``.
 
 The forms and the schemas of the service actions are built here too, from probatio,
 which Home Assistant's API expects. The entity registry is read here as well, into
-the plain data the rules of the model take. The data of the parameter registry file
-and its storage are defined here too.
+the plain data the rules of the model take, and so are the states and registries of
+the sensors, into the snapshot the rules of the inputs take. The data of the
+parameter registry file and its storage are defined here too.
 """
 
 from typing import TYPE_CHECKING, TypedDict, cast
 
 import probatio
+from homeassistant.const import (
+    ATTR_UNIT_OF_MEASUREMENT,
+    PERCENTAGE,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    Platform,
+    UnitOfTemperature,
+)
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.helpers.storage import Store
+from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import (
     CONF_CIRCUIT_ID,
@@ -41,8 +54,11 @@ from .const import (
     PARAMETERS_STORE_VERSION,
     SETPOINT_LIMITS,
     SETTING_STEP,
+    SOURCE_HISTORY_STORE_KEY,
+    SOURCE_HISTORY_STORE_VERSION,
     SUBENTRY_ZONE,
 )
+from .inputs import SCALES, Battery, Measure, SensorSnapshot
 from .installation import DEVICE_ENTITIES, RegistryEntity, SubentryRecord
 from .models import DeviceKind, OpenState
 from .parameters import ParameterUnit
@@ -50,19 +66,22 @@ from .registry import Part
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping
+    from datetime import datetime
 
     from homeassistant.config_entries import (
         ConfigSubentry,
         ConfigSubentryFlow,
         OptionsFlow,
     )
-    from homeassistant.core import HomeAssistant, ServiceCall
+    from homeassistant.core import HomeAssistant, ServiceCall, State
     from homeassistant.data_entry_flow import FlowResultType
 
     from . import PredictiveRegulatorConfigEntry
     from .const import SettingLimits
+    from .inputs import SourceId
     from .parameters import Bounds, ParameterDefinition
     from .registry import Position, RegistryState, SkippedPosition
+    from .source_history import HistoryState
 
 
 class FlowStep(TypedDict, total=False):
@@ -402,6 +421,115 @@ def service_setpoint(call: ServiceCall) -> float:
     return cast("Mapping[str, float]", call.data)[CONF_SETPOINT]
 
 
+# --- States and registries of the sensors ------------------------------------
+
+_NO_READING = (STATE_UNAVAILABLE, STATE_UNKNOWN)
+_BATTERY_CLASS = "battery"
+_REPORTING_DOMAINS = (Platform.SENSOR, Platform.BINARY_SENSOR)
+
+
+def _number(state: State, units: Collection[str]) -> tuple[float, str] | None:
+    """Return the number of a state in one of the units, with its unit."""
+    unit = cast("Mapping[str, object]", state.attributes).get(ATTR_UNIT_OF_MEASUREMENT)
+    # A state set by hand can carry anything as its unit.
+    if not isinstance(unit, str) or unit not in units:
+        return None
+    try:
+        return float(state.state), unit
+    except ValueError:
+        return None
+
+
+def _measured_value(state: State, measure: Measure) -> float | None:
+    """Return the number of the state in the unit of the measure.
+
+    A temperature in °F or K is converted; the other measures have one unit.
+    """
+    if measure is not Measure.TEMPERATURE:
+        read = _number(state, (SCALES[measure].unit,))
+        return None if read is None else read[0]
+    read = _number(state, tuple(UnitOfTemperature))
+    if read is None:
+        return None
+    return TemperatureConverter.convert(read[0], read[1], UnitOfTemperature.CELSIUS)
+
+
+def _last_report(
+    hass: HomeAssistant, registry: er.EntityRegistry, sensor: er.RegistryEntry
+) -> datetime | None:
+    """Return the last report of the own device of the sensor; None: none.
+
+    Only sensors and binary sensors of the integration of the sensor count, so that a
+    helper somebody added to the device is no sign of life. Neither does a parent
+    device: it would keep a dead sensor alive for ever. An entity without a device
+    counts only itself.
+    """
+    entities = [sensor]
+    if sensor.device_id is not None:
+        entities = [
+            item
+            for item in er.async_entries_for_device(registry, sensor.device_id)
+            if item.config_entry_id == sensor.config_entry_id
+            and item.domain in _REPORTING_DOMAINS
+        ]
+    reports = [
+        state.last_reported
+        for item in entities
+        if (state := hass.states.get(item.entity_id)) is not None
+        and state.state not in _NO_READING
+    ]
+    return max(reports, default=None)
+
+
+def _battery(
+    hass: HomeAssistant, registry: er.EntityRegistry, sensor: er.RegistryEntry
+) -> Battery:
+    """Return the enabled battery entities of the device and of its parent device.
+
+    An integration may give the battery an entity of its own, on either of them, also
+    another integration than that of the sensor.
+    """
+    if sensor.device_id is None:
+        return Battery()
+    device_ids = [sensor.device_id]
+    device = dr.async_get(hass).async_get(sensor.device_id)
+    if isinstance(device, dr.ChildDeviceEntry):
+        device_ids.append(device.parent_device_id)
+    percents: list[float | None] = []
+    low_flags: list[bool | None] = []
+    for device_id in device_ids:
+        for item in er.async_entries_for_device(registry, device_id):
+            if (item.device_class or item.original_device_class) != _BATTERY_CLASS:
+                continue
+            state = hass.states.get(item.entity_id)
+            if item.domain == Platform.SENSOR:
+                read = None if state is None else _number(state, (PERCENTAGE,))
+                percents.append(None if read is None else read[0])
+            elif item.domain == Platform.BINARY_SENSOR:
+                # On means that the battery is low.
+                value = None if state is None else state.state
+                low_flags.append({STATE_ON: True, STATE_OFF: False}.get(value or ""))
+    return Battery(tuple(percents), tuple(low_flags))
+
+
+def sensor_snapshot(
+    hass: HomeAssistant, entity_id: str, measure: Measure
+) -> SensorSnapshot:
+    """Return what the states and the registries say about the sensor now."""
+    registry = er.async_get(hass)
+    sensor = registry.async_get(entity_id)
+    if sensor is None:
+        return SensorSnapshot(measure, None, None, False, Battery())
+    state = hass.states.get(entity_id)
+    return SensorSnapshot(
+        measure=measure,
+        value=None if state is None else _measured_value(state, measure),
+        last_report=_last_report(hass, registry, sensor),
+        entity_usable=not sensor.disabled,
+        battery=_battery(hass, registry, sensor),
+    )
+
+
 # --- Parameter registry file -------------------------------------------------
 
 # The written form; registry.read_state() takes apart what comes back, so nothing
@@ -525,6 +653,97 @@ def stored_registry(
             for item in skipped
         ],
         rebuilt_from=rebuilt_from,
+    )
+
+
+# --- Source history file -----------------------------------------------------
+
+# The written form; source_history.read_history() takes apart what comes back.
+
+
+class StoredSource(TypedDict):
+    """One source of an input."""
+
+    kind: str
+    device_id: str
+    entity_id: str
+
+
+class StoredLastSource(TypedDict):
+    """The last source of an input."""
+
+    quantity: str
+    owner_id: str | None
+    source: StoredSource
+
+
+class StoredChange(TypedDict):
+    """One change of the source of an input; None: no value."""
+
+    time: str
+    quantity: str
+    owner_id: str | None
+    old: StoredSource | None
+    new: StoredSource | None
+
+
+class StoredSourceHistory(TypedDict):
+    """Data of the history file."""
+
+    last: list[StoredLastSource]
+    changes: list[StoredChange]
+
+
+def source_history_store(hass: HomeAssistant) -> Store[StoredSourceHistory]:
+    """Return the storage of the history of the sources."""
+    # Serialized in the executor: the file holds up to a thousand changes. The data
+    # handed to a save is built for it and never changed afterwards.
+    return cast(
+        "Store[StoredSourceHistory]",
+        Store(
+            hass,
+            SOURCE_HISTORY_STORE_VERSION,
+            SOURCE_HISTORY_STORE_KEY,
+            atomic_writes=True,
+            serialize_in_event_loop=False,
+        ),
+    )
+
+
+async def async_load_stored_history(store: Store[StoredSourceHistory]) -> object:
+    """Return the data of the file, which may be anything: HA does not check it."""
+    return await store.async_load()
+
+
+def _stored_source(source: SourceId) -> StoredSource:
+    return StoredSource(
+        kind=source.kind.value,
+        device_id=source.device_id,
+        entity_id=source.entity_id,
+    )
+
+
+def stored_source_history(state: HistoryState) -> StoredSourceHistory:
+    """Return the history as the data of its file."""
+    return StoredSourceHistory(
+        last=[
+            StoredLastSource(
+                quantity=input_id.quantity.value,
+                owner_id=input_id.owner_id,
+                source=_stored_source(source),
+            )
+            for input_id, source in state.last.items()
+        ],
+        changes=[
+            StoredChange(
+                time=change.time.isoformat(),
+                quantity=change.input_id.quantity.value,
+                owner_id=change.input_id.owner_id,
+                old=None if change.old is None else _stored_source(change.old),
+                new=None if change.new is None else _stored_source(change.new),
+            )
+            for change in state.changes
+        ],
     )
 
 

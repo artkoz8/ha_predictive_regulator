@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from awesomeversion import AwesomeVersion
 from homeassistant import const as ha_const
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import CoreState
 from homeassistant.exceptions import (
     ConfigEntryError,
     ServiceValidationError,
@@ -33,7 +34,10 @@ from .const import (
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     SERVICE_SET_SETPOINT,
+    SUBENTRY_CIRCUIT,
+    SUBENTRY_ZONE,
 )
+from .input_monitor import InputMonitor
 from .installation import (
     InvalidSettings,
     build_model,
@@ -52,6 +56,7 @@ from .issues import (
 from .parameter_store import async_load_registry, setpoint_refusal
 from .parameters import CYCLE_INTERVAL, PARAMETERS, NumberFault, read_number
 from .registry import Source, ValueEdit
+from .source_history import async_load_history
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Mapping
@@ -59,8 +64,10 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant, ServiceCall
 
+    from .input_monitor import Evaluation
     from .models import InstallationModel
     from .parameter_store import ParameterRegistry
+    from .source_history import SourceHistory
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,8 +82,12 @@ class RuntimeData:
     model: InstallationModel
     # Saved in its own file; a change of a parameter does not reload the entry.
     parameters: ParameterRegistry
+    # The changes of the sources of the inputs, in a file of their own.
+    history: SourceHistory
     cycle_count: int = 0
     last_cycle_at: datetime | None = None
+    # The sensors and inputs of the last cycle; None before the first evaluation.
+    evaluation: Evaluation | None = None
 
 
 type PredictiveRegulatorConfigEntry = ConfigEntry[RuntimeData]
@@ -282,6 +293,7 @@ async def async_setup_entry(
 ) -> None:
     """Read the parameters, build the installation model, then start the cycle."""
     parameters = await async_load_registry(hass, entry)
+    history = await async_load_history(hass, entry)
     # The issues of the parameters name them as the forms of "Configure" do.
     names = FormNames(
         await async_get_translations(hass, hass.config.language, "options", [DOMAIN])
@@ -298,8 +310,18 @@ async def async_setup_entry(
     # next reload of the entry.
     registry_view = schema.registry_view(hass, device_entity_ids(subentries))
     model = build_model(subentries, schema.entry_options(entry), registry_view)
-    runtime = RuntimeData(model=model, parameters=parameters)
+    # By the stored items, not the model: a zone without a circuit is left out of the
+    # model for a while and keeps its last source.
+    history.async_forget_inputs(
+        {
+            item.subentry_id
+            for item in subentries
+            if item.subentry_type in (SUBENTRY_ZONE, SUBENTRY_CIRCUIT)
+        }
+    )
+    runtime = RuntimeData(model=model, parameters=parameters, history=history)
     entry.runtime_data = runtime
+    monitor = InputMonitor(hass, model, parameters)
     titles = {item.subentry_id: item.title for item in subentries}
     async_report_exclusions(hass, model.exclusions, titles)
 
@@ -318,6 +340,18 @@ async def async_setup_entry(
         runtime.cycle_count += 1
         runtime.last_cycle_at = now
         _LOGGER.debug("Cycle %d ran at %s", runtime.cycle_count, now.isoformat())
+        # While Home Assistant starts, the entities of other integrations are not
+        # there yet, so every sensor would look dead.
+        if hass.state is not CoreState.running:
+            return
+        runtime.evaluation = monitor.evaluate(now)
+        history.async_record(
+            {
+                input_id: None if chosen.value is None else chosen.value.source
+                for input_id, chosen in runtime.evaluation.inputs.items()
+            },
+            time=now,
+        )
 
     timer = _CycleTimer(hass, _async_run_cycle)
 
@@ -341,8 +375,9 @@ async def async_setup_entry(
 async def async_remove_entry(
     hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
 ) -> None:
-    """Delete the parameter file; a new entry starts with a new registry."""
+    """Delete the files; a new entry starts with a new registry and history."""
     await schema.parameter_store(hass).async_remove()
+    await schema.source_history_store(hass).async_remove()
 
 
 async def _async_reload_on_update(
@@ -357,7 +392,8 @@ async def async_unload_entry(
 ) -> None:
     """Unload the entry; Home Assistant cancels the cycle registered for unload.
 
-    A reload then reads the parameter file and a removal deletes it, so both have to
-    come after the writes in progress. Home Assistant itself waits only 10 s.
+    A reload then reads the files and a removal deletes them, so both have to come
+    after the writes in progress. Home Assistant itself waits only 10 s.
     """
     await entry.runtime_data.parameters.async_wait_for_writes()
+    await entry.runtime_data.history.async_wait_for_writes()

@@ -84,7 +84,17 @@ DEFAULT_FORMS: dict[str, dict[str, float]] = {
         **_tuned("prediction_horizon", 75.0, 60.0, 90.0),
         **_tuned("veto_threshold", 0.0, 0.0, 0.5),
     },
+    "input_sources": {
+        "silence_limit": 120.0,
+        "floor_quality_threshold": 0.0,
+        "water_quality_threshold": 0.0,
+        "outdoor_quality_threshold": 0.0,
+        "solar_quality_threshold": 0.0,
+    },
 }
+
+# The parameters a zone has no field for.
+HOME_ONLY_FIELDS = ("cycle_interval", *DEFAULT_FORMS["input_sources"])
 
 
 async def _open_group(
@@ -158,7 +168,7 @@ async def _damage_and_reload(
 # --- The menus and the forms ---------------------------------------------------------
 
 
-async def test_parameters_of_the_home_are_offered_in_five_groups(
+async def test_parameters_of_the_home_are_offered_in_six_groups(
     configure: Configure, config_entry: PredictiveRegulatorConfigEntry
 ) -> None:
     """The second menu lists the groups."""
@@ -273,6 +283,14 @@ async def test_field_moves_by_the_step_and_names_the_unit_of_its_parameter(
                 "cooling_time": 45.0,
                 "prediction_horizon": 80.0,
                 "veto_threshold": 0.3,
+            },
+        ),
+        (
+            "input_sources",
+            {
+                "silence_limit": 30.0,
+                "floor_quality_threshold": 0.5,
+                "solar_quality_threshold": 1.0,
             },
         ),
     ],
@@ -623,6 +641,13 @@ async def test_error_of_a_damaged_field_replaces_its_mark(
     ("group", "changes", "errors", "placeholders"),
     [
         ("base", {"base_hysteresis": 0.07}, {"base_hysteresis": "not_on_step"}, {}),
+        # Within the limits of the silence limit, but off its step of 5 minutes.
+        (
+            "input_sources",
+            {"silence_limit": 17.0},
+            {"silence_limit": "not_on_step"},
+            {},
+        ),
         (
             "base",
             {"base_hysteresis_range_upper": 0.42},
@@ -769,6 +794,9 @@ async def test_range_up_to_the_outermost_limits_is_saved(
         ("comfort", "offset_lower", -1.6, "Value -1.6 is too small"),
         ("comfort", "offset_upper", -0.1, "Value -0.1 is too small"),
         ("valve", "safety_limit", 30.1, "Value 30.1 is too large"),
+        ("input_sources", "silence_limit", 10.0, "Value 10.0 is too small"),
+        ("input_sources", "silence_limit", 2885.0, "Value 2885.0 is too large"),
+        ("input_sources", "floor_quality_threshold", 1.05, "Value 1.05 is too large"),
     ],
 )
 async def test_value_one_step_beyond_the_limits_is_refused(
@@ -1441,10 +1469,12 @@ async def test_entry_being_unloaded_takes_no_parameter(
 
 # --- The form of a zone ---------------------------------------------------------------
 
-# The fields of each form of a zone: those of the home without the cycle interval.
+# The fields of each form of a zone: those of the home without the parameters of the
+# home only. A group with no field left has no form in a zone.
 ZONE_FIELDS: dict[str, list[str]] = {
-    group: [field for field in fields if field != "cycle_interval"]
+    group: shown
     for group, fields in DEFAULT_FORMS.items()
+    if (shown := [field for field in fields if field not in HOME_ONLY_FIELDS])
 }
 
 
@@ -1593,7 +1623,7 @@ async def test_without_a_zone_the_flow_ends_with_a_message(
 async def test_parameters_of_a_zone_are_offered_in_five_groups(
     configure: Configure, config_entry: PredictiveRegulatorConfigEntry
 ) -> None:
-    """The groups of the home, after the zone is chosen."""
+    """The groups with a field in a zone: the input sources are set for the home."""
     zone_id = await _add_zone(configure, config_entry)
 
     menu = await _choose_zone(configure, config_entry, zone_id)
@@ -1601,7 +1631,13 @@ async def test_parameters_of_a_zone_are_offered_in_five_groups(
     assert "type" in menu
     assert menu["type"] is FlowResultType.MENU
     assert "menu_options" in menu
-    assert menu["menu_options"] == [f"zone_{group}" for group in DEFAULT_FORMS]
+    assert menu["menu_options"] == [
+        "zone_comfort",
+        "zone_base",
+        "zone_valve",
+        "zone_mass_protection",
+        "zone_model",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -1625,7 +1661,7 @@ async def test_menu_of_groups_names_the_chosen_zone(
 # --- What the form of a zone shows (rule N1) ------------------------------------------
 
 
-@pytest.mark.parametrize("group", list(DEFAULT_FORMS))
+@pytest.mark.parametrize("group", list(ZONE_FIELDS))
 async def test_form_of_a_new_zone_is_empty_and_names_the_values_of_the_home(
     configure: Configure, config_entry: PredictiveRegulatorConfigEntry, group: str
 ) -> None:
@@ -1684,7 +1720,7 @@ async def test_form_of_a_zone_shows_only_what_the_zone_has_of_its_own(
     assert configure.suggested_values(other) == {}
 
 
-@pytest.mark.parametrize("group", list(DEFAULT_FORMS))
+@pytest.mark.parametrize("group", list(ZONE_FIELDS))
 async def test_form_of_a_zone_submitted_unchanged_keeps_following_the_home(
     configure: Configure, config_entry: PredictiveRegulatorConfigEntry, group: str
 ) -> None:
@@ -2622,7 +2658,7 @@ async def test_mark_of_a_zone_stays_until_its_group_is_saved(
     assert reopened.get("errors") == {}
 
 
-@pytest.mark.parametrize("group", list(DEFAULT_FORMS))
+@pytest.mark.parametrize("group", list(ZONE_FIELDS))
 async def test_zone_damaged_as_a_whole_is_marked_until_any_group_is_saved(
     hass: HomeAssistant,
     configure: Configure,
@@ -2652,7 +2688,7 @@ async def test_zone_damaged_as_a_whole_is_marked_until_any_group_is_saved(
     _assert_saved(await _submit_fields(configure, form, {}))
 
     assert registry.skipped == ()
-    for any_group in DEFAULT_FORMS:
+    for any_group in ZONE_FIELDS:
         reopened = await _open_zone(configure, config_entry, bathroom, any_group)
         assert reopened.get("errors") == {}, any_group
     assert registry.state.value("tolerance", office) == 0.7

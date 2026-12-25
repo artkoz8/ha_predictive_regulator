@@ -41,7 +41,7 @@ Dopisek „(decyzja właściciela)” oznacza zdanie, które rozstrzygnął wła
 16. **Zgłoszenia o ciszy i baterii przetrwają przeładowanie** razem z wyborem „Ignoruj” i są pamięcią trwającej ciszy i słabej baterii. Są przypięte do podwpisu czujnika, więc znikają razem z nim.
 17. **Cisza.** Czas bez poprawnej liczby biegnie od pierwszej oceny, która to zastała. Czujnik, którego encja zniknęła z rejestru albo jest wyłączona, ma zgłoszenie w najbliższym cyklu. Samo przejście milczącego czujnika na „niedostępny” nie usuwa zgłoszenia (decyzja właściciela). Poza poprawnym, świeżym odczytem zgłoszenie o ciszy znika po usunięciu czujnika, po wymianie jego encji i gdy czujnik wypadnie z modelu, bo ma wtedy zgłoszenie o martwym odwołaniu (ADR 0002).
 18. **Bateria.** Encje baterii pochodzą z urządzenia czujnika i z urządzenia nadrzędnego. Alarm powstaje poniżej 5% albo przy stanie „bateria słaba”, gdy nie ma poprawnego odczytu w procentach. Z kilku poziomów liczy się najniższy. Próg 5% jest stały. Alarm znika, gdy wszystkie włączone encje baterii mają odczyt, a najniższy poziom to co najmniej 20%. Bez encji z procentami wystarcza stan „w porządku”. Alarm znika też, gdy czujnik nie ma już włączonej encji baterii. Encja bez odczytu nie tworzy alarmu i nie pozwala usunąć trwającego.
-19. **Historia zmian źródła** jest w osobnym pliku `Store`: ostatnie 1000 zmian i ostatnie źródło każdego wejścia. Przejście na „brak wartości” też jest zmianą. Po restarcie zapis powstaje tylko przy różnicy względem ostatniego źródła. Uszkodzony plik nie zatrzymuje regulatora. Plik z nowszej wersji integracji zostaje nietknięty, a historia nie jest wtedy zapisywana. Usunięcie wpisu usuwa plik.
+19. **Historia zmian źródła** jest w osobnym pliku `Store`: ostatnie 1000 zmian i ostatnie źródło każdego wejścia. Przejście na „brak wartości” też jest zmianą. Po restarcie zapis powstaje tylko przy różnicy względem ostatniego źródła. Uszkodzony plik nie zatrzymuje regulatora. Regulator odkłada go pod nazwą z dopiskiem `.corrupt.` i czasem, podaje tę nazwę w dzienniku i zaczyna od pustej historii. Gdy dysk nie pozwala odłożyć pliku, plik zostaje, a historia nie jest zapisywana do następnego startu. Plik z nowszej wersji integracji zostaje nietknięty, a historia nie jest wtedy zapisywana. Usunięcie wpisu usuwa plik, a odłożone kopie zostają.
 
 ```mermaid
 flowchart LR
@@ -87,6 +87,7 @@ flowchart LR
 - Usunięcie, wyłączenie albo zmiana identyfikatora encji działa na wybór źródła od najbliższego cyklu, a na model instalacji dopiero po przeładowaniu wpisu (ADR 0002).
 - Gdy po restarcie integracja czujnika wstaje wolniej niż pierwszy cykl, historia dostaje dwie zmiany: na „brak wartości” i z powrotem.
 - Historii zmian źródła nie widać na razie w panelu.
+- Po odłożeniu uszkodzonego pliku historii pierwszy wpis każdego wejścia opisuje przejście z „brak wartości”, także gdy regulator brał wcześniej ten sam czujnik.
 - Po powrocie do starszej wersji integracji czujnik nasłonecznienia wypada jako błędne dane, a zapis strefy, obiegu albo nastawy usuwa listy zapisane w tym samym miejscu.
 
 ## Kiedy wrócić do decyzji

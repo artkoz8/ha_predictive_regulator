@@ -258,7 +258,10 @@ def _assert_options_texts(translations: dict[str, object]) -> None:
     options = _table(translations, "options")
     steps = _table(options, "step")
     groups = [f"home_{group.value}" for group in ParameterGroup]
-    zone_groups = [f"zone_{group.value}" for group in ParameterGroup]
+    # A group whose parameters are all of the home only has no form in a zone.
+    of_zones = {item.group for item in PARAMETERS.values() if not item.home_only}
+    zone_groups = [f"zone_{group.value}" for group in of_zones]
+    assert ParameterGroup.INPUT_SOURCES not in of_zones
     assert set(steps) == {
         "init",
         "setpoint",
@@ -292,7 +295,7 @@ def _assert_options_texts(translations: dict[str, object]) -> None:
 
     # A parameter added to the catalog fails here until it has its texts.
     for group in ParameterGroup:
-        for place in ("home", "zone"):
+        for place in ("home", "zone") if group in of_zones else ("home",):
             fields: set[str] = set()
             for key, definition in PARAMETERS.items():
                 if definition.group is not group:
