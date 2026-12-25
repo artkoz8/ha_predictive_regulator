@@ -18,9 +18,9 @@ Integracja nie tworzy encji i nie wystawia wartości wewnętrznych do HA.
 
 ## Decyzja
 
-1. **Ustawienia regulatora** (nastawa główna, dolna i górna granica offsetu) są w opcjach wpisu. Administrator zmienia je w formularzu „Konfiguruj”, a nastawę także akcją administracyjną. Brak opcji oznacza wartości domyślne, więc wpis utworzony przed tą decyzją nie wymaga migracji. Zmienione przez ADR 0003: granice offsetu przechodzą do rejestru parametrów, a w opcjach zostaje nastawa główna.
+1. **Ustawienia regulatora** (nastawa główna, dolna i górna granica offsetu) są w opcjach wpisu. Administrator zmienia je w formularzu „Konfiguruj”, a nastawę także akcją administracyjną. Brak opcji oznacza wartości domyślne, więc wpis utworzony przed tą decyzją nie wymaga migracji. Zmienione przez ADR 0003: granice offsetu przechodzą do rejestru parametrów, a w opcjach zostaje nastawa główna. Zmienione przez ADR 0004: obok nastawy stoją w opcjach listy źródeł temperatury zewnętrznej i nasłonecznienia, które administrator też ustawia w „Konfiguruj”.
 2. **Obiegi, strefy, pomieszczenia, urządzenia regulatora i sprzężenia** są podwpisami wpisu, każdy typ z formularzem dodania i zmiany. Pomieszczenie jest własnym bytem regulatora, nie obszarem HA.
-3. **Urządzenie regulatora** to przełącznik zaworu (ze znaczeniem stanu „otwarty”), czujnik temperatury albo czujnik wilgotności. Rodzaj urządzenia ustala się przy dodaniu i nie zmienia. Urządzenie wskazuje jedną encję HA, zapisaną jako czytelny `entity_id`, a jedna encja jest najwyżej jednym urządzeniem. Pomieszczenia odwołują się do urządzeń regulatora, nie do encji.
+3. **Urządzenie regulatora** to przełącznik zaworu (ze znaczeniem stanu „otwarty”), czujnik temperatury, czujnik wilgotności albo czujnik nasłonecznienia. Czujnik ma jedną rolę: należy do pomieszczenia albo stoi na listach źródeł jednej wielkości (ADR 0004). Rodzaj urządzenia ustala się przy dodaniu i nie zmienia. Urządzenie wskazuje jedną encję HA, zapisaną jako czytelny `entity_id`, a jedna encja jest najwyżej jednym urządzeniem. Pomieszczenia odwołują się do urządzeń regulatora, nie do encji.
 4. **Odwołania między pozycjami** trzymają stały identyfikator podwpisu (`subentry_id`), nie nazwę. Unikalność nazw w obrębie typu pilnują formularze, porównując znormalizowane tytuły pozycji. Podwpisy z nazwą nie mają `unique_id`. Sprzężenie ma `unique_id` z posortowanych identyfikatorów obu stref, a jego zapis ma stały porządek stron, więc zmieści później osobną siłę wpływu w każdą stronę.
    Sprzężenie nie ma własnej nazwy: jego nazwa powstaje z bieżących nazw stref i jest odświeżana przy starcie wpisu, więc idzie za zmianą nazwy strefy. Nazwa nadana sprzężeniu ręcznie zostaje zastąpiona. Sprzężenie usuniętej strefy zachowuje dotychczasową nazwę.
 5. **Model instalacji** to zamrożone typy, budowane przy każdym starcie wpisu czystą funkcją bez dostępu do `hass`. Funkcja dostaje dane podwpisów, opcje i wycinek rejestru encji. Na żadnych danych nie rzuca wyjątku.
@@ -30,7 +30,7 @@ Integracja nie tworzy encji i nie wystawia wartości wewnętrznych do HA.
    - Martwe odwołanie z listy urządzeń pomieszczenia usuwa tylko to odwołanie. Pomieszczenie zostaje ze zgłoszeniem.
    - Gdy strefa albo obieg, do którego odwołuje się pozycja, już nie istnieje, formularz zmiany wymaga wybrania nowego i żadnego nie podpowiada.
    - Formularze pokazują utracone urządzenie i uszkodzone ustawienie już przy otwarciu. Formularz pomieszczenia ma błąd przy liście urządzeń, gdy zapisane urządzenie zniknęło albo ma uszkodzony rodzaj, albo gdy listy nie da się odczytać. „Konfiguruj” podpowiada poprawne zapisane wartości, a za uszkodzoną wartość domyślną z błędem przy jej polu.
-   - Zgłoszenia są nietrwałe: odtwarzane przy każdym starcie wpisu i usuwane przy jego wyładowaniu.
+   - Te zgłoszenia są nietrwałe: odtwarzane przy każdym starcie wpisu i usuwane przy jego wyładowaniu. Inaczej działają zgłoszenia o ciszy i baterii czujnika, które przetrwają przeładowanie (ADR 0004).
 7. **Przeładowanie:** jeden słuchacz zmian wpisu planuje przeładowanie wpisu po każdej zmianie podwpisu i opcji.
 8. **Granica typów HA:** cały `Any` z API HA w kodzie integracji jest w jednym module granicznym, który zawęża wartości do typów bez `Any`.
 
@@ -61,7 +61,7 @@ erDiagram
 
 - Przeładowanie po każdej zmianie konfiguracji i nastawy zeruje stan regulatora w pamięci i przesuwa następny przebieg cyklu o pełny odstęp. Gdy regulator będzie miał stan w pamięci (sterowanie zaworami), trzeba to ocenić ponownie.
 - HA nie blokuje usunięcia pozycji, do której coś się odwołuje. Administrator widzi skutek w Naprawach. Formularze przy zapisie sprawdzają bieżące pozycje i nie zapisują odwołania do pozycji, której nie ma. Martwe odwołanie do innej pozycji zostawia tylko jej usunięcie.
-- Zignorowanie zgłoszenia trwa do następnego przeładowania wpisu, więc kończy je też każda zmiana konfiguracji.
+- Zignorowanie zgłoszenia o martwym odwołaniu trwa do następnego przeładowania wpisu, więc kończy je też każda zmiana konfiguracji. Zgłoszenia o ciszy i baterii czujnika przetrwają przeładowanie razem z wyborem „Ignoruj” (ADR 0004).
 - Usunięcie encji w HA, zmiana jej `entity_id` albo jej wyłączenie lub włączenie w rejestrze dociera do modelu dopiero przy następnym przeładowaniu wpisu.
 - Encja, która przejmie dawny `entity_id` innej i pasuje do rodzaju urządzenia, jest dla modelu tą samą encją, bez zgłoszenia.
 - Encję ukrytą albo z integracji, która się nie załadowała, formularz przyjmuje. Brak jej stanu obsługuje warstwa, która czyta stany.

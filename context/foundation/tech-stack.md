@@ -68,8 +68,8 @@ Stąd wynikają cztery wybory:
 
 ### Dane
 - **SQLite** (`sqlite3` z biblioteki standardowej) na wektory, archiwum odstępstw i metryki czasu działania. Zapis w executorze, plik w `/config/<domena>/`. Spójność kopii zapasowej zapewniają hooki przed i po kopii (`backup.py`).
-- **Konfiguracja instalacji** w podwpisach wpisu (obiegi, strefy, pomieszczenia, urządzenia regulatora, sprzężenia), a nastawa główna w opcjach wpisu. Zapisuje je HA w pliku wpisów konfiguracji, razem z kopią zapasową (`docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`).
-- **`Store`** na rejestr parametrów, razem z offsetem (`docs/adr/0003-rejestr-parametrow-pracy.md`). Nie nadaje się na wektory: każdy zapis przepisuje cały plik, serializacja domyślnie idzie w pętli zdarzeń, brak `fsync`.
+- **Konfiguracja instalacji** w podwpisach wpisu (obiegi, strefy, pomieszczenia, urządzenia regulatora, sprzężenia), a nastawa główna i listy źródeł domu w opcjach wpisu. Zapisuje je HA w pliku wpisów konfiguracji, razem z kopią zapasową (`docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`).
+- **`Store`** na rejestr parametrów, razem z offsetem (`docs/adr/0003-rejestr-parametrow-pracy.md`), i w osobnym pliku na małą historię zmian źródła wejść, czyli ostatnie 1000 zmian (`docs/adr/0004-ocena-czujnikow-i-zrodel-wejsc.md`). Nie nadaje się na wektory: każdy zapis przepisuje cały plik, serializacja domyślnie idzie w pętli zdarzeń, brak `fsync`.
 - Danych nie trzymać w `custom_components/<domena>/`, bo aktualizacja nadpisuje ten katalog.
 
 ### Panel i API

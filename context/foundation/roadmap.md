@@ -3,7 +3,7 @@ project: "Predykcyjny Regulator Temperatury"
 version: 1
 status: draft
 created: 2026-11-29
-updated: 2026-12-24
+updated: 2026-12-25
 prd_version: 1
 main_goal: other  # kanban bez terminu: kolejność wyznaczają zależności i bezpieczeństwo zaworów
 top_blocker: decisions
@@ -39,7 +39,7 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 | F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | done |
 | S-01 | installation-config | administrator opisuje instalację konfiguracją: obiegi, strefy, pomieszczenia, sprzężenie stref, przełączniki zaworów ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | done |
 | S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | done |
-| S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło i zapisuje zmianę źródła | S-01 | FR-007, FR-008 | proposed |
+| S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło, zapisuje zmianę źródła i zgłasza w Naprawach milczący czujnik i słabą baterię | S-01 | FR-007, FR-008, FR-037, FR-038 | proposed |
 | S-04 | base-and-lockout | podstawa otwiera zawór strefy, gdy robi się chłodno, a blokada zamyka go po przekroczeniu górnej granicy bezpieczeństwa | S-02, S-03 | US-01, US-02, FR-011, FR-012, FR-013 | proposed |
 | S-05 | restart-and-switch | administrator wyłącza i włącza regulator jedną akcją, a po restarcie HA regulator odczytuje stan zaworów przed pierwszą decyzją | S-04 | US-04, US-05, FR-014, FR-016 | proposed |
 | S-06 | stale-sensor-failsafe | strefa z nieświeżym czujnikiem przechodzi w zachowanie awaryjne | S-04 | US-03, FR-014 | blocked |
@@ -129,20 +129,20 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ### S-03: Podmienialne źródła wejść
 
-- **Outcome:** administrator ustawia dla każdego wejścia logicznego uporządkowaną listę źródeł, a regulator podaje wejście z wartością, jakością, czasem odczytu i rodzajem źródła, bierze pierwsze źródło z aktualną wartością o wystarczającej jakości i zapisuje zmianę źródła jako zdarzenie.
+- **Outcome:** administrator ustawia dla każdego wejścia logicznego uporządkowaną listę źródeł, a regulator podaje wejście z wartością, jakością, czasem odczytu i rodzajem źródła, bierze pierwsze źródło z aktualną wartością o wystarczającej jakości i zapisuje zmianę źródła jako zdarzenie. Administrator widzi w Naprawach czujnik, który milczy dłużej niż limit ciszy, i czujnik z baterią poniżej 5%.
 - **Change ID:** input-sources
-- **PRD refs:** FR-007, FR-008
+- **PRD refs:** FR-007, FR-008, FR-037, FR-038
 - **Prerequisites:** S-01
 - **Parallel with:** S-02
 - **Blockers:** —
 - **Unknowns:**
-  - Progi jakości i świeżości źródeł, reguła przełączania i powrotu, czy pomiar czynnika może zasilać blokadę. Na start progi są konfigurowalne. — Owner: TBD. Block: no.
+  - Rozstrzygnięte 2026-12-24 i 2026-12-25: limit ciszy (domyślnie 2 godziny) i próg jakości (domyślnie wyłączony) ustawia się dla domu, regulator wraca do lepszego źródła od razu, a zmierzona temperatura czynnika zasila blokadę. Reakcja modelu na zmianę źródła zostaje otwarta (pytanie otwarte nr 6). — Owner: właściciel. Block: no.
 - **Risk:** Podstawa czyta temperaturę przez kontrakt wejścia, a świeżość odczytu jest warunkiem zachowania awaryjnego, więc wejścia idą przed sterowaniem.
 - **Status:** proposed
 
 ### S-04: Podstawa z blokadą steruje strefą
 
-- **Outcome:** w testowym HA podstawa głosuje za otwarciem zaworu strefy, gdy temperatura odczuwalna spada poniżej dolnej granicy histerezy, warstwa wykonawcza jako jedyna wydaje polecenie zaworowi z zachowaniem minimalnych czasów pracy i limitu zmian, a blokada zamyka zawór mimo każdego głosu po przekroczeniu górnej granicy bezpieczeństwa na wartości zmierzonej.
+- **Outcome:** w testowym HA podstawa głosuje za otwarciem zaworu strefy, gdy temperatura odczuwalna spada poniżej dolnej granicy histerezy, warstwa wykonawcza jako jedyna wydaje polecenie zaworowi z zachowaniem minimalnych czasów pracy i limitu zmian, a blokada zamyka zawór mimo każdego głosu po przekroczeniu górnej granicy bezpieczeństwa na wartości zmierzonej. Blokada zamyka też zawory stref obiegu, gdy zmierzona temperatura czynnika w tym obiegu przekroczy swoją granicę.
 - **Change ID:** base-and-lockout
 - **PRD refs:** US-01, US-02, FR-011, FR-012, FR-013
 - **Prerequisites:** S-02, S-03
@@ -150,6 +150,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:**
   - Czy podstawa może startować z temperaturą odczuwalną równą zmierzonej temperaturze powietrza, zanim `S-09` doda szacunek z wilgotności i podłogi? — Owner: właściciel. Block: no.
+  - Wartość granicy zmierzonej temperatury czynnika, po której blokada zamyka zawory stref obiegu. — Owner: właściciel. Block: no.
   - Wartości górnej granicy bezpieczeństwa, minimalnych czasów pracy, limitu zmian i odstępu cyklu. W testowym HA wystarczą wartości domyślne z rejestru, przyjęte tymczasowo 2026-12-23. Przed pierwszym prawdziwym zaworem trzeba je potwierdzić. — Owner: właściciel. Block: no.
   - Średnia czy mediana czujników temperatury strefy i miejsce łączenia pomiarów (strefa czy wejście logiczne z `S-03`). Konfiguracja z `S-01` tylko przypisuje czujniki pomieszczeniom, a czujniki strefy to suma czujników jej pomieszczeń. — Owner: plan. Block: no.
   - Przeładowanie wpisu po każdej zmianie konfiguracji i nastawy (`S-01`) zeruje stan regulatora w pamięci i przesuwa następny przebieg cyklu o pełny odstęp. Do ponownej oceny, gdy regulator będzie miał stan w pamięci. — Owner: plan. Block: no.
@@ -220,7 +221,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Prerequisites:** S-03
 - **Parallel with:** S-02, S-04, S-05, S-06, S-07, S-08
 - **Blockers:** —
-- **Unknowns:** —
+- **Unknowns:**
+  - Czujnik światła w luksach jako źródło nasłonecznienia. `S-03` przyjmuje tylko czujnik w W/m², bo HA nie przelicza luksów, a przelicznik zależy od rodzaju światła. — Owner: plan. Block: no.
+  - Świeżość i jakość serwisu pogody. Limit ciszy z `S-03` dotyczy czujników, więc serwis pogody potrzebuje własnej reguły świeżości. — Owner: plan. Block: no.
 - **Risk:** Wartości wirtualne są źródłami na listach z `S-03`, więc nie zmieniają logiki podstawy. Ryzyko: niska jakość wirtualnej podłogi zawyża lub zaniża odczuwalną.
 - **Status:** proposed
 
@@ -378,7 +381,7 @@ Z PRD (otwarte pytania, przepisane):
 3. **Ruchy uczące:** jak podstawa z zaplanowanymi zmianami zbiera dane w tolerancji ±0,5 °C. — Owner: nie wskazano. Block: S-13.
 4. **Zachowanie awaryjne przy złym czujniku** i wspólny punkt awarii podstawy i AI. — Owner: nie wskazano. Block: S-06.
 5. **Polityka usuwania archiwum odstępstw.** — Owner: nie wskazano. Block: —.
-6. **Progi jakości i świeżości źródeł**, reguła przełączania i powrotu, reakcja modelu na zmianę źródła; czy pomiar czynnika może zasilać blokadę. — Owner: nie wskazano. Block: —.
+6. **Progi jakości i świeżości źródeł**, reguła przełączania i powrotu, reakcja modelu na zmianę źródła; czy pomiar czynnika może zasilać blokadę. Rozstrzygnięte 2026-12-24 i 2026-12-25, poza reakcją modelu: limit ciszy czujnika wynosi domyślnie 2 godziny i liczy się od ostatniego odczytu z jego własnego urządzenia, próg jakości jest domyślnie wyłączony, regulator wraca do lepszego źródła od razu, a zmierzona temperatura czynnika zasila blokadę. Otwarta zostaje reakcja modelu na zmianę źródła. — Owner: właściciel, reakcja modelu: nie wskazano. Block: —.
 7. **Czy lokalny LLM w integracji wchodzi do listy źródeł głosu AI.** — Owner: nie wskazano. Block: kolejne wersje.
 8. **Wartości parametrów „do ustalenia”:** odstęp cyklu, górna granica bezpieczeństwa, minimalne czasy pracy i limit zmian zaworu, próg i zakres weta, pochodna podstawy, współczynniki odczuwalnej, odstęp i długość ochrony masy. Rozstrzygnięte tymczasowo 2026-12-23: wartości są w PRD, a przed `S-14` właściciel je potwierdza. — Owner: właściciel. Block: S-14.
 9. **Długość okresów testów A/B i akceptowalny błąd prognozy.** — Owner: nie wskazano. Block: kolejne wersje.

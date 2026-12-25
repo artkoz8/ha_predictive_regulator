@@ -17,7 +17,7 @@ Kod nie może zawierać założeń o konkretnej instalacji (`PD-9`).
 2. Wejście udostępnia zawsze te same dane: wartość, jakość, czas odczytu i rodzaj źródła.
 3. Dla wejścia konfiguruje się uporządkowaną listę źródeł. Regulator bierze pierwsze źródło z aktualną wartością o wystarczającej jakości. Przykład dla czynnika: czujnik, krzywa wyuczona, krzywa oryginalna.
 4. Dodanie, usunięcie lub podmiana źródła jest zmianą konfiguracji. Nie wymaga zmian w kodzie ani w logice decyzji.
-5. Logika decyzji korzysta tylko z wejścia logicznego i nie rozpoznaje źródła. Wyjątek: blokada przyjmuje wyłącznie wartości zmierzone. Wartość wirtualna nigdy do niej nie trafia (`PD-18`).
+5. Logika decyzji korzysta tylko z wejścia logicznego i nie rozpoznaje źródła. Wyjątek: blokada przyjmuje wyłącznie wartości zmierzone. Wartość wirtualna nigdy do niej nie trafia (`PD-18`). Encja wskazana jako czujnik liczy się jako pomiar, także gdy Home Assistant ją wylicza, na przykład jako średnią (ADR 0004).
 6. Rodzaj źródła trafia do wektora uczenia. Zmiana źródła jest zapisywana jako zdarzenie.
 
 ## Rozważone warianty
@@ -34,11 +34,11 @@ Kod nie może zawierać założeń o konkretnej instalacji (`PD-9`).
 - Czujnik można dołożyć później, np. na północnej ścianie garażu, bez wydania nowej wersji.
 - Awaria źródła fizycznego ma zdefiniowaną rezerwę, jeśli konfiguracja ją podaje.
 - Podmiana czujnika nie zmienia logiki, ale **może zmienić dane**. Model uczony na wartościach z serwisu pogody dostanie po podmianie inny rozkład i inne przesunięcie. Sposób reakcji, np. obniżenie jakości wejścia lub douczenie, rozstrzyga architektura (`PM-019`).
-- Świeżość trzeba liczyć z czasu raportu, a nie ze zmiany wartości, bo czujnik bateryjny przy stabilnej temperaturze może milczeć długo.
+- Świeżość liczy się z ostatniego odczytu z całego własnego urządzenia czujnika, a nie ze zmiany wartości, bo czujnik bateryjny przy stabilnej temperaturze może milczeć długo. Sam czas raportu mierzonej wielkości nie wystarcza, bo powtórzonej tej samej liczby z MQTT Home Assistant domyślnie nie zapisuje (ADR 0004).
 - Zakres `PM-029` wymaga rozszerzenia o temperaturę zewnętrzną i czynnika. Konfiguracja (`PM-006`) i krzywe (`PM-007`) muszą przyjąć ten model.
 
 ## Do ustalenia
 
-- Progi jakości i świeżości oraz reguła przełączania między źródłami, także powrotu do źródła wyższego.
 - Sposób reakcji modelu na zmianę źródła.
 - Czy `CLAUDE.md` ma wskazywać `docs/adr/` jako źródło prawdy obok decyzji `PD-n`.
+- Rozstrzygnięte w ADR 0004: progi jakości i świeżości, reguła przełączania między źródłami i powrotu do wyższego oraz to, że zmierzona temperatura czynnika może zasilać blokadę, a wartość z krzywej nie.
