@@ -21,19 +21,30 @@
         "user": {
           "title": "Add heating circuit",
           "data": {
-            "name": "Name"
+            "name": "Name",
+            "water_sources": "Water temperature sources"
+          },
+          "data_description": {
+            "water_sources": "Temperature sensors of the water in this circuit, the most important first: the regulator takes the first one that works. The order is the order of choosing: to change it, take a sensor off the list and choose it again. A sensor of a room cannot be a source."
           }
         },
         "reconfigure": {
           "title": "Change heating circuit",
           "data": {
-            "name": "Name"
+            "name": "Name",
+            "water_sources": "Water temperature sources"
+          },
+          "data_description": {
+            "water_sources": "Temperature sensors of the water in this circuit, the most important first: the regulator takes the first one that works. The order is the order of choosing: to change it, take a sensor off the list and choose it again. A sensor of a room cannot be a source."
           }
         }
       },
       "error": {
         "name_required": "Enter a name.",
-        "duplicate_name": "Another heating circuit has this name already."
+        "duplicate_name": "Another heating circuit has this name already.",
+        "missing_device": "A sensor of this list was removed or has damaged data, so it is not in the list. Check the list and save.",
+        "sensor_in_room": "A chosen sensor belongs to a room. A sensor has one role: a room, or lists of sources.",
+        "sensor_of_other_quantity": "A chosen sensor is on a list of sources of another quantity. A sensor can be on lists of one quantity only."
       },
       "abort": {
         "reconfigure_successful": "The heating circuit was changed."
@@ -50,21 +61,32 @@
           "title": "Add zone",
           "data": {
             "name": "Name",
-            "circuit_id": "Heating circuit"
+            "circuit_id": "Heating circuit",
+            "floor_sources": "Floor temperature sources"
+          },
+          "data_description": {
+            "floor_sources": "Temperature sensors of the floor of this zone, the most important first: the regulator takes the first one that works. The order is the order of choosing: to change it, take a sensor off the list and choose it again. A sensor of a room cannot be a source."
           }
         },
         "reconfigure": {
           "title": "Change zone",
           "data": {
             "name": "Name",
-            "circuit_id": "Heating circuit"
+            "circuit_id": "Heating circuit",
+            "floor_sources": "Floor temperature sources"
+          },
+          "data_description": {
+            "floor_sources": "Temperature sensors of the floor of this zone, the most important first: the regulator takes the first one that works. The order is the order of choosing: to change it, take a sensor off the list and choose it again. A sensor of a room cannot be a source."
           }
         }
       },
       "error": {
         "name_required": "Enter a name.",
         "duplicate_name": "Another zone has this name already.",
-        "missing_circuit": "This heating circuit does not exist any more. Choose another one."
+        "missing_circuit": "This heating circuit does not exist any more. Choose another one.",
+        "missing_device": "A sensor of this list was removed or has damaged data, so it is not in the list. Check the list and save.",
+        "sensor_in_room": "A chosen sensor belongs to a room. A sensor has one role: a room, or lists of sources.",
+        "sensor_of_other_quantity": "A chosen sensor is on a list of sources of another quantity. A sensor can be on lists of one quantity only."
       },
       "abort": {
         "no_circuits": "A zone belongs to a heating circuit. Add a heating circuit first.",
@@ -91,6 +113,9 @@
             "name": "Name",
             "entity_id": "Entity",
             "open_state": "Switch state in which the valve is open"
+          },
+          "data_description": {
+            "entity_id": "For a sensor: choose an entity that measures. A value Home Assistant computes, such as an average, a template or the temperature of a weather service, is treated as a measurement too, also by the safety lockout."
           }
         },
         "reconfigure": {
@@ -99,6 +124,9 @@
             "name": "Name",
             "entity_id": "Entity",
             "open_state": "Switch state in which the valve is open"
+          },
+          "data_description": {
+            "entity_id": "For a sensor: choose an entity that measures. A value Home Assistant computes, such as an average, a template or the temperature of a weather service, is treated as a measurement too, also by the safety lockout."
           }
         }
       },
@@ -108,7 +136,7 @@
         "open_state_required": "Choose the switch state in which the valve is open.",
         "missing_entity": "This entity is not in the entity registry. Only an entity with a unique ID can be a device.",
         "entity_disabled": "This entity is disabled. Enable it in Home Assistant first.",
-        "entity_mismatch": "This entity does not fit the kind of the device. A valve switch needs a switch, a sensor needs a sensor with the device class temperature or humidity, as chosen.",
+        "entity_mismatch": "This entity does not fit the kind of the device. A valve switch needs a switch, a sensor needs a sensor with the device class temperature, humidity or irradiance, as chosen.",
         "duplicate_entity": "Another device uses this entity already."
       },
       "abort": {
@@ -146,7 +174,9 @@
         "missing_zone": "This zone does not exist any more. Choose another one.",
         "missing_device": "A device of this room was removed or has damaged data, so it is not in the list. Check the list and save.",
         "switch_in_other_zone": "A chosen valve switch serves a room of another zone. A valve switch can serve rooms of one zone only.",
-        "sensor_in_other_room": "A chosen sensor belongs to another room. A sensor can belong to one room only."
+        "sensor_in_other_room": "A chosen sensor belongs to another room. A sensor can belong to one room only.",
+        "solar_sensor_in_room": "A solar irradiance sensor of this room is not in the list, because no room can have it. Check the list and save.",
+        "sensor_on_source_list": "A chosen sensor is on a list of sources. A sensor has one role: take it off that list first, in the zone, the heating circuit or Sources of the home."
       },
       "abort": {
         "no_zones": "A room belongs to a zone. Add a zone first.",
@@ -192,7 +222,8 @@
       "options": {
         "valve_switch": "Valve switch",
         "temperature_sensor": "Temperature sensor",
-        "humidity_sensor": "Humidity sensor"
+        "humidity_sensor": "Humidity sensor",
+        "solar_sensor": "Solar irradiance sensor"
       }
     },
     "open_state": {
@@ -209,7 +240,20 @@
         "menu_options": {
           "setpoint": "Setpoint",
           "home": "Parameters of the home",
-          "zone": "Parameters of a zone"
+          "zone": "Parameters of a zone",
+          "sources": "Sources of the home"
+        }
+      },
+      "sources": {
+        "title": "Sources of the home",
+        "description": "Sensors the regulator uses for the whole home. In each list the first sensor is the most important: the regulator takes the first one that works.",
+        "data": {
+          "outdoor_sources": "Outdoor temperature sources",
+          "solar_sources": "Solar irradiance sources"
+        },
+        "data_description": {
+          "outdoor_sources": "Temperature sensors that measure outside, the most important first. The order is the order of choosing: to change it, take a sensor off the list and choose it again.",
+          "solar_sources": "Solar irradiance sensors in W/m², the most important first. The order is the order of choosing: to change it, take a sensor off the list and choose it again."
         }
       },
       "setpoint": {
@@ -517,7 +561,10 @@
       "moved_mass_shorter_than_pulse": "This range would move the length tuned by the regulator to {moved_mass_shorter_than_pulse_moved} min, shorter than the shortest heating pulse of {moved_mass_shorter_than_pulse_limit} min.",
       "moved_mass_shorter_than_pulse_zone": "In the zone \"{moved_mass_shorter_than_pulse_zone_zone}\" this range would move the length tuned by the regulator to {moved_mass_shorter_than_pulse_zone_moved} min, shorter than the shortest heating pulse of {moved_mass_shorter_than_pulse_zone_limit} min.",
       "moved_veto_above_tolerance": "This range would move the threshold tuned by the regulator to {moved_veto_above_tolerance_moved} °C, greater than the tolerance of {moved_veto_above_tolerance_limit} °C.",
-      "moved_veto_above_tolerance_zone": "In the zone \"{moved_veto_above_tolerance_zone_zone}\" this range would move the threshold tuned by the regulator to {moved_veto_above_tolerance_zone_moved} °C, greater than the tolerance of {moved_veto_above_tolerance_zone_limit} °C."
+      "moved_veto_above_tolerance_zone": "In the zone \"{moved_veto_above_tolerance_zone_zone}\" this range would move the threshold tuned by the regulator to {moved_veto_above_tolerance_zone_moved} °C, greater than the tolerance of {moved_veto_above_tolerance_zone_limit} °C.",
+      "missing_device": "A sensor of this list was removed or has damaged data, so it is not in the list. Check the list and save.",
+      "sensor_in_room": "A chosen sensor belongs to a room. A sensor has one role: a room, or lists of sources.",
+      "sensor_of_other_quantity": "A chosen sensor is on a list of sources of another quantity. A sensor can be on lists of one quantity only."
     },
     "abort": {
       "entry_not_loaded": "Predictive Regulator is not loaded, so nothing was changed. See the integration page for the reason.",
@@ -592,7 +639,7 @@
     },
     "several_devices": {
       "title": "Room \"{name}\" is missing devices",
-      "description": "The room \"{name}\" works without some of its devices, for more than one reason (number of devices: {count}). These still exist: {missing}. Brackets after a device name the rooms that use it already. Take the device off this room. To keep it here, take it off those rooms, and off any room this issue names after that. A device without brackets has a repair issue of its own. A removed device is not listed: select Reconfigure on the room, check its list of devices and submit."
+      "description": "The room \"{name}\" works without some of its devices, for more than one reason (number of devices: {count}). These still exist: {missing}. Brackets after a device name the rooms that use it already. Take the device off this room. To keep it here, take it off those rooms, and off any room this issue names after that. A device without brackets has a repair issue of its own, or is a solar irradiance sensor, which belongs to no room. A removed device is not listed: select Reconfigure on the room, check its list of devices and submit."
     },
     "switch_in_other_zone": {
       "title": "Room \"{name}\" is missing a valve switch",
@@ -612,7 +659,43 @@
     },
     "entity_mismatch": {
       "title": "The entity of the device \"{name}\" does not fit",
-      "description": "The entity {missing} does not fit the kind of the device \"{name}\", so the regulator does not use the device. A valve switch needs a switch, a temperature sensor a sensor with the device class temperature, a humidity sensor one with the device class humidity. Select Reconfigure on the device and choose another entity, or correct the entity and reload the integration."
+      "description": "The entity {missing} does not fit the kind of the device \"{name}\", so the regulator does not use the device. A valve switch needs a switch, a temperature sensor a sensor with the device class temperature, a humidity sensor one with the device class humidity, a solar irradiance sensor one with the device class irradiance. Select Reconfigure on the device and choose another entity, or correct the entity and reload the integration."
+    },
+    "solar_sensor_in_room": {
+      "title": "Room \"{name}\" has a solar irradiance sensor",
+      "description": "The room \"{name}\" works without these sensors: {missing}. A solar irradiance sensor belongs to no room; it is a source of the whole home. Select Reconfigure on the room, check its list of devices and submit."
+    },
+    "floor_sources": {
+      "title": "Zone \"{name}\" is missing floor temperature sources",
+      "description": "The regulator skips these sensors of the floor temperature sources of the zone \"{name}\": {missing}. The regulator uses only the sources that are left, if any. A sensor is skipped when it has a repair issue of its own, is not a temperature sensor, belongs to a room, named in brackets, or is on a list of another quantity. Removed sensors are not named. Fix the repair issue of each sensor that has one of its own, or take the sensor off the list. Select Reconfigure on the zone, check its sources and submit."
+    },
+    "floor_sources_removed": {
+      "title": "Zone \"{name}\" is missing floor temperature sources",
+      "description": "The floor temperature sources of the zone \"{name}\" name a sensor that was removed, or their stored data is damaged. The regulator uses only the sources that are left, if any. Select Reconfigure on the zone, check its sources and submit."
+    },
+    "water_sources": {
+      "title": "Heating circuit \"{name}\" is missing water temperature sources",
+      "description": "The regulator skips these sensors of the water temperature sources of the heating circuit \"{name}\": {missing}. The regulator uses only the sources that are left, if any. A sensor is skipped when it has a repair issue of its own, is not a temperature sensor, belongs to a room, named in brackets, or is on a list of another quantity. Removed sensors are not named. Fix the repair issue of each sensor that has one of its own, or take the sensor off the list. Select Reconfigure on the heating circuit, check its sources and submit."
+    },
+    "water_sources_removed": {
+      "title": "Heating circuit \"{name}\" is missing water temperature sources",
+      "description": "The water temperature sources of the heating circuit \"{name}\" name a sensor that was removed, or their stored data is damaged. The regulator uses only the sources that are left, if any. Select Reconfigure on the heating circuit, check its sources and submit."
+    },
+    "outdoor_sources": {
+      "title": "Outdoor temperature sources are missing",
+      "description": "The regulator skips these sensors of the outdoor temperature sources: {missing}. The regulator uses only the sources that are left, if any. A sensor is skipped when it has a repair issue of its own, is not a temperature sensor, belongs to a room, named in brackets, or is on a list of another quantity. Removed sensors are not named. Fix the repair issue of each sensor that has one of its own, or take the sensor off the list. Select Configure on the integration page, choose Sources of the home, check the list and submit."
+    },
+    "outdoor_sources_removed": {
+      "title": "Outdoor temperature sources are missing",
+      "description": "The outdoor temperature sources name a sensor that was removed, or their stored data is damaged. The regulator uses only the sources that are left, if any. Select Configure on the integration page, choose Sources of the home, check the list and submit."
+    },
+    "solar_sources": {
+      "title": "Solar irradiance sources are missing",
+      "description": "The regulator skips these sensors of the solar irradiance sources: {missing}. The regulator uses only the sources that are left, if any. A sensor is skipped when it has a repair issue of its own or is not a solar irradiance sensor. Removed sensors are not named. Fix the repair issue of each sensor that has one of its own, or take the sensor off the list. Select Configure on the integration page, choose Sources of the home, check the list and submit."
+    },
+    "solar_sources_removed": {
+      "title": "Solar irradiance sources are missing",
+      "description": "The solar irradiance sources name a sensor that was removed, or their stored data is damaged. The regulator uses only the sources that are left, if any. Select Configure on the integration page, choose Sources of the home, check the list and submit."
     },
     "duplicate_entity": {
       "title": "Device \"{name}\" has the entity of another device",

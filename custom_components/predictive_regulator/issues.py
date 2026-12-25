@@ -24,7 +24,7 @@ from .const import (
     ISSUE_UNNAMED_ITEM,
     ISSUE_ZONE_SUFFIX,
 )
-from .installation import effective_setpoint
+from .installation import SOURCE_LIST_KEYS, effective_setpoint
 from .models import ExclusionReason, ItemKind
 from .parameters import PARAMETERS, ParameterUnit
 from .registry import Part, RuleFault, paired_key, reached_limits, violations
@@ -46,9 +46,16 @@ def _issue_key(exclusion: Exclusion) -> str:
 
     The key is the reason, except where its text could not name what is missing: a
     removed zone or device has no name, and a room that lost devices for different
-    reasons gets a text for all of them.
+    reasons gets a text for all of them. A source list has a text of its own, also
+    one for the entries nothing names: removed sensors, damaged entries and a list
+    that cannot be read.
     """
     references = exclusion.references
+    if exclusion.source_list is not None:
+        key = SOURCE_LIST_KEYS[exclusion.source_list]
+        if all(item.name is None for item in references):
+            return f"{key}{ISSUE_REMOVED_SUFFIX}"
+        return key
     variants = {(item.reason, item.name is None) for item in references}
     if exclusion.kind is ItemKind.ROOM and len(variants) > 1:
         return ISSUE_SEVERAL_DEVICES
@@ -81,11 +88,12 @@ def _issue_placeholders(
         placeholders["kind"] = exclusion.kind.value
     if references:
         placeholders["count"] = str(len(references))
-    # In the text for several reasons the holder follows its device, in brackets;
-    # the other texts list the holders on their own.
+    # In the text for several reasons and in that of a source list the holder follows
+    # its device, in brackets; the other texts list the holders on their own.
+    bracketed = key == ISSUE_SEVERAL_DEVICES or exclusion.source_list is not None
     names = [
         f"{_shown_name(item.name)} ({', '.join(map(_shown_name, item.holders))})"
-        if key == ISSUE_SEVERAL_DEVICES and item.holders
+        if bracketed and item.holders
         else _shown_name(item.name)
         for item in references
         if item.name is not None
@@ -105,9 +113,10 @@ def async_report_exclusions(
     exclusions: Iterable[Exclusion],
     titles: Mapping[str, str],
 ) -> None:
-    """Show one repair issue per excluded item and drop those of other items.
+    """Show one repair issue per exclusion and drop those of other items.
 
-    titles maps a subentry_id to the title of the item.
+    titles maps a subentry_id to the title of the item. A source list of the home has
+    an identifier of its own, which no item has.
     """
     reported: set[str] = set()
     for exclusion in exclusions:

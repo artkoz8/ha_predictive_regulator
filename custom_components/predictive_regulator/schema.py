@@ -24,10 +24,14 @@ from .const import (
     CONF_CIRCUIT_ID,
     CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
+    CONF_FLOOR_SOURCES,
     CONF_KIND,
     CONF_NAME,
     CONF_OPEN_STATE,
+    CONF_OUTDOOR_SOURCES,
     CONF_SETPOINT,
+    CONF_SOLAR_SOURCES,
+    CONF_WATER_SOURCES,
     CONF_ZONE_A,
     CONF_ZONE_B,
     CONF_ZONE_ID,
@@ -166,9 +170,20 @@ def _name_field() -> dict[probatio.Marker, object]:
     return {probatio.Required(CONF_NAME): selector.TextSelector()}
 
 
-def circuit_schema() -> probatio.Schema:
-    """Return the form of a heating circuit."""
-    return probatio.Schema(_name_field())
+def circuit_schema(sensor_names: Mapping[str, str]) -> probatio.Schema:
+    """Return the form of a heating circuit; sensor_names are those of its water."""
+    fields = _name_field()
+    fields |= _list_field(CONF_WATER_SOURCES, sensor_names)
+    return probatio.Schema(fields)
+
+
+def home_sources_schema(
+    outdoor_names: Mapping[str, str], solar_names: Mapping[str, str]
+) -> probatio.Schema:
+    """Return the form of the source lists of the home."""
+    fields = _list_field(CONF_OUTDOOR_SOURCES, outdoor_names)
+    fields |= _list_field(CONF_SOLAR_SOURCES, solar_names)
+    return probatio.Schema(fields)
 
 
 def _item_selector(
@@ -188,6 +203,15 @@ def _item_selector(
     )
 
 
+def _list_field(
+    key: str, sensor_names: Mapping[str, str]
+) -> dict[probatio.Marker, object]:
+    """Return the field of a source list; the order of choosing is its order."""
+    # Optional: the list may be empty, and the panel selects the first option of a
+    # required list.
+    return {probatio.Optional(key): _item_selector(sensor_names, multiple=True)}
+
+
 def _reference(key: str, gone: Collection[str]) -> probatio.Marker:
     """Return the field of a required reference to an item.
 
@@ -199,14 +223,18 @@ def _reference(key: str, gone: Collection[str]) -> probatio.Marker:
 
 
 def zone_schema(
-    circuit_names: Mapping[str, str], gone: Collection[str] = ()
+    circuit_names: Mapping[str, str],
+    sensor_names: Mapping[str, str],
+    gone: Collection[str] = (),
 ) -> probatio.Schema:
-    """Return the form of a zone; circuit_names maps subentry_id to the title.
+    """Return the form of a zone; both mappings give the title of a subentry_id.
 
-    gone holds the fields whose item no longer exists.
+    sensor_names are those of the floor list. gone holds the fields whose item no
+    longer exists.
     """
     fields = _name_field()
     fields[_reference(CONF_CIRCUIT_ID, gone)] = _item_selector(circuit_names)
+    fields |= _list_field(CONF_FLOOR_SOURCES, sensor_names)
     return probatio.Schema(fields)
 
 

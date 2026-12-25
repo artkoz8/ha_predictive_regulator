@@ -684,26 +684,26 @@ Brak. Zmiana nie wymaga działań poza kodem, a integracja działa na razie tylk
 
 #### Automated
 
-- [x] 2.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [x] 2.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_inputs.py tests/test_package.py`
-- [x] 2.3 Reguły N2, N3, N4, N5, N6, N9, N13, N14, N15, N17 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 2.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"` — 99461c4
+- [x] 2.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_inputs.py tests/test_package.py` — 99461c4
+- [x] 2.3 Reguły N2, N3, N4, N5, N6, N9, N13, N14, N15, N17 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji) — 99461c4
 
 ### Phase 3: Listy źródeł w formularzach i czujnik nasłonecznienia
 
 #### Automated
 
-- [ ] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [ ] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_installation_model.py tests/test_subentry_flows.py tests/test_options_flow.py tests/test_services.py tests/test_repairs.py tests/test_package.py tests/test_init.py tests/test_migration.py tests/test_parameter_flow.py`
-- [ ] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 3.4 Reguły N1, N9, N11, N12, N19, N20, N22, N23, N25 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 3.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [x] 3.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_installation_model.py tests/test_subentry_flows.py tests/test_options_flow.py tests/test_services.py tests/test_repairs.py tests/test_package.py tests/test_init.py tests/test_migration.py tests/test_parameter_flow.py`
+- [x] 3.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 3.4 Reguły N1, N9, N11, N12, N19, N20, N22, N23, N25 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 3.5 K1 — W testowym HA lista podłogi strefy z dwoma czujnikami zachowuje kolejność wybierania po ponownym otwarciu i po restarcie, a odznaczenie i ponowne wybranie ją zmienia
-- [ ] 3.6 K7 — Dwa obiegi mają różne listy wody, a „Konfiguruj” ma jedną listę temperatury zewnętrznej i jedną nasłonecznienia
-- [ ] 3.7 K1 — Po zmianie nastawy w formularzu i akcją listy domu zostają bez zmian
-- [ ] 3.8 K11 — Po usunięciu czujnika z regulatora Naprawy pokazują zgłoszenie przy liście, która go używała, a po zapisaniu listy bez niego zgłoszenie znika
-- [ ] 3.9 K20 — Czujnika z pomieszczenia nie da się dodać do listy, a czujnika z listy do pomieszczenia; komunikat mówi dlaczego
+- [x] 3.5 K1 — W testowym HA lista podłogi strefy z dwoma czujnikami zachowuje kolejność wybierania po ponownym otwarciu i po restarcie, a odznaczenie i ponowne wybranie ją zmienia
+- [x] 3.6 K7 — Dwa obiegi mają różne listy wody, a „Konfiguruj” ma jedną listę temperatury zewnętrznej i jedną nasłonecznienia
+- [x] 3.7 K1 — Po zmianie nastawy w formularzu i akcją listy domu zostają bez zmian
+- [x] 3.8 K11 — Po usunięciu czujnika z regulatora Naprawy pokazują zgłoszenie przy liście, która go używała, a po zapisaniu listy bez niego zgłoszenie znika
+- [x] 3.9 K20 — Czujnika z pomieszczenia nie da się dodać do listy, a czujnika z listy do pomieszczenia; komunikat mówi dlaczego
 
 ### Phase 4: Ocena w cyklu, limit ciszy, progi jakości i historia zmian źródła
 

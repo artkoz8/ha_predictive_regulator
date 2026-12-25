@@ -202,7 +202,8 @@ async def _async_set_setpoint(call: ServiceCall) -> None:
             translation_key=refusal.key,
             translation_placeholders=refusal.placeholders,
         )
-    options = settings_options(changed)
+    # The options as they are now: the source lists of the home are in them too.
+    options = settings_options(schema.entry_options(entry), changed)
     call.hass.config_entries.async_update_entry(entry, options=options)
 
 

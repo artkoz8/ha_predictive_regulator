@@ -22,6 +22,12 @@ from custom_components.predictive_regulator.const import (
     SUBENTRY_ROOM,
     SUBENTRY_ZONE,
 )
+from custom_components.predictive_regulator.inputs import (
+    InputId,
+    Quantity,
+    SourceId,
+    SourceKind,
+)
 from custom_components.predictive_regulator.installation import (
     RegistryEntity,
     SubentryRecord,
@@ -37,6 +43,7 @@ from custom_components.predictive_regulator.models import (
     ExclusionReason,
     InstallationModel,
     ItemKind,
+    LogicalInput,
     OpenState,
     Reference,
     RegulatorSettings,
@@ -226,6 +233,15 @@ def test_items_are_built_with_their_references() -> None:
             Device(
                 "d4", "Plug", DeviceKind.VALVE_SWITCH, "switch.outlet", OpenState.ON
             ),
+        ),
+        inputs=tuple(
+            LogicalInput(InputId(quantity, owner_id))
+            for quantity, owner_id in (
+                (Quantity.FLOOR_TEMPERATURE, "z1"),
+                (Quantity.WATER_TEMPERATURE, "c1"),
+                (Quantity.OUTDOOR_TEMPERATURE, None),
+                (Quantity.SOLAR_IRRADIANCE, None),
+            )
         ),
     )
 
@@ -707,3 +723,428 @@ def test_stored_coupling_is_a_pair_without_direction() -> None:
     reason = ExclusionReason.DUPLICATE_COUPLING
     held = Reference(reason, holders=("First",))
     assert model.exclusions == (Exclusion("p2", ItemKind.COUPLING, reason, (held,)),)
+
+
+# --- Source lists of the logical inputs -------------------------------------------
+
+IRRADIANCE = RegistryEntity(domain="sensor", device_class="irradiance", disabled=False)
+LIST_REGISTRY: dict[str, RegistryEntity] = (
+    REGISTRY
+    | {f"sensor.t{number}": TEMPERATURE for number in range(1, 7)}
+    | {
+        "sensor.sun": IRRADIANCE,
+        "sensor.off": RegistryEntity(
+            domain="sensor", device_class="temperature", disabled=True
+        ),
+    }
+)
+OUTDOOR = InputId(Quantity.OUTDOOR_TEMPERATURE)
+SOLAR = InputId(Quantity.SOLAR_IRRADIANCE)
+
+
+def _floor(zone_id: str) -> InputId:
+    return InputId(Quantity.FLOOR_TEMPERATURE, zone_id)
+
+
+def _water(circuit_id: str) -> InputId:
+    return InputId(Quantity.WATER_TEMPERATURE, circuit_id)
+
+
+def _listed(*device_ids: str) -> list[object]:
+    """Return a source list of sensors in the stored form, the best first."""
+    return [{"kind": "sensor", "device_id": item} for item in device_ids]
+
+
+def _probes(*numbers: int) -> list[SubentryRecord]:
+    """Return temperature sensors t<number>, titled "Probe <number>"."""
+    return [
+        _device(f"t{n}", "temperature_sensor", f"sensor.t{n}", title=f"Probe {n}")
+        for n in numbers
+    ]
+
+
+def _circuit_with(subentry_id: str, sources: object) -> SubentryRecord:
+    data: dict[str, object] = {"water_sources": sources}
+    return SubentryRecord(subentry_id, SUBENTRY_CIRCUIT, "Ground floor", data)
+
+
+def _zone_with(
+    subentry_id: str, circuit_id: str, sources: object, title: str = "Day"
+) -> SubentryRecord:
+    data: dict[str, object] = {CONF_CIRCUIT_ID: circuit_id, "floor_sources": sources}
+    return _zone(subentry_id, data, title)
+
+
+def _lists(model: InstallationModel) -> dict[InputId, tuple[str, ...]]:
+    """Return the devices of the sources of every input of the model, in order."""
+    return {
+        item.input_id: tuple(source.device_id for source in item.sources)
+        for item in model.inputs
+    }
+
+
+def _list_exclusion(
+    item_id: str,
+    kind: ItemKind,
+    quantity: Quantity,
+    *references: Reference,
+) -> Exclusion:
+    reason = references[0].reason if references else ExclusionReason.INVALID_DATA
+    return Exclusion(item_id, kind, reason, references, quantity)
+
+
+@pytest.mark.parametrize(
+    ("device_class", "accepted"),
+    [
+        ("irradiance", True),
+        # Lux are not W/m².
+        ("illuminance", False),
+        ("temperature", False),
+        (None, False),
+    ],
+)
+def test_solar_sensor_takes_an_irradiance_entity_only(
+    device_class: str | None, accepted: bool
+) -> None:
+    """A light sensor is no source of the solar irradiance."""
+    view = {
+        "sensor.sun": RegistryEntity(
+            domain="sensor", device_class=device_class, disabled=False
+        )
+    }
+
+    model = build_model([_device("s1", "solar_sensor", "sensor.sun")], {}, view)
+
+    assert [device.kind for device in model.devices] == (
+        [DeviceKind.SOLAR_SENSOR] if accepted else []
+    )
+    assert [item.reason for item in model.exclusions] == (
+        [] if accepted else [ExclusionReason.ENTITY_MISMATCH]
+    )
+
+
+def test_every_zone_circuit_and_the_home_have_an_input_with_a_list_of_their_own() -> (
+    None
+):
+    """The order of a list is the chosen one, whatever the order of the devices."""
+    records = [
+        *_probes(1, 2, 3, 4, 5, 6),
+        _device("s1", "solar_sensor", "sensor.sun"),
+        _circuit_with("c1", _listed("t4", "t3")),
+        _circuit_with("c2", _listed("t3")),
+        _zone_with("z1", "c1", _listed("t2", "t1")),
+        _zone_with("z2", "c2", _listed(), "Night"),
+    ]
+    options: dict[str, object] = {
+        "outdoor_sources": _listed("t6", "t5"),
+        "solar_sources": _listed("s1"),
+    }
+
+    model = build_model(records, options, LIST_REGISTRY)
+
+    assert _lists(model) == {
+        _floor("z1"): ("t2", "t1"),
+        _floor("z2"): (),
+        _water("c1"): ("t4", "t3"),
+        _water("c2"): ("t3",),
+        OUTDOOR: ("t6", "t5"),
+        SOLAR: ("s1",),
+    }
+    assert model.inputs[0].sources[0] == SourceId(SourceKind.SENSOR, "t2", "sensor.t2")
+    assert model.exclusions == ()
+
+
+def test_configuration_stored_without_lists_gives_empty_inputs_and_no_issue() -> None:
+    """An entry, a zone and a circuit stored before the lists existed stay valid."""
+    records = [*_probes(1), _circuit("c1"), _zone("z1", {CONF_CIRCUIT_ID: "c1"})]
+
+    model = build_model(records, _options(21.0), LIST_REGISTRY)
+
+    assert _lists(model) == {_floor("z1"): (), _water("c1"): (), OUTDOOR: (), SOLAR: ()}
+    assert model.exclusions == ()
+    assert _lists(_build({})) == {OUTDOOR: (), SOLAR: ()}
+
+
+def test_removed_circuit_takes_its_water_input_with_it() -> None:
+    """A zone left out with it has no floor input, and its list holds no sensor."""
+    records = [
+        *_probes(1),
+        _circuit_with("c1", _listed("t1")),
+        _zone("z1", {CONF_CIRCUIT_ID: "c1"}),
+        _zone_with("z2", "removed", _listed("t1"), "Night"),
+    ]
+
+    model = build_model(records, {}, LIST_REGISTRY)
+
+    assert _lists(model) == {
+        _floor("z1"): (),
+        _water("c1"): ("t1",),
+        OUTDOOR: (),
+        SOLAR: (),
+    }
+    assert [device.subentry_id for device in model.devices] == ["t1"]
+    assert [(item.item_id, item.reason) for item in model.exclusions] == [
+        ("z2", ExclusionReason.MISSING_CIRCUIT)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("entry", "reason", "name"),
+    [
+        pytest.param(
+            {"kind": "sensor", "device_id": "gone"},
+            ExclusionReason.MISSING_DEVICE,
+            None,
+            id="removed sensor",
+        ),
+        pytest.param(
+            {"kind": "sensor", "device_id": "z1"},
+            ExclusionReason.MISSING_DEVICE,
+            None,
+            id="id of an item that is no device",
+        ),
+        pytest.param(
+            {"kind": "sensor", "device_id": "off"},
+            ExclusionReason.MISSING_DEVICE,
+            "Off",
+            id="sensor left out of the model",
+        ),
+        pytest.param(
+            {"kind": "sensor", "device_id": "h1"},
+            ExclusionReason.ENTITY_MISMATCH,
+            "Damp",
+            id="humidity sensor",
+        ),
+        pytest.param(
+            {"kind": "sensor", "device_id": "w1"},
+            ExclusionReason.ENTITY_MISMATCH,
+            "Valve",
+            id="valve switch",
+        ),
+        pytest.param(
+            {"kind": "sensor", "device_id": "s1"},
+            ExclusionReason.ENTITY_MISMATCH,
+            "Sun",
+            id="solar sensor",
+        ),
+        pytest.param(
+            {"kind": "weather_service", "device_id": "t1"},
+            ExclusionReason.INVALID_DATA,
+            None,
+            id="kind of source no list takes yet",
+        ),
+        pytest.param(
+            {"kind": "pump", "device_id": "t1"},
+            ExclusionReason.INVALID_DATA,
+            None,
+            id="unknown kind of source",
+        ),
+        pytest.param(
+            {"device_id": "t1"}, ExclusionReason.INVALID_DATA, None, id="no kind"
+        ),
+        pytest.param(
+            {"kind": "sensor"}, ExclusionReason.INVALID_DATA, None, id="no device"
+        ),
+        pytest.param(
+            {"kind": "sensor", "device_id": ["t1"]},
+            ExclusionReason.INVALID_DATA,
+            None,
+            id="device that is no id",
+        ),
+        pytest.param("t1", ExclusionReason.INVALID_DATA, None, id="bare id"),
+        pytest.param(None, ExclusionReason.INVALID_DATA, None, id="nothing"),
+    ],
+)
+def test_entry_a_list_cannot_use_is_dropped_and_the_rest_works(
+    entry: object, reason: ExclusionReason, name: str | None
+) -> None:
+    """The holder of the list has an exclusion that names what was dropped."""
+    records = [
+        *_probes(1, 2),
+        _device("off", "temperature_sensor", "sensor.off", title="Off"),
+        _device("h1", "humidity_sensor", "sensor.humidity", title="Damp"),
+        _device("w1", "valve_switch", "switch.valve", "on", title="Valve"),
+        _device("s1", "solar_sensor", "sensor.sun", title="Sun"),
+        _circuit("c1"),
+        _zone_with("z1", "c1", [entry, *_listed("t2")]),
+    ]
+
+    model = build_model(records, {}, LIST_REGISTRY)
+
+    assert _lists(model)[_floor("z1")] == ("t2",)
+    assert [item for item in model.exclusions if item.item_id == "z1"] == [
+        _list_exclusion(
+            "z1", ItemKind.ZONE, Quantity.FLOOR_TEMPERATURE, Reference(reason, name)
+        )
+    ]
+
+
+def test_one_exclusion_lists_every_dropped_entry_of_a_list_once() -> None:
+    """A repeated sensor is used once, and no issue says so."""
+    records = [
+        *_probes(1, 2),
+        _device("h1", "humidity_sensor", "sensor.humidity", title="Damp"),
+        _circuit_with("c1", _listed("t1", "gone", "t1", "h1", "gone", "t2", "h1")),
+        _zone_with("z1", "c1", []),
+    ]
+
+    model = build_model(records, {}, LIST_REGISTRY)
+
+    assert _lists(model)[_water("c1")] == ("t1", "t2")
+    assert model.exclusions == (
+        _list_exclusion(
+            "c1",
+            ItemKind.CIRCUIT,
+            Quantity.WATER_TEMPERATURE,
+            Reference(ExclusionReason.MISSING_DEVICE),
+            Reference(ExclusionReason.ENTITY_MISMATCH, "Damp"),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [None, "t1", 5, {"kind": "sensor", "device_id": "t1"}],
+    ids=["nothing", "text", "number", "one entry without a list"],
+)
+def test_list_that_cannot_be_read_is_empty_and_reported(stored: object) -> None:
+    """Each of the four lists on its own; none of them stops the model."""
+    records = [
+        *_probes(1),
+        _circuit_with("c1", stored),
+        _zone_with("z1", "c1", stored),
+    ]
+    options: dict[str, object] = {"outdoor_sources": stored, "solar_sources": stored}
+
+    model = build_model(records, options, LIST_REGISTRY)
+
+    assert _lists(model) == {_floor("z1"): (), _water("c1"): (), OUTDOOR: (), SOLAR: ()}
+    assert model.exclusions == (
+        _list_exclusion("z1", ItemKind.ZONE, Quantity.FLOOR_TEMPERATURE),
+        _list_exclusion("c1", ItemKind.CIRCUIT, Quantity.WATER_TEMPERATURE),
+        _list_exclusion("outdoor_sources", ItemKind.HOME, Quantity.OUTDOOR_TEMPERATURE),
+        _list_exclusion("solar_sources", ItemKind.HOME, Quantity.SOLAR_IRRADIANCE),
+    )
+
+
+def test_sensor_of_a_room_is_on_no_list() -> None:
+    """The room wins, also a room the model leaves out until its zone is back."""
+    records = [
+        *_probes(1, 2, 3),
+        _circuit_with("c1", _listed("t1", "t3")),
+        _zone_with("z1", "c1", _listed("t2")),
+        _room("r1", {CONF_ZONE_ID: "z1", CONF_DEVICE_IDS: ["t1"]}, "Living"),
+        _room("r2", {CONF_ZONE_ID: "removed", CONF_DEVICE_IDS: ["t2"]}, "Attic"),
+    ]
+    options: dict[str, object] = {"outdoor_sources": _listed("t1")}
+
+    model = build_model(records, options, LIST_REGISTRY)
+
+    assert [room.device_ids for room in model.rooms] == [("t1",)]
+    assert _lists(model) == {
+        _floor("z1"): (),
+        _water("c1"): ("t3",),
+        OUTDOOR: (),
+        SOLAR: (),
+    }
+    in_room = ExclusionReason.SENSOR_IN_ROOM
+    assert model.exclusions[1:] == (
+        _list_exclusion(
+            "z1",
+            ItemKind.ZONE,
+            Quantity.FLOOR_TEMPERATURE,
+            Reference(in_room, "Probe 2", ("Attic",)),
+        ),
+        _list_exclusion(
+            "c1",
+            ItemKind.CIRCUIT,
+            Quantity.WATER_TEMPERATURE,
+            Reference(in_room, "Probe 1", ("Living",)),
+        ),
+        _list_exclusion(
+            "outdoor_sources",
+            ItemKind.HOME,
+            Quantity.OUTDOOR_TEMPERATURE,
+            Reference(in_room, "Probe 1", ("Living",)),
+        ),
+    )
+
+
+def test_of_two_quantities_the_floor_wins_then_the_water() -> None:
+    """A sensor is on the lists of one quantity only."""
+    records = [
+        *_probes(1, 2),
+        _circuit_with("c1", _listed("t1", "t2")),
+        _zone_with("z1", "c1", _listed("t1")),
+    ]
+    options: dict[str, object] = {"outdoor_sources": _listed("t2", "t1")}
+
+    model = build_model(records, options, LIST_REGISTRY)
+
+    assert _lists(model) == {
+        _floor("z1"): ("t1",),
+        _water("c1"): ("t2",),
+        OUTDOOR: (),
+        SOLAR: (),
+    }
+    other = ExclusionReason.SENSOR_OF_OTHER_QUANTITY
+    assert model.exclusions == (
+        _list_exclusion(
+            "c1",
+            ItemKind.CIRCUIT,
+            Quantity.WATER_TEMPERATURE,
+            Reference(other, "Probe 1"),
+        ),
+        _list_exclusion(
+            "outdoor_sources",
+            ItemKind.HOME,
+            Quantity.OUTDOOR_TEMPERATURE,
+            Reference(other, "Probe 2"),
+            Reference(other, "Probe 1"),
+        ),
+    )
+
+
+def test_zones_and_circuits_may_share_a_sensor_of_their_quantity() -> None:
+    """One probe can stand for the floor of two zones, or the water of two circuits."""
+    records = [
+        *_probes(1, 2),
+        _circuit_with("c1", _listed("t2")),
+        _circuit_with("c2", _listed("t2")),
+        _zone_with("z1", "c1", _listed("t1")),
+        _zone_with("z2", "c2", _listed("t1"), "Night"),
+    ]
+
+    model = build_model(records, {}, LIST_REGISTRY)
+
+    assert _lists(model) == {
+        _floor("z1"): ("t1",),
+        _floor("z2"): ("t1",),
+        _water("c1"): ("t2",),
+        _water("c2"): ("t2",),
+        OUTDOOR: (),
+        SOLAR: (),
+    }
+    assert model.exclusions == ()
+
+
+def test_room_does_not_take_a_solar_sensor() -> None:
+    """A solar sensor is a source of the home, so the list keeps it."""
+    records = [
+        *_probes(1),
+        _device("s1", "solar_sensor", "sensor.sun", title="Sun"),
+        _circuit("c1"),
+        _zone("z1", {CONF_CIRCUIT_ID: "c1"}),
+        _room_of("r1", "z1", "s1", "t1"),
+    ]
+    options: dict[str, object] = {"solar_sources": _listed("s1")}
+
+    model = build_model(records, options, LIST_REGISTRY)
+
+    assert model.rooms == (Room("r1", "Room", "z1", ("t1",)),)
+    assert model.zones[0].excluded_device_ids == ("s1",)
+    assert _lists(model)[SOLAR] == ("s1",)
+    reason = ExclusionReason.SOLAR_SENSOR_IN_ROOM
+    assert model.exclusions == (
+        Exclusion("r1", ItemKind.ROOM, reason, (Reference(reason, "Sun"),)),
+    )

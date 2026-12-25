@@ -26,10 +26,14 @@ from custom_components.predictive_regulator.const import (
     CONF_CIRCUIT_ID,
     CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
+    CONF_FLOOR_SOURCES,
     CONF_KIND,
     CONF_NAME,
     CONF_OPEN_STATE,
+    CONF_OUTDOOR_SOURCES,
     CONF_SETPOINT,
+    CONF_SOLAR_SOURCES,
+    CONF_WATER_SOURCES,
     CONF_ZONE_A,
     CONF_ZONE_B,
     CONF_ZONE_ID,
@@ -38,6 +42,7 @@ from custom_components.predictive_regulator.const import (
     ERROR_ENTRY_NOT_LOADED,
     ERROR_NAME_REQUIRED,
     ERROR_OPEN_STATE_REQUIRED,
+    ERROR_SENSOR_ON_SOURCE_LIST,
     ISSUE_REMOVED_SUFFIX,
     ISSUE_SEVERAL_DEVICES,
     ISSUE_UNSUPPORTED_HA_VERSION,
@@ -49,6 +54,7 @@ from custom_components.predictive_regulator.const import (
     SETPOINT_LIMITS,
     SETTING_STEP,
     SETUP_ERRORS,
+    SOURCE_LIST_ERRORS,
     SUBENTRY_CIRCUIT,
     SUBENTRY_COUPLING,
     SUBENTRY_DEVICE,
@@ -56,6 +62,7 @@ from custom_components.predictive_regulator.const import (
     SUBENTRY_TYPES,
     SUBENTRY_ZONE,
 )
+from custom_components.predictive_regulator.installation import DEVICE_ENTITIES
 from custom_components.predictive_regulator.models import (
     DeviceKind,
     ExclusionReason,
@@ -258,13 +265,21 @@ def _assert_options_texts(translations: dict[str, object]) -> None:
         "home",
         "zone",
         "zone_groups",
+        "sources",
         *groups,
         *zone_groups,
     }
     for step_id in steps:
         assert _table(steps, step_id)["title"]
     _assert_texts(
-        _table(_table(steps, "init"), "menu_options"), {"setpoint", "home", "zone"}
+        _table(_table(steps, "init"), "menu_options"),
+        {"setpoint", "home", "zone", "sources"},
+    )
+    sources = _table(steps, "sources")
+    _assert_texts(_table(sources, "data"), {CONF_OUTDOOR_SOURCES, CONF_SOLAR_SOURCES})
+    _assert_texts(
+        _table(sources, "data_description"),
+        {CONF_OUTDOOR_SOURCES, CONF_SOLAR_SOURCES},
     )
     _assert_texts(_table(_table(steps, "home"), "menu_options"), set(groups))
     _assert_texts(
@@ -373,6 +388,7 @@ def test_error_text_names_only_what_the_flow_gives(key: str) -> None:
         "not_a_number",
         "out_of_bounds",
         "incomplete_range",
+        *SOURCE_LIST_ERRORS,
     )
 
     if key == "setpoint_not_below_safety_limit":
@@ -435,10 +451,82 @@ def test_issue_of_a_replaced_file_tells_what_happened_to_the_values() -> None:
     assert "went back to its default value" in str(issue["description"])
 
 
+SOURCE_LISTS = (
+    CONF_FLOOR_SOURCES,
+    CONF_WATER_SOURCES,
+    CONF_OUTDOOR_SOURCES,
+    CONF_SOLAR_SOURCES,
+)
+
+
+@pytest.mark.parametrize("suffix", ["", ISSUE_REMOVED_SUFFIX], ids=["named", "removed"])
+@pytest.mark.parametrize("source_list", SOURCE_LISTS)
+def test_issue_of_a_source_list_does_not_claim_that_a_source_is_left(
+    source_list: str, suffix: str
+) -> None:
+    """The list can be left with none: its only sensor is out, or it is damaged."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    issue = _table(_table(translations, "issues"), f"{source_list}{suffix}")
+
+    sentence = "The regulator uses only the sources that are left, if any."
+    assert sentence in str(issue["description"])
+
+
+@pytest.mark.parametrize("source_list", SOURCE_LISTS)
+def test_issue_of_a_skipped_sensor_advises_a_step_that_helps(source_list: str) -> None:
+    """Saving the list as it is changes nothing for a sensor with a disabled entity."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    issue = _table(_table(translations, "issues"), source_list)
+
+    sentence = (
+        "Fix the repair issue of each sensor that has one of its own, or take the "
+        "sensor off the list."
+    )
+    assert sentence in str(issue["description"])
+
+
+def test_refusal_of_a_listed_sensor_in_a_room_says_why() -> None:
+    """A room with such a sensor cannot be saved, not even renamed."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    room = _table(_table(translations, "config_subentries"), SUBENTRY_ROOM)
+    text = str(_table(room, "error")[ERROR_SENSOR_ON_SOURCE_LIST])
+
+    assert "is on a list of sources" in text
+    assert "A sensor has one role: take it off that list first" in text
+
+
+def test_texts_of_an_entity_that_does_not_fit_name_the_class_of_every_sensor() -> None:
+    """The administrator learns which entity to choose, such as one in W/m²."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    key = ExclusionReason.ENTITY_MISMATCH.value
+    device = _table(_table(translations, "config_subentries"), SUBENTRY_DEVICE)
+    error = str(_table(device, "error")[key])
+    issue = str(_table(_table(translations, "issues"), key)["description"])
+
+    classes = [
+        requirement.device_class
+        for requirement in DEVICE_ENTITIES.values()
+        if requirement.device_class is not None
+    ]
+    assert len(classes) == len(DeviceKind) - 1
+    for device_class in classes:
+        assert device_class in error.partition("device class")[2]
+        assert f"device class {device_class}" in issue
+
+
 def _assert_item_issue_texts(translations: dict[str, object]) -> None:
-    """Every exclusion reason has an issue, also where an item has no name."""
+    """Every exclusion reason has an issue, also where an item has no name.
+
+    A source list has its own issue, whatever the reasons of its entries.
+    """
     issues = _table(translations, "issues")
-    expected = {reason.value for reason in ExclusionReason}
+    list_only = {
+        ExclusionReason.SENSOR_IN_ROOM,
+        ExclusionReason.SENSOR_OF_OTHER_QUANTITY,
+    }
+    expected = {reason.value for reason in ExclusionReason if reason not in list_only}
+    expected |= set(SOURCE_LISTS)
+    expected |= {f"{key}{ISSUE_REMOVED_SUFFIX}" for key in SOURCE_LISTS}
     expected |= {
         f"{reason.value}{ISSUE_REMOVED_SUFFIX}"
         for reason in (ExclusionReason.MISSING_ZONE, ExclusionReason.MISSING_DEVICE)
@@ -454,19 +542,19 @@ def _assert_subentry_texts(translations: dict[str, object]) -> None:
     """Every item type has names, step titles, field labels, errors and aborts."""
     name_errors = {ERROR_NAME_REQUIRED, ERROR_DUPLICATE_NAME}
     device_fields = {CONF_NAME, CONF_ENTITY_ID, CONF_OPEN_STATE}
+    circuit_fields = {CONF_NAME, CONF_WATER_SOURCES}
+    zone_fields = {CONF_NAME, CONF_CIRCUIT_ID, CONF_FLOOR_SOURCES}
+    list_errors = set(SOURCE_LIST_ERRORS)
     # Per type: the fields of each step, the form errors and the abort reasons.
     expected: dict[str, tuple[dict[str, set[str]], set[str], set[str]]] = {
         SUBENTRY_CIRCUIT: (
-            {"user": {CONF_NAME}, "reconfigure": {CONF_NAME}},
-            name_errors,
+            {"user": circuit_fields, "reconfigure": circuit_fields},
+            name_errors | list_errors,
             set(),
         ),
         SUBENTRY_ZONE: (
-            {
-                "user": {CONF_NAME, CONF_CIRCUIT_ID},
-                "reconfigure": {CONF_NAME, CONF_CIRCUIT_ID},
-            },
-            name_errors | {ExclusionReason.MISSING_CIRCUIT.value},
+            {"user": zone_fields, "reconfigure": zone_fields},
+            name_errors | list_errors | {ExclusionReason.MISSING_CIRCUIT.value},
             {ABORT_NO_CIRCUITS},
         ),
         SUBENTRY_DEVICE: (
@@ -496,6 +584,8 @@ def _assert_subentry_texts(translations: dict[str, object]) -> None:
                 ExclusionReason.MISSING_DEVICE.value,
                 ExclusionReason.SWITCH_IN_OTHER_ZONE.value,
                 ExclusionReason.SENSOR_IN_OTHER_ROOM.value,
+                ExclusionReason.SOLAR_SENSOR_IN_ROOM.value,
+                ERROR_SENSOR_ON_SOURCE_LIST,
             },
             {ABORT_NO_ZONES},
         ),
@@ -536,6 +626,57 @@ def _assert_subentry_texts(translations: dict[str, object]) -> None:
         ("open_state", {state.value for state in OpenState}),
     ):
         _assert_texts(_table(_table(selectors, key), "options"), values)
+
+
+@pytest.mark.parametrize("step_id", ["entity", "reconfigure"])
+def test_entity_field_of_a_device_says_to_choose_a_sensor_that_measures(
+    step_id: str,
+) -> None:
+    """A value Home Assistant computes would be taken as a measurement.
+
+    The step is shared with the valve switch, so the text says it is about a sensor.
+    """
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    steps = _table(
+        _table(_table(translations, "config_subentries"), SUBENTRY_DEVICE), "step"
+    )
+    text = str(_table(_table(steps, step_id), "data_description")[CONF_ENTITY_ID])
+
+    assert text.startswith("For a sensor: choose an entity that measures.")
+    for computed in ("average", "template", "weather service"):
+        assert computed in text
+    assert "treated as a measurement" in text
+    assert "safety lockout" in text
+
+
+@pytest.mark.parametrize(
+    ("path", "field"),
+    [
+        (("config_subentries", SUBENTRY_ZONE, "step", "user"), CONF_FLOOR_SOURCES),
+        (
+            ("config_subentries", SUBENTRY_ZONE, "step", "reconfigure"),
+            CONF_FLOOR_SOURCES,
+        ),
+        (("config_subentries", SUBENTRY_CIRCUIT, "step", "user"), CONF_WATER_SOURCES),
+        (
+            ("config_subentries", SUBENTRY_CIRCUIT, "step", "reconfigure"),
+            CONF_WATER_SOURCES,
+        ),
+        (("options", "step", "sources"), CONF_OUTDOOR_SOURCES),
+        (("options", "step", "sources"), CONF_SOLAR_SOURCES),
+    ],
+)
+def test_list_field_says_the_order_and_how_to_change_it(
+    path: tuple[str, ...], field: str
+) -> None:
+    """The panel has no dragging, so the text says how to reorder."""
+    table = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    for key in path:
+        table = _table(table, key)
+    text = str(_table(table, "data_description")[field])
+
+    assert "the most important first" in text
+    assert "take a sensor off the list and choose it again" in text
 
 
 def test_action_form_offers_the_setpoint_range() -> None:

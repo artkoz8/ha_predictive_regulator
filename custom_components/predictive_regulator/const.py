@@ -137,6 +137,27 @@ CONF_DEVICE_IDS: Final = "device_ids"
 CONF_ZONE_A: Final = "zone_a"
 CONF_ZONE_B: Final = "zone_b"
 
+# --- Source lists of the logical inputs -------------------------------------------
+
+# Keys of the stored lists and fields of their forms: the floor is in the data of a
+# zone, the water in the data of a circuit, the outdoor temperature and the solar
+# irradiance are in the options of the entry.
+CONF_FLOOR_SOURCES: Final = "floor_sources"
+CONF_WATER_SOURCES: Final = "water_sources"
+CONF_OUTDOOR_SOURCES: Final = "outdoor_sources"
+CONF_SOLAR_SOURCES: Final = "solar_sources"
+# Key of an entry of a list, next to CONF_KIND: the subentry_id of its sensor.
+CONF_DEVICE_ID: Final = "device_id"
+
+# Why the field of a list is refused: values of models.ExclusionReason.
+SOURCE_LIST_ERRORS: Final = (
+    "missing_device",
+    "sensor_in_room",
+    "sensor_of_other_quantity",
+)
+# The form of a room got a sensor that is on a source list.
+ERROR_SENSOR_ON_SOURCE_LIST: Final = "sensor_on_source_list"
+
 # Form errors of the names. The other errors of the item forms are the values of
 # models.ExclusionReason, because the forms and the model apply the same rules.
 ERROR_NAME_REQUIRED: Final = "name_required"
@@ -205,6 +226,7 @@ OPTIONS_ERRORS: Final = (
     "moved_mass_shorter_than_pulse_zone",
     "moved_veto_above_tolerance",
     "moved_veto_above_tolerance_zone",
+    *SOURCE_LIST_ERRORS,
 )
 
 # --- Service actions --------------------------------------------------------------

@@ -292,14 +292,35 @@ async def test_offset_left_in_the_options_does_not_refuse_the_call(
     add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
     hass_admin_user: MockUser,
 ) -> None:
-    """The action neither reads the offset nor writes it back."""
+    """The action changes the setpoint only and does not read the offset."""
     entry = add_entry({CONF_SETPOINT: 21.0, "offset_upper": 9.0})
     await _load(hass, entry)
 
     await _set_setpoint(hass, 22.0, Context(user_id=hass_admin_user.id))
     await hass.async_block_till_done()
 
-    assert _stored_options(entry) == _settings(22.0)
+    assert _stored_options(entry) == _settings(22.0) | {"offset_upper": 9.0}
+
+
+@pytest.mark.parametrize("stored", [21.0, "warm"], ids=["valid", "damaged"])
+async def test_action_keeps_the_source_lists_of_the_home(
+    hass: HomeAssistant,
+    add_entry: Callable[[dict[str, object]], PredictiveRegulatorConfigEntry],
+    hass_admin_user: MockUser,
+    stored: object,
+) -> None:
+    """A new setpoint must not empty the lists, also next to a damaged setpoint."""
+    lists: dict[str, object] = {
+        "outdoor_sources": [{"kind": "sensor", "device_id": "outside"}],
+        "solar_sources": [{"kind": "sensor", "device_id": "roof"}],
+    }
+    entry = add_entry({CONF_SETPOINT: stored, **lists})
+    await _load(hass, entry)
+
+    await _set_setpoint(hass, 22.0, Context(user_id=hass_admin_user.id))
+    await hass.async_block_till_done()
+
+    assert _stored_options(entry) == _settings(22.0) | lists
 
 
 @pytest.mark.parametrize("entered", [24.0, 24.1])

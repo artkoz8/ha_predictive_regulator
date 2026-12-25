@@ -10,11 +10,16 @@ from typing import TYPE_CHECKING, Final
 
 from .const import (
     CONF_CIRCUIT_ID,
+    CONF_DEVICE_ID,
     CONF_DEVICE_IDS,
     CONF_ENTITY_ID,
+    CONF_FLOOR_SOURCES,
     CONF_KIND,
     CONF_OPEN_STATE,
+    CONF_OUTDOOR_SOURCES,
     CONF_SETPOINT,
+    CONF_SOLAR_SOURCES,
+    CONF_WATER_SOURCES,
     CONF_ZONE_A,
     CONF_ZONE_B,
     CONF_ZONE_ID,
@@ -26,6 +31,7 @@ from .const import (
     SUBENTRY_ROOM,
     SUBENTRY_ZONE,
 )
+from .inputs import InputId, Quantity, SourceId, SourceKind
 from .models import (
     SETTINGS_ITEM_ID,
     Circuit,
@@ -36,6 +42,7 @@ from .models import (
     ExclusionReason,
     InstallationModel,
     ItemKind,
+    LogicalInput,
     OpenState,
     Reference,
     RegulatorSettings,
@@ -126,6 +133,35 @@ DEVICE_ENTITIES: Final[Mapping[DeviceKind, EntityRequirement]] = {
     DeviceKind.HUMIDITY_SENSOR: EntityRequirement(
         domain="sensor", device_class="humidity"
     ),
+    # W/m². A light sensor in lux has the class illuminance and is not taken.
+    DeviceKind.SOLAR_SENSOR: EntityRequirement(
+        domain="sensor", device_class="irradiance"
+    ),
+}
+
+
+# The key of the stored source list of each quantity.
+SOURCE_LIST_KEYS: Final[Mapping[Quantity, str]] = {
+    Quantity.FLOOR_TEMPERATURE: CONF_FLOOR_SOURCES,
+    Quantity.WATER_TEMPERATURE: CONF_WATER_SOURCES,
+    Quantity.OUTDOOR_TEMPERATURE: CONF_OUTDOOR_SOURCES,
+    Quantity.SOLAR_IRRADIANCE: CONF_SOLAR_SOURCES,
+}
+
+# The kind of sensor a list of each quantity takes.
+SOURCE_DEVICE_KINDS: Final[Mapping[Quantity, DeviceKind]] = {
+    Quantity.FLOOR_TEMPERATURE: DeviceKind.TEMPERATURE_SENSOR,
+    Quantity.WATER_TEMPERATURE: DeviceKind.TEMPERATURE_SENSOR,
+    Quantity.OUTDOOR_TEMPERATURE: DeviceKind.TEMPERATURE_SENSOR,
+    Quantity.SOLAR_IRRADIANCE: DeviceKind.SOLAR_SENSOR,
+}
+
+# The lists of the home are in the options, in this order.
+HOME_QUANTITIES: Final = (Quantity.OUTDOOR_TEMPERATURE, Quantity.SOLAR_IRRADIANCE)
+# The quantity of the list in the data of an item of a type.
+_LIST_HOLDERS: Final[Mapping[str, Quantity]] = {
+    SUBENTRY_ZONE: Quantity.FLOOR_TEMPERATURE,
+    SUBENTRY_CIRCUIT: Quantity.WATER_TEMPERATURE,
 }
 
 
@@ -163,9 +199,14 @@ def effective_setpoint(raw: Mapping[str, object]) -> float:
     return settings.setpoint
 
 
-def settings_options(settings: RegulatorSettings) -> dict[str, object]:
-    """Return the settings in the stored form of the entry options."""
-    return {CONF_SETPOINT: settings.setpoint}
+def settings_options(
+    options: Mapping[str, object], settings: RegulatorSettings
+) -> dict[str, object]:
+    """Return the entry options with the settings replaced.
+
+    The other options, such as the source lists of the home, stay as they are.
+    """
+    return {**options, CONF_SETPOINT: settings.setpoint}
 
 
 # --- Items: one set of rules for the forms and the model --------------------------
@@ -192,9 +233,17 @@ def read_zone(
     return ZoneValues(circuit_id=circuit_id)
 
 
-def zone_data(values: ZoneValues) -> dict[str, object]:
-    """Return the values of a zone in the stored form of the subentry data."""
-    return {CONF_CIRCUIT_ID: values.circuit_id}
+def zone_data(
+    values: ZoneValues, floor_sources: Sequence[str] = ()
+) -> dict[str, object]:
+    """Return a zone and its floor list in the stored form of the subentry data."""
+    data: dict[str, object] = {CONF_CIRCUIT_ID: values.circuit_id}
+    return data | source_list_data(Quantity.FLOOR_TEMPERATURE, floor_sources)
+
+
+def circuit_data(water_sources: Sequence[str]) -> dict[str, object]:
+    """Return the water list in the stored form of the data of a circuit."""
+    return source_list_data(Quantity.WATER_TEMPERATURE, water_sources)
 
 
 def read_device_kind(data: Mapping[str, object]) -> DeviceKind | None:
@@ -267,7 +316,7 @@ def device_entity_ids(subentries: Iterable[SubentryRecord]) -> list[str]:
     ]
 
 
-def _each_once(items: Iterable[str]) -> tuple[str, ...]:
+def _each_once[T](items: Iterable[T]) -> tuple[T, ...]:
     """Return the items without repeats, in the order of their first occurrence."""
     # Not dict.fromkeys: its value type is Any.
     return tuple({item: item for item in items})
@@ -319,6 +368,8 @@ def room_device_reason(
     kind = device_kinds.get(device_id)
     if kind is None:
         return ExclusionReason.MISSING_DEVICE
+    if kind is DeviceKind.SOLAR_SENSOR:
+        return ExclusionReason.SOLAR_SENSOR_IN_ROOM
     zones = zones_of_device.get(device_id, ())
     if kind is DeviceKind.VALVE_SWITCH:
         if any(other != zone_id and other in zone_ids for other in zones):
@@ -346,6 +397,116 @@ def room_device_zones(subentries: Iterable[SubentryRecord]) -> dict[str, set[str
 def room_data(values: RoomValues) -> dict[str, object]:
     """Return the values of a room in the stored form of the subentry data."""
     return {CONF_ZONE_ID: values.zone_id, CONF_DEVICE_IDS: list(values.device_ids)}
+
+
+def _source_device_id(item: object) -> str | None:
+    """Return the sensor of an entry of a source list, None if it names none.
+
+    Only sensors are sources so far, so an entry of another kind of source is one
+    the regulator cannot use.
+    """
+    if not isinstance(item, dict):
+        return None
+    # Typed: a value of a dict read from HA is Any.
+    kind: object = item.get(CONF_KIND)
+    device_id: object = item.get(CONF_DEVICE_ID)
+    if kind != SourceKind.SENSOR or not isinstance(device_id, str):
+        return None
+    return device_id
+
+
+def source_device_ids(
+    data: Mapping[str, object], quantity: Quantity
+) -> tuple[str | None, ...] | None:
+    """Return the sensor of every entry of the stored list of a quantity, in order.
+
+    A missing list is empty; None means that the stored value is no list. An entry
+    that names no sensor is None.
+    """
+    value = data.get(SOURCE_LIST_KEYS[quantity], [])
+    if not isinstance(value, list):
+        return None
+    return tuple(_source_device_id(item) for item in value)
+
+
+def source_list_data(
+    quantity: Quantity, device_ids: Sequence[str]
+) -> dict[str, object]:
+    """Return a source list in the stored form; an empty one is not stored."""
+    if not device_ids:
+        return {}
+    entries = [
+        {CONF_KIND: SourceKind.SENSOR.value, CONF_DEVICE_ID: device_id}
+        for device_id in _each_once(device_ids)
+    ]
+    return {SOURCE_LIST_KEYS[quantity]: entries}
+
+
+def home_sources_options(
+    options: Mapping[str, object], lists: Mapping[Quantity, Sequence[str]]
+) -> dict[str, object]:
+    """Return the entry options with the given source lists of the home replaced.
+
+    The other options, such as the setpoint, stay as they are.
+    """
+    replaced = {SOURCE_LIST_KEYS[quantity] for quantity in lists}
+    data = {key: value for key, value in options.items() if key not in replaced}
+    for quantity, device_ids in lists.items():
+        data |= source_list_data(quantity, device_ids)
+    return data
+
+
+def source_device_reason(
+    device_id: str,
+    quantity: Quantity,
+    device_kinds: Mapping[str, DeviceKind],
+    room_device_ids: Collection[str],
+    quantities_of_device: Mapping[str, Collection[Quantity]],
+) -> ExclusionReason | None:
+    """Return why a list of the quantity cannot have the device, or None if it can.
+
+    A sensor has one role: a room, or the lists of one quantity. room_device_ids are
+    the devices of the stored rooms, which win over the lists. quantities_of_device
+    holds the quantities of the lists a sensor is on: the form passes those of every
+    other stored list, the model those of the lists before this one.
+    """
+    kind = device_kinds.get(device_id)
+    if kind is None:
+        return ExclusionReason.MISSING_DEVICE
+    if kind is not SOURCE_DEVICE_KINDS[quantity]:
+        return ExclusionReason.ENTITY_MISMATCH
+    # A room does not take a solar sensor, so none holds it.
+    if kind is not DeviceKind.SOLAR_SENSOR and device_id in room_device_ids:
+        return ExclusionReason.SENSOR_IN_ROOM
+    if any(other is not quantity for other in quantities_of_device.get(device_id, ())):
+        return ExclusionReason.SENSOR_OF_OTHER_QUANTITY
+    return None
+
+
+def listed_quantities(
+    subentries: Iterable[SubentryRecord],
+    options: Mapping[str, object],
+    device_kinds: Mapping[str, DeviceKind],
+) -> dict[str, set[Quantity]]:
+    """Return, for every sensor on a stored list, the quantities of its lists.
+
+    Every stored list counts, also one of a zone the model leaves out. An entry with
+    a device of a kind its list cannot take is not counted.
+    """
+    places = [
+        (quantity, record.data)
+        for record in subentries
+        if (quantity := _LIST_HOLDERS.get(record.subentry_type)) is not None
+    ]
+    places += [(quantity, options) for quantity in HOME_QUANTITIES]
+    listed: dict[str, set[Quantity]] = {}
+    for quantity, data in places:
+        for device_id in source_device_ids(data, quantity) or ():
+            if device_id is None:
+                continue
+            if device_kinds.get(device_id) is SOURCE_DEVICE_KINDS[quantity]:
+                listed.setdefault(device_id, set()).add(quantity)
+    return listed
 
 
 def coupling_pair(zone_a: str, zone_b: str) -> CouplingValues:
@@ -611,6 +772,96 @@ def _with_devices(
     )
 
 
+def _build_inputs(
+    subentries: Sequence[SubentryRecord],
+    options: Mapping[str, object],
+    zones: Sequence[Zone],
+    circuits: Sequence[Circuit],
+    devices: Sequence[Device],
+    exclusions: list[Exclusion],
+) -> tuple[LogicalInput, ...]:
+    """Return the inputs of the zones, the circuits and the home with their sources.
+
+    A sensor of a room is on no list, also of a room the model leaves out. A sensor
+    is on the lists of one quantity: of two the one built first keeps it, in the order
+    floor, water, outdoor temperature, solar irradiance. A repeated entry is dropped
+    without a word. A list with entries left out, or one that cannot be read, gets
+    one exclusion.
+    """
+    data_of = {record.subentry_id: record.data for record in subentries}
+    floors = [
+        (
+            InputId(Quantity.FLOOR_TEMPERATURE, zone.subentry_id),
+            ItemKind.ZONE,
+            zone.subentry_id,
+            data_of[zone.subentry_id],
+        )
+        for zone in zones
+    ]
+    waters = [
+        (
+            InputId(Quantity.WATER_TEMPERATURE, circuit.subentry_id),
+            ItemKind.CIRCUIT,
+            circuit.subentry_id,
+            data_of[circuit.subentry_id],
+        )
+        for circuit in circuits
+    ]
+    home = [
+        (InputId(quantity), ItemKind.HOME, SOURCE_LIST_KEYS[quantity], options)
+        for quantity in HOME_QUANTITIES
+    ]
+
+    by_id = {device.subentry_id: device for device in devices}
+    device_kinds = {device.subentry_id: device.kind for device in devices}
+    device_titles = _titles(subentries, SUBENTRY_DEVICE)
+    room_device_ids = room_device_zones(subentries)
+    claimed: dict[str, set[Quantity]] = {}
+    inputs: list[LogicalInput] = []
+    for input_id, item_kind, item_id, data in (*floors, *waters, *home):
+        quantity = input_id.quantity
+        stored = source_device_ids(data, quantity)
+        sources: list[SourceId] = []
+        dropped: list[Reference] = []
+        for device_id in _each_once(stored or ()):
+            if device_id is None:
+                dropped.append(Reference(ExclusionReason.INVALID_DATA))
+                continue
+            reason = source_device_reason(
+                device_id, quantity, device_kinds, room_device_ids, claimed
+            )
+            if reason is None:
+                entity_id = by_id[device_id].entity_id
+                sources.append(SourceId(SourceKind.SENSOR, device_id, entity_id))
+                claimed.setdefault(device_id, set()).add(quantity)
+                continue
+            holders = (
+                _room_titles(subentries, device_id)
+                if reason is ExclusionReason.SENSOR_IN_ROOM
+                else ()
+            )
+            dropped.append(Reference(reason, device_titles.get(device_id), holders))
+        inputs.append(LogicalInput(input_id, tuple(sources)))
+        if stored is None or dropped:
+            reason = dropped[0].reason if dropped else ExclusionReason.INVALID_DATA
+            exclusions.append(
+                Exclusion(item_id, item_kind, reason, tuple(dropped), quantity)
+            )
+    return tuple(inputs)
+
+
+def _room_titles(
+    subentries: Sequence[SubentryRecord], device_id: str
+) -> tuple[str, ...]:
+    """Return the titles of the stored rooms that have the device."""
+    return tuple(
+        record.title
+        for record in subentries
+        if record.subentry_type == SUBENTRY_ROOM
+        and device_id in (stored_device_ids(record.data) or ())
+    )
+
+
 def build_model(
     subentries: Sequence[SubentryRecord],
     options: Mapping[str, object],
@@ -686,6 +937,7 @@ def build_model(
     device_kinds = {device.subentry_id: device.kind for device in devices}
     rooms, left_out = _build_rooms(subentries, zone_ids, device_kinds, exclusions)
     couplings = _build_couplings(subentries, zone_ids, exclusions)
+    inputs = _build_inputs(subentries, options, zones, circuits, devices, exclusions)
 
     return InstallationModel(
         settings=settings,
@@ -698,4 +950,5 @@ def build_model(
         devices=tuple(devices),
         couplings=couplings,
         exclusions=tuple(exclusions),
+        inputs=inputs,
     )

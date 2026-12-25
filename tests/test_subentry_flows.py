@@ -39,6 +39,7 @@ from custom_components.predictive_regulator.const import (
     SUBENTRY_TYPES,
     SUBENTRY_ZONE,
 )
+from custom_components.predictive_regulator.inputs import InputId, Quantity
 from custom_components.predictive_regulator.models import (
     Circuit,
     Coupling,
@@ -68,6 +69,7 @@ if TYPE_CHECKING:
 VALVE = DeviceKind.VALVE_SWITCH.value
 TEMPERATURE = DeviceKind.TEMPERATURE_SENSOR.value
 HUMIDITY = DeviceKind.HUMIDITY_SENSOR.value
+SOLAR = DeviceKind.SOLAR_SENSOR.value
 
 # The interval of the cycle of an entry with no own parameters.
 CYCLE = timedelta(minutes=PARAMETERS["cycle_interval"].default)
@@ -960,6 +962,9 @@ async def test_sensor_has_no_state_that_means_open(
         (VALVE, "input_boolean.probe", None, None),
         (VALVE, "binary_sensor.probe", None, None),
         (TEMPERATURE, "number.probe", "temperature", None),
+        # A light sensor in lux is no solar sensor.
+        (SOLAR, "sensor.probe", "illuminance", None),
+        (SOLAR, "sensor.probe", "temperature", None),
     ],
 )
 async def test_entity_that_does_not_fit_the_kind_is_refused(
@@ -1001,6 +1006,7 @@ async def test_device_class_set_by_the_user_is_accepted(
         (VALVE, {"domain": ["switch"]}),
         (TEMPERATURE, {"domain": ["sensor"], "device_class": ["temperature"]}),
         (HUMIDITY, {"domain": ["sensor"], "device_class": ["humidity"]}),
+        (SOLAR, {"domain": ["sensor"], "device_class": ["irradiance"]}),
     ],
 )
 async def test_device_form_offers_entities_of_the_kind(
@@ -2530,6 +2536,855 @@ async def test_taken_name_and_removed_reference_are_both_shown(
 
     assert form["errors"] == {CONF_NAME: "duplicate_name", field: error}
     assert len(_items(entry, subentry_type)) == count
+
+
+# --- Source lists of zones and circuits -------------------------------------------
+
+
+def _listed(*device_ids: str) -> list[object]:
+    """Return a source list of sensors in the stored form, the best first."""
+    return [{"kind": "sensor", "device_id": item} for item in device_ids]
+
+
+def _zone_input(
+    name: str, circuit_id: str, *sources: str, key: str = "floor_sources"
+) -> dict[str, object]:
+    """Return what the panel sends: it leaves an empty list out."""
+    user_input: dict[str, object] = {CONF_NAME: name, CONF_CIRCUIT_ID: circuit_id}
+    if sources:
+        user_input[key] = list(sources)
+    return user_input
+
+
+def _circuit_input(name: str, *sources: str) -> dict[str, object]:
+    user_input: dict[str, object] = {CONF_NAME: name}
+    if sources:
+        user_input["water_sources"] = list(sources)
+    return user_input
+
+
+async def _add_listed_zone(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    name: str,
+    circuit_id: str,
+    *sources: str,
+) -> str:
+    form = await _start(hass, entry, SUBENTRY_ZONE)
+    _assert_created(await _submit(hass, form, _zone_input(name, circuit_id, *sources)))
+    return _item(entry, SUBENTRY_ZONE, name).subentry_id
+
+
+async def _add_listed_circuit(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    name: str,
+    *sources: str,
+) -> str:
+    form = await _start(hass, entry, SUBENTRY_CIRCUIT)
+    _assert_created(await _submit(hass, form, _circuit_input(name, *sources)))
+    return _item(entry, SUBENTRY_CIRCUIT, name).subentry_id
+
+
+def _input_sources(
+    entry: PredictiveRegulatorConfigEntry, quantity: Quantity, owner_id: str | None
+) -> tuple[str, ...]:
+    """Return the devices of the sources of an input of the model, in order."""
+    input_id = InputId(quantity, owner_id)
+    found = [item for item in _model(entry).inputs if item.input_id == input_id]
+    assert len(found) == 1
+    return tuple(source.device_id for source in found[0].sources)
+
+
+def _floor_sources(
+    entry: PredictiveRegulatorConfigEntry, zone_id: str
+) -> tuple[str, ...]:
+    return _input_sources(entry, Quantity.FLOOR_TEMPERATURE, zone_id)
+
+
+def _water_sources(
+    entry: PredictiveRegulatorConfigEntry, circuit_id: str
+) -> tuple[str, ...]:
+    return _input_sources(entry, Quantity.WATER_TEMPERATURE, circuit_id)
+
+
+async def _set_home_lists(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    options: dict[str, object],
+) -> None:
+    assert hass.config_entries.async_update_entry(entry, options=options)
+    await hass.async_block_till_done()
+
+
+async def test_zones_and_circuits_keep_their_own_lists_in_the_order_of_choosing(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The order is that of choosing, not of adding the sensors."""
+    one, two, three, four = [
+        await _add_sensor(hass, entry, name) for name in ("One", "Two", "Three", "Four")
+    ]
+    ground = await _add_listed_circuit(hass, entry, "Ground", two, one)
+    upper = await _add_listed_circuit(hass, entry, "Upper", one)
+    day = await _add_listed_zone(hass, entry, "Day", ground, four, three)
+    night = await _add_listed_zone(hass, entry, "Night", upper, three)
+
+    assert _data(entry.subentries[ground]) == {"water_sources": _listed(two, one)}
+    assert _data(entry.subentries[day]) == {
+        CONF_CIRCUIT_ID: ground,
+        "floor_sources": _listed(four, three),
+    }
+    assert _water_sources(entry, ground) == (two, one)
+    assert _water_sources(entry, upper) == (one,)
+    assert _floor_sources(entry, day) == (four, three)
+    assert _floor_sources(entry, night) == (three,)
+    assert _model(entry).exclusions == ()
+    zone_form = await _start(hass, entry, SUBENTRY_ZONE, day)
+    assert _suggested_values(zone_form)["floor_sources"] == [four, three]
+    circuit_form = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+    assert _suggested_values(circuit_form)["water_sources"] == [two, one]
+
+
+async def test_renaming_and_moving_an_item_keep_its_list(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The panel sends back the list the form shows."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    water = await _add_sensor(hass, entry, "Pipe")
+    ground = await _add_listed_circuit(hass, entry, "Ground", water)
+    upper = await _add_listed_circuit(hass, entry, "Upper")
+    day = await _add_listed_zone(hass, entry, "Day", ground, probe)
+
+    zone_form = await _start(hass, entry, SUBENTRY_ZONE, day)
+    changed = _suggested_values(zone_form) | {
+        CONF_NAME: "Living",
+        CONF_CIRCUIT_ID: upper,
+    }
+    _assert_abort(await _submit(hass, zone_form, changed), "reconfigure_successful")
+    circuit_form = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+    renamed = _suggested_values(circuit_form) | {CONF_NAME: "Cellar"}
+    _assert_abort(await _submit(hass, circuit_form, renamed), "reconfigure_successful")
+
+    assert _data(entry.subentries[day]) == {
+        CONF_CIRCUIT_ID: upper,
+        "floor_sources": _listed(probe),
+    }
+    assert _data(entry.subentries[ground]) == {"water_sources": _listed(water)}
+    assert _floor_sources(entry, day) == (probe,)
+    assert _water_sources(entry, ground) == (water,)
+
+
+async def test_choosing_the_sensors_again_changes_the_order_of_a_list(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The new order is stored and used, not the one the list had before."""
+    one, two, three, four = [
+        await _add_sensor(hass, entry, name) for name in ("One", "Two", "Three", "Four")
+    ]
+    ground = await _add_listed_circuit(hass, entry, "Ground", one, two)
+    day = await _add_listed_zone(hass, entry, "Day", ground, three, four)
+
+    circuit_form = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+    _assert_abort(
+        await _submit(hass, circuit_form, _circuit_input("Ground", two, one)),
+        "reconfigure_successful",
+    )
+    zone_form = await _start(hass, entry, SUBENTRY_ZONE, day)
+    _assert_abort(
+        await _submit(hass, zone_form, _zone_input("Day", ground, four, three)),
+        "reconfigure_successful",
+    )
+
+    assert _data(entry.subentries[ground])["water_sources"] == _listed(two, one)
+    assert _data(entry.subentries[day])["floor_sources"] == _listed(four, three)
+    assert _water_sources(entry, ground) == (two, one)
+    assert _floor_sources(entry, day) == (four, three)
+
+
+async def test_taking_every_sensor_off_a_list_empties_it(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The panel sends no key for an empty list."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    water = await _add_sensor(hass, entry, "Pipe")
+    ground = await _add_listed_circuit(hass, entry, "Ground", water)
+    day = await _add_listed_zone(hass, entry, "Day", ground, probe)
+
+    zone_form = await _start(hass, entry, SUBENTRY_ZONE, day)
+    _assert_abort(
+        await _submit(hass, zone_form, _zone_input("Day", ground)),
+        "reconfigure_successful",
+    )
+    circuit_form = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+    _assert_abort(
+        await _submit(hass, circuit_form, _circuit_input("Ground")),
+        "reconfigure_successful",
+    )
+
+    assert _data(entry.subentries[day]) == {CONF_CIRCUIT_ID: ground}
+    assert _data(entry.subentries[ground]) == {}
+    assert _floor_sources(entry, day) == ()
+    assert _water_sources(entry, ground) == ()
+
+
+async def test_sensor_of_a_disabled_entity_stays_on_a_zone_list(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The model leaves it out for now; a change of the zone must not drop it."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+    day = await _add_listed_zone(hass, entry, "Day", ground, probe)
+    er.async_get(hass).async_update_entity(
+        "sensor.probe", disabled_by=er.RegistryEntryDisabler.USER
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    form = await _start(hass, entry, SUBENTRY_ZONE, day)
+
+    _assert_form(form, "reconfigure", {})
+    assert _suggested_values(form)["floor_sources"] == [probe]
+    changed = _zone_input("Living", ground, probe)
+    _assert_abort(await _submit(hass, form, changed), "reconfigure_successful")
+    assert _data(entry.subentries[day])["floor_sources"] == _listed(probe)
+
+
+@pytest.mark.parametrize("subentry_type", [SUBENTRY_ZONE, SUBENTRY_CIRCUIT])
+async def test_removed_sensor_of_a_list_is_said_when_the_change_form_opens(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+) -> None:
+    """The other sensors are suggested, and saving them drops the removed one."""
+    gone = await _add_sensor(hass, entry, "Gone")
+    kept = await _add_sensor(hass, entry, "Kept")
+    ground = await _add_listed_circuit(hass, entry, "Ground", gone, kept)
+    day = await _add_listed_zone(hass, entry, "Day", ground)
+    field, item_id = "water_sources", ground
+    user_input = _circuit_input("Ground", kept)
+    if subentry_type == SUBENTRY_ZONE:
+        form = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+        await _submit(hass, form, _circuit_input("Ground"))
+        form = await _start(hass, entry, SUBENTRY_ZONE, day)
+        await _submit(hass, form, _zone_input("Day", ground, gone, kept))
+        field, item_id = "floor_sources", day
+        user_input = _zone_input("Day", ground, kept)
+    await _remove(hass, entry, gone)
+
+    form = await _start(hass, entry, subentry_type, item_id)
+
+    _assert_form(form, "reconfigure", {field: "missing_device"})
+    assert _suggested_values(form)[field] == [kept]
+    _assert_abort(await _submit(hass, form, user_input), "reconfigure_successful")
+    assert _data(entry.subentries[item_id])[field] == _listed(kept)
+
+
+@pytest.mark.parametrize(
+    "stored",
+    ["probe", [{"kind": "pump", "device_id": "x"}]],
+    ids=["no list", "damaged entry"],
+)
+async def test_unreadable_list_is_said_when_the_change_form_opens(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    stored: object,
+) -> None:
+    """Saving would drop what cannot be read, so the form must not be silent."""
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+    circuit = entry.subentries[ground]
+    data: dict[str, object] = {"water_sources": stored}
+    assert hass.config_entries.async_update_subentry(entry, circuit, data=data)
+    await hass.async_block_till_done()
+
+    form = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+
+    _assert_form(form, "reconfigure", {"water_sources": "missing_device"})
+    assert "water_sources" not in _suggested_values(form)
+    _assert_abort(
+        await _submit(hass, form, _circuit_input("Ground")),
+        "reconfigure_successful",
+    )
+    assert _data(entry.subentries[ground]) == {}
+
+
+async def test_sensor_removed_while_a_zone_form_is_open_is_refused(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The form stores no reference to an item that is gone."""
+    gone = await _add_sensor(hass, entry, "Gone")
+    kept = await _add_sensor(hass, entry, "Kept")
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+    form = await _start(hass, entry, SUBENTRY_ZONE)
+    await _remove(hass, entry, gone)
+
+    result = await _submit(hass, form, _zone_input("Day", ground, gone, kept))
+
+    _assert_form(result, "user", {"floor_sources": "missing_device"})
+    assert _suggested_values(result) == _zone_input("Day", ground, kept)
+    assert _items(entry, SUBENTRY_ZONE) == []
+
+
+async def test_list_offers_temperature_sensors_only(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """No humidity sensor, switch or solar sensor is a source of a temperature."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    await _add_sensor(hass, entry, "Damp", HUMIDITY)
+    await _add_switch(hass, entry, "Valve")
+    await _add_solar(hass, entry, "Roof")
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+
+    zone = await _start(hass, entry, SUBENTRY_ZONE)
+    circuit = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+
+    for form, field in ((zone, "floor_sources"), (circuit, "water_sources")):
+        config = _selector_config(form, field)
+        assert config["multiple"] is True
+        assert config["options"] == [{"value": probe, "label": "Probe"}]
+
+
+async def test_items_are_saved_without_any_sensor(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A list without a sensor to offer does not block the form."""
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+
+    day = await _add_listed_zone(hass, entry, "Day", ground)
+
+    assert _data(entry.subentries[day]) == {CONF_CIRCUIT_ID: ground}
+    assert _floor_sources(entry, day) == ()
+
+
+async def test_sensor_sent_twice_is_stored_once(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A list holds a sensor once."""
+    one = await _add_sensor(hass, entry, "One")
+    two = await _add_sensor(hass, entry, "Two")
+
+    ground = await _add_listed_circuit(hass, entry, "Ground", two, one, two)
+
+    assert _data(entry.subentries[ground]) == {"water_sources": _listed(two, one)}
+
+
+async def test_sensor_of_a_room_is_refused_on_the_lists(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A room of a removed zone still holds its sensor."""
+    air = await _add_sensor(hass, entry, "Air")
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+    day = await _add_listed_zone(hass, entry, "Day", ground)
+    await _add_room(hass, entry, "Living", day, air)
+
+    zone = await _start(hass, entry, SUBENTRY_ZONE, day)
+    result = await _submit(hass, zone, _zone_input("Day", ground, air))
+    _assert_form(result, "reconfigure", {"floor_sources": "sensor_in_room"})
+    await _remove(hass, entry, day)
+    circuit = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+    result = await _submit(hass, circuit, _circuit_input("Ground", air))
+
+    _assert_form(result, "reconfigure", {"water_sources": "sensor_in_room"})
+    assert _suggested_values(result) == _circuit_input("Ground", air)
+    assert _data(entry.subentries[ground]) == {}
+
+
+@pytest.mark.parametrize("place", ["floor", "water", "outdoor"])
+async def test_sensor_of_a_list_is_refused_in_a_room(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry, place: str
+) -> None:
+    """One role: a room or the lists."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    ground = await _add_listed_circuit(
+        hass, entry, "Ground", *([probe] if place == "water" else [])
+    )
+    day = await _add_listed_zone(
+        hass, entry, "Day", ground, *([probe] if place == "floor" else [])
+    )
+    if place == "outdoor":
+        await _set_home_lists(hass, entry, {"outdoor_sources": _listed(probe)})
+
+    form = await _start(hass, entry, SUBENTRY_ROOM)
+    result = await _submit(hass, form, _room_input("Living", day, probe))
+
+    _assert_form(result, "user", {CONF_DEVICE_IDS: "sensor_on_source_list"})
+    assert _items(entry, SUBENTRY_ROOM) == []
+
+
+@pytest.mark.parametrize("left_out", ["zone", "sensor"])
+async def test_sensor_of_a_list_the_model_leaves_out_is_refused_in_a_room(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry, left_out: str
+) -> None:
+    """The stored list counts: its zone can get a circuit, or the sensor its entity."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+    day = await _add_listed_zone(hass, entry, "Day", ground, probe)
+    if left_out == "zone":
+        await _remove(hass, entry, ground)
+        assert _model(entry).zones == ()
+    else:
+        er.async_get(hass).async_update_entity(
+            "sensor.probe", disabled_by=er.RegistryEntryDisabler.USER
+        )
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert _model(entry).devices == ()
+
+    form = await _start(hass, entry, SUBENTRY_ROOM)
+    result = await _submit(hass, form, _room_input("Living", day, probe))
+
+    _assert_form(result, "user", {CONF_DEVICE_IDS: "sensor_on_source_list"})
+    assert _items(entry, SUBENTRY_ROOM) == []
+
+
+async def test_list_holding_a_sensor_of_a_room_is_saved_only_without_it(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Data stored past the forms can give a sensor two roles; the room wins."""
+    air = await _add_sensor(hass, entry, "Air")
+    ground = await _add_listed_circuit(hass, entry, "Ground", air)
+    day = await _add_listed_zone(hass, entry, "Day", ground)
+    room = await _add_room(hass, entry, "Living", day)
+    stored: dict[str, object] = {CONF_ZONE_ID: day, CONF_DEVICE_IDS: [air]}
+    assert hass.config_entries.async_update_subentry(
+        entry, entry.subentries[room], data=stored
+    )
+    await hass.async_block_till_done()
+
+    form = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+    refused = await _submit(hass, form, _suggested_values(form))
+
+    _assert_form(refused, "reconfigure", {"water_sources": "sensor_in_room"})
+    _assert_abort(
+        await _submit(hass, refused, _circuit_input("Ground")),
+        "reconfigure_successful",
+    )
+    room_form = await _start(hass, entry, SUBENTRY_ROOM, room)
+    _assert_abort(
+        await _submit(hass, room_form, _suggested_values(room_form)),
+        "reconfigure_successful",
+    )
+    assert _data(entry.subentries[ground]) == {}
+    assert _data(entry.subentries[room]) == stored
+    assert _model(entry).exclusions == ()
+
+
+async def test_damaged_list_of_the_home_does_not_block_the_other_forms(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The roles are read from every stored list, also one that is no list."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    air = await _add_sensor(hass, entry, "Air")
+    await _set_home_lists(hass, entry, {"outdoor_sources": "damaged"})
+
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+    day = await _add_listed_zone(hass, entry, "Day", ground, probe)
+    room = await _add_room(hass, entry, "Living", day, air)
+
+    assert _floor_sources(entry, day) == (probe,)
+    assert _data(entry.subentries[room])[CONF_DEVICE_IDS] == [air]
+
+
+async def test_sensor_on_a_list_that_cannot_take_it_is_free_for_another(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A temperature sensor is no source of the irradiance, so it has no role there."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    await _set_home_lists(hass, entry, {"solar_sources": _listed(probe)})
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+
+    day = await _add_listed_zone(hass, entry, "Day", ground, probe)
+
+    assert _floor_sources(entry, day) == (probe,)
+
+
+async def test_sensor_of_a_list_is_refused_for_another_quantity(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Floor, water and outdoor temperature each need their own sensors."""
+    floor = await _add_sensor(hass, entry, "Floor")
+    water = await _add_sensor(hass, entry, "Pipe")
+    outside = await _add_sensor(hass, entry, "Outside")
+    ground = await _add_listed_circuit(hass, entry, "Ground", water)
+    day = await _add_listed_zone(hass, entry, "Day", ground, floor)
+    await _set_home_lists(hass, entry, {"outdoor_sources": _listed(outside)})
+
+    circuit = await _start(hass, entry, SUBENTRY_CIRCUIT, ground)
+    result = await _submit(hass, circuit, _circuit_input("Ground", water, floor))
+    error = "sensor_of_other_quantity"
+    _assert_form(result, "reconfigure", {"water_sources": error})
+    zone = await _start(hass, entry, SUBENTRY_ZONE, day)
+    result = await _submit(hass, zone, _zone_input("Day", ground, water))
+    _assert_form(result, "reconfigure", {"floor_sources": error})
+    result = await _submit(hass, result, _zone_input("Day", ground, outside))
+    _assert_form(result, "reconfigure", {"floor_sources": error})
+    assert _data(entry.subentries[day])["floor_sources"] == _listed(floor)
+
+
+async def test_zones_and_circuits_share_sensors_of_their_quantity(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Also a list saved again is accepted."""
+    floor = await _add_sensor(hass, entry, "Floor")
+    water = await _add_sensor(hass, entry, "Pipe")
+    ground = await _add_listed_circuit(hass, entry, "Ground", water)
+    upper = await _add_listed_circuit(hass, entry, "Upper", water)
+    day = await _add_listed_zone(hass, entry, "Day", ground, floor)
+
+    night = await _add_listed_zone(hass, entry, "Night", upper, floor)
+
+    form = await _start(hass, entry, SUBENTRY_ZONE, day)
+    saved = await _submit(hass, form, _zone_input("Day", ground, floor))
+    _assert_abort(saved, "reconfigure_successful")
+    assert _floor_sources(entry, day) == _floor_sources(entry, night) == (floor,)
+    assert _water_sources(entry, ground) == _water_sources(entry, upper) == (water,)
+    assert _model(entry).exclusions == ()
+
+
+async def test_removing_a_circuit_removes_its_water_input(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Its zones are left out, so their floor lists are not read."""
+    water = await _add_sensor(hass, entry, "Pipe")
+    floor = await _add_sensor(hass, entry, "Floor")
+    ground = await _add_listed_circuit(hass, entry, "Ground", water)
+    day = await _add_listed_zone(hass, entry, "Day", ground, floor)
+
+    await _remove(hass, entry, ground)
+
+    owners = {item.input_id.owner_id for item in _model(entry).inputs}
+    assert owners == {None}
+    assert [device.subentry_id for device in _model(entry).devices] == [water, floor]
+    assert [item.item_id for item in _model(entry).exclusions] == [day]
+
+
+# --- A list stored in another window -----------------------------------------------
+
+LISTED_ITEMS = pytest.mark.parametrize(
+    "subentry_type", [SUBENTRY_ZONE, SUBENTRY_CIRCUIT]
+)
+
+
+class _Listed:
+    """A zone or a circuit with a source list, and what its form sends."""
+
+    def __init__(self, subentry_type: str, circuit_id: str, item_id: str) -> None:
+        self.subentry_type = subentry_type
+        self.item_id = item_id
+        self._circuit_id = circuit_id
+        self.field = (
+            "floor_sources" if subentry_type == SUBENTRY_ZONE else "water_sources"
+        )
+
+    def input(self, name: str, *sources: str) -> dict[str, object]:
+        if self.subentry_type == SUBENTRY_ZONE:
+            return _zone_input(name, self._circuit_id, *sources)
+        return _circuit_input(name, *sources)
+
+    async def open(
+        self, hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+    ) -> FlowOutcome:
+        """Open its change form, as one more window of the panel does."""
+        return await _start(hass, entry, self.subentry_type, self.item_id)
+
+    async def save(
+        self,
+        hass: HomeAssistant,
+        entry: PredictiveRegulatorConfigEntry,
+        name: str,
+        *sources: str,
+    ) -> None:
+        """Change it in a window of its own."""
+        form = await self.open(hass, entry)
+        result = await _submit(hass, form, self.input(name, *sources))
+        _assert_abort(result, "reconfigure_successful")
+
+    def stored(self, entry: PredictiveRegulatorConfigEntry) -> object:
+        return _data(entry.subentries[self.item_id]).get(self.field)
+
+
+async def _add_listed(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+    *sources: str,
+) -> _Listed:
+    """Add a circuit or a zone "Day" with the sensors on its list."""
+    in_circuit = sources if subentry_type == SUBENTRY_CIRCUIT else ()
+    ground = await _add_listed_circuit(hass, entry, "Ground", *in_circuit)
+    if subentry_type == SUBENTRY_CIRCUIT:
+        return _Listed(subentry_type, ground, ground)
+    day = await _add_listed_zone(hass, entry, "Day", ground, *sources)
+    return _Listed(subentry_type, ground, day)
+
+
+@pytest.mark.parametrize("shown", [0, 1], ids=["empty list", "list of one"])
+@LISTED_ITEMS
+async def test_list_stored_in_another_window_is_kept_when_another_field_changes(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+    shown: int,
+) -> None:
+    """The form did not touch its list, so it does not undo the other window."""
+    one = await _add_sensor(hass, entry, "One")
+    two = await _add_sensor(hass, entry, "Two")
+    item = await _add_listed(hass, entry, subentry_type, *[one][:shown])
+    first = await item.open(hass, entry)
+    await item.save(hass, entry, "Day", two, one)
+
+    renamed = _suggested_values(first) | {CONF_NAME: "Renamed"}
+    result = await _submit(hass, first, renamed)
+
+    _assert_abort(result, "reconfigure_successful")
+    assert entry.subentries[item.item_id].title == "Renamed"
+    assert item.stored(entry) == _listed(two, one)
+
+
+@LISTED_ITEMS
+async def test_list_emptied_in_a_window_stays_empty_after_a_change_in_another(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+) -> None:
+    """The panel sends no key, and the form showed a sensor: the list was emptied."""
+    one = await _add_sensor(hass, entry, "One")
+    two = await _add_sensor(hass, entry, "Two")
+    item = await _add_listed(hass, entry, subentry_type, one)
+    first = await item.open(hass, entry)
+    await item.save(hass, entry, "Day", one, two)
+
+    result = await _submit(hass, first, item.input("Day"))
+
+    _assert_abort(result, "reconfigure_successful")
+    assert item.stored(entry) is None
+
+
+@LISTED_ITEMS
+async def test_new_order_chosen_in_a_window_is_stored_over_a_change_in_another(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+) -> None:
+    """Of two changes of one list the last one stored wins."""
+    one = await _add_sensor(hass, entry, "One")
+    two = await _add_sensor(hass, entry, "Two")
+    three = await _add_sensor(hass, entry, "Three")
+    item = await _add_listed(hass, entry, subentry_type, one, two)
+    first = await item.open(hass, entry)
+    await item.save(hass, entry, "Day", one, two, three)
+
+    result = await _submit(hass, first, item.input("Day", two, one))
+
+    _assert_abort(result, "reconfigure_successful")
+    assert item.stored(entry) == _listed(two, one)
+
+
+@pytest.mark.parametrize("fate", ["removed", "moved outside"])
+@LISTED_ITEMS
+async def test_untouched_list_is_checked_as_stored_not_as_the_form_showed_it(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+    fate: str,
+) -> None:
+    """A sensor the other window took off the list does not refuse this one."""
+    old = await _add_sensor(hass, entry, "Old")
+    new = await _add_sensor(hass, entry, "New")
+    item = await _add_listed(hass, entry, subentry_type, old)
+    first = await item.open(hass, entry)
+    await item.save(hass, entry, "Day", new)
+    if fate == "removed":
+        await _remove(hass, entry, old)
+    else:
+        await _set_home_lists(hass, entry, {"outdoor_sources": _listed(old)})
+
+    renamed = _suggested_values(first) | {CONF_NAME: "Renamed"}
+    result = await _submit(hass, first, renamed)
+
+    _assert_abort(result, "reconfigure_successful")
+    assert item.stored(entry) == _listed(new)
+
+
+@LISTED_ITEMS
+async def test_removed_sensor_of_a_list_stored_in_another_window_is_said_first(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+) -> None:
+    """Saving drops it, so the form says it and shows the list that is left."""
+    kept = await _add_sensor(hass, entry, "Kept")
+    gone = await _add_sensor(hass, entry, "Gone")
+    item = await _add_listed(hass, entry, subentry_type)
+    first = await item.open(hass, entry)
+    await item.save(hass, entry, "Day", gone, kept)
+    await _remove(hass, entry, gone)
+
+    refused = await _submit(hass, first, item.input("Renamed"))
+
+    _assert_form(refused, "reconfigure", {item.field: "missing_device"})
+    assert _suggested_values(refused) == item.input("Renamed", kept)
+    result = await _submit(hass, refused, item.input("Renamed", kept))
+    _assert_abort(result, "reconfigure_successful")
+    assert item.stored(entry) == _listed(kept)
+
+
+@LISTED_ITEMS
+async def test_refused_form_takes_a_list_stored_in_another_window(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+) -> None:
+    """The list the form did not touch is shown and saved as it is stored now."""
+    one = await _add_sensor(hass, entry, "One")
+    two = await _add_sensor(hass, entry, "Two")
+    item = await _add_listed(hass, entry, subentry_type, one)
+    first = await item.open(hass, entry)
+    await item.save(hass, entry, "Day", two)
+
+    refused = await _submit(hass, first, item.input("", one))
+
+    _assert_form(refused, "reconfigure", {CONF_NAME: "name_required"})
+    assert _suggested_values(refused)[item.field] == [two]
+    result = await _submit(hass, refused, item.input("Renamed", two))
+    _assert_abort(result, "reconfigure_successful")
+    assert item.stored(entry) == _listed(two)
+
+
+@LISTED_ITEMS
+async def test_refused_form_keeps_the_list_changed_in_it(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+) -> None:
+    """A change made in another window before the refusal does not replace it."""
+    one = await _add_sensor(hass, entry, "One")
+    two = await _add_sensor(hass, entry, "Two")
+    three = await _add_sensor(hass, entry, "Three")
+    item = await _add_listed(hass, entry, subentry_type, one)
+    first = await item.open(hass, entry)
+    await item.save(hass, entry, "Day", two)
+
+    refused = await _submit(hass, first, item.input("", three))
+
+    assert _suggested_values(refused)[item.field] == [three]
+    result = await _submit(hass, refused, item.input("Day", three))
+    _assert_abort(result, "reconfigure_successful")
+    assert item.stored(entry) == _listed(three)
+
+
+@LISTED_ITEMS
+async def test_list_emptied_after_a_refusal_stays_empty(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+) -> None:
+    """The refused form showed the sensor of the other window: it was taken off."""
+    one = await _add_sensor(hass, entry, "One")
+    item = await _add_listed(hass, entry, subentry_type)
+    first = await item.open(hass, entry)
+    await item.save(hass, entry, "Day", one)
+    refused = await _submit(hass, first, item.input(""))
+    _assert_form(refused, "reconfigure", {CONF_NAME: "name_required"})
+    assert _suggested_values(refused)[item.field] == [one]
+
+    result = await _submit(hass, refused, item.input("Day"))
+
+    _assert_abort(result, "reconfigure_successful")
+    assert item.stored(entry) is None
+
+
+@LISTED_ITEMS
+async def test_list_changed_before_a_refusal_is_stored_over_a_later_window(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    subentry_type: str,
+) -> None:
+    """Of two changes of one list the last one stored wins, after a refusal too."""
+    one = await _add_sensor(hass, entry, "One")
+    two = await _add_sensor(hass, entry, "Two")
+    three = await _add_sensor(hass, entry, "Three")
+    item = await _add_listed(hass, entry, subentry_type, one)
+    first = await item.open(hass, entry)
+    refused = await _submit(hass, first, item.input("", two))
+    _assert_form(refused, "reconfigure", {CONF_NAME: "name_required"})
+    await item.save(hass, entry, "Day", three)
+
+    result = await _submit(hass, refused, item.input("Day", two))
+
+    _assert_abort(result, "reconfigure_successful")
+    assert item.stored(entry) == _listed(two)
+
+
+async def test_room_with_a_sensor_that_is_also_on_a_list_cannot_even_be_renamed(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Data stored past the forms can give a sensor two roles; one has to go."""
+    air = await _add_sensor(hass, entry, "Air")
+    ground = await _add_listed_circuit(hass, entry, "Ground")
+    day = await _add_listed_zone(hass, entry, "Day", ground)
+    room = await _add_room(hass, entry, "Living", day, air)
+    data: dict[str, object] = {"water_sources": _listed(air)}
+    assert hass.config_entries.async_update_subentry(
+        entry, entry.subentries[ground], data=data
+    )
+    await hass.async_block_till_done()
+
+    form = await _start(hass, entry, SUBENTRY_ROOM, room)
+    renamed = _suggested_values(form) | {CONF_NAME: "Lounge"}
+    result = await _submit(hass, form, renamed)
+
+    _assert_form(result, "reconfigure", {CONF_DEVICE_IDS: "sensor_on_source_list"})
+    assert entry.subentries[room].title == "Living"
+
+
+# --- Solar sensors ----------------------------------------------------------------
+
+
+async def _add_solar(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry, name: str
+) -> str:
+    """Add a solar sensor device with an entity of its own."""
+    entity_id = f"sensor.{name.lower()}"
+    _register(hass, entity_id, "irradiance")
+    return await _add_device(hass, entry, SOLAR, name, entity_id)
+
+
+async def test_solar_sensor_with_the_class_of_its_integration_is_accepted(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The class set by the integration counts when the user set none."""
+    solar = await _add_solar(hass, entry, "Roof")
+
+    assert _model(entry).devices == (
+        Device(solar, "Roof", DeviceKind.SOLAR_SENSOR, "sensor.roof", None),
+    )
+
+
+async def test_room_does_not_offer_solar_sensors_and_says_one_it_holds(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A stored room with a solar sensor is said when its form opens."""
+    probe = await _add_sensor(hass, entry, "Probe")
+    solar = await _add_solar(hass, entry, "Roof")
+    (day,) = await _add_zones(hass, entry, "Day")
+    room = await _add_room(hass, entry, "Living", day, probe)
+    form = await _start(hass, entry, SUBENTRY_ROOM)
+    assert _selector_config(form, CONF_DEVICE_IDS)["options"] == [
+        {"value": probe, "label": "Probe"}
+    ]
+    stored: dict[str, object] = {CONF_ZONE_ID: day, CONF_DEVICE_IDS: [probe, solar]}
+    assert hass.config_entries.async_update_subentry(
+        entry, entry.subentries[room], data=stored
+    )
+    await hass.async_block_till_done()
+
+    form = await _start(hass, entry, SUBENTRY_ROOM, room)
+
+    _assert_form(form, "reconfigure", {CONF_DEVICE_IDS: "solar_sensor_in_room"})
+    assert _suggested_values(form)[CONF_DEVICE_IDS] == [probe]
+    saved = await _submit(hass, form, _room_input("Living", day, probe))
+    _assert_abort(saved, "reconfigure_successful")
+    assert _model(entry).exclusions == ()
 
 
 # --- Item types -------------------------------------------------------------------

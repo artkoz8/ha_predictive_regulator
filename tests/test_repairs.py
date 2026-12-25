@@ -955,6 +955,190 @@ async def test_ignored_issue_is_shown_again_after_a_reload(
     assert again.dismissed_version is None
 
 
+# --- Entries of the source lists ---------------------------------------------------
+
+
+def _listed(*device_ids: str) -> list[object]:
+    """Return a source list of sensors in the stored form."""
+    return [{"kind": "sensor", "device_id": item} for item in device_ids]
+
+
+def _with_lists(hass: HomeAssistant) -> list[ConfigSubentry]:
+    """Return the installation with a floor list on Day and a water list on c1."""
+    _register(hass, "sensor.floor", "temperature")
+    _register(hass, "sensor.pipe", "temperature")
+    replaced: dict[str, ConfigSubentry] = {
+        "c1": _item(
+            "c1",
+            SUBENTRY_CIRCUIT,
+            "Ground floor",
+            {"water_sources": _listed("t3")},
+        ),
+        "z1": _item(
+            "z1",
+            SUBENTRY_ZONE,
+            "Day",
+            {CONF_CIRCUIT_ID: "c1", "floor_sources": _listed("t2")},
+        ),
+    }
+    return [
+        *(replaced.get(item.subentry_id, item) for item in _installation(hass)),
+        _sensor("t2", "Floor", "temperature_sensor", "sensor.floor"),
+        _sensor("t3", "Pipe", "temperature_sensor", "sensor.pipe"),
+    ]
+
+
+async def _setup_lists(
+    hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Set the entry up with a list at each of the four places."""
+    _register(hass, "sensor.outside", "temperature")
+    _register(hass, "sensor.sun", "irradiance")
+    options: dict[str, object] = {
+        "outdoor_sources": _listed("t4"),
+        "solar_sources": _listed("s1"),
+    }
+    assert hass.config_entries.async_update_entry(entry, options=options)
+    items = [
+        *_with_lists(hass),
+        _sensor("t4", "Outside", "temperature_sensor", "sensor.outside"),
+        _sensor("s1", "Sun", "solar_sensor", "sensor.sun"),
+    ]
+    await _setup(hass, entry, items)
+
+
+async def test_removed_sensors_are_reported_at_every_list_that_had_them(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A removed sensor has no name left; the issue names the list."""
+    await _setup_lists(hass, config_entry)
+    assert _issues(hass) == {}
+
+    await _remove(hass, config_entry, "t2", "t3", "t4", "s1")
+
+    assert _issues(hass) == {
+        "item_z1": ("floor_sources_removed", _named("Day", "zone")),
+        "item_c1": ("water_sources_removed", _named("Ground floor", "circuit")),
+        "item_outdoor_sources": ("outdoor_sources_removed", {"count": "1"}),
+        "item_solar_sources": ("solar_sources_removed", {"count": "1"}),
+    }
+
+
+@pytest.mark.parametrize("fault", ["disabled", "removed entity", "other class"])
+async def test_dead_entry_of_a_list_is_reported_by_name_until_taken_off(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    fault: str,
+) -> None:
+    """The list and the sensor are named; saving the list without it clears it."""
+    await _setup(hass, config_entry, _with_lists(hass))
+    registry = er.async_get(hass)
+    if fault == "disabled":
+        registry.async_update_entity(
+            "sensor.floor", disabled_by=er.RegistryEntryDisabler.USER
+        )
+    elif fault == "removed entity":
+        registry.async_remove("sensor.floor")
+    else:
+        registry.async_update_entity("sensor.floor", device_class="humidity")
+    assert "item_z1" not in _issues(hass)
+
+    await _reload(hass, config_entry)
+
+    assert _issues(hass)["item_z1"] == (
+        "floor_sources",
+        _named("Day", "zone", missing="Floor"),
+    )
+
+    zone = config_entry.subentries["z1"]
+    data: dict[str, object] = {CONF_CIRCUIT_ID: "c1"}
+    assert hass.config_entries.async_update_subentry(config_entry, zone, data=data)
+    await hass.async_block_till_done()
+
+    assert "item_z1" not in _issues(hass)
+
+
+async def test_dead_entries_of_the_lists_of_the_home_are_reported_by_name(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """Each list of the home has an issue of its own that names its sensor."""
+    await _setup_lists(hass, config_entry)
+    registry = er.async_get(hass)
+    for entity_id in ("sensor.outside", "sensor.sun"):
+        registry.async_update_entity(
+            entity_id, disabled_by=er.RegistryEntryDisabler.USER
+        )
+
+    await _reload(hass, config_entry)
+
+    issues = _issues(hass)
+    assert issues["item_outdoor_sources"] == (
+        "outdoor_sources",
+        {"count": "1", "missing": "Outside"},
+    )
+    assert issues["item_solar_sources"] == (
+        "solar_sources",
+        {"count": "1", "missing": "Sun"},
+    )
+
+
+async def test_sensor_of_a_room_on_a_list_is_reported_with_the_room(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """A stored list the forms would refuse; the room keeps the sensor."""
+    items = _with_lists(hass)
+    await _setup(hass, config_entry, items)
+    circuit = config_entry.subentries["c1"]
+    data: dict[str, object] = {"water_sources": _listed("t1", "t3")}
+
+    assert hass.config_entries.async_update_subentry(config_entry, circuit, data=data)
+    await hass.async_block_till_done()
+
+    assert _issues(hass) == {
+        "item_c1": (
+            "water_sources",
+            _named("Ground floor", "circuit", missing="Air (Living)", holder="Living"),
+        )
+    }
+
+
+async def test_unreadable_list_of_the_home_is_reported_until_stored_again(
+    hass: HomeAssistant, add_entry: AddEntry
+) -> None:
+    """The lists of the home have issues of their own, apart from the setpoint."""
+    entry = add_entry({CONF_SETPOINT: 99.0, "solar_sources": "damaged"})
+    await _setup(hass, entry, [])
+
+    assert _issues(hass) == {
+        "item_settings": ("invalid_settings", {}),
+        "item_solar_sources": ("solar_sources_removed", {}),
+    }
+
+    options: dict[str, object] = {CONF_SETPOINT: 21.0}
+    assert hass.config_entries.async_update_entry(entry, options=options)
+    await hass.async_block_till_done()
+
+    assert _issues(hass) == {}
+
+
+async def test_solar_sensor_in_a_room_is_reported(
+    hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
+) -> None:
+    """The room works without it and says why."""
+    _register(hass, "sensor.sun", "irradiance")
+    items = [
+        *_installation(hass),
+        _sensor("s1", "Sun", "solar_sensor", "sensor.sun"),
+        _room("x", "Study", "z2", "s1"),
+    ]
+
+    await _setup(hass, config_entry, items)
+
+    assert _issues(hass) == {
+        "item_x": ("solar_sensor_in_room", _named("Study", "room", missing="Sun"))
+    }
+
+
 # --- Parameters: learned values on a bound of their range (N4) -----------------------
 
 PARAMETERS_KEY = "predictive_regulator.parameters"
