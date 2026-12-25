@@ -673,20 +673,20 @@ Brak. Zmiana nie wymaga działań poza kodem, a integracja działa na razie tylk
 
 #### Automated
 
-- [x] 1.1 Nowe zdania nie odwołują się do plików spoza gita ani do numerów ze zmiany: `git diff -U0 -- context/foundation docs/adr | grep -nE '^\+.*(\.dev/|PM-[0-9]|pytania\.md)'` nie zwraca nic, a `grep -nE '\.dev/|PM-[0-9]|input-sources|\b[KPNM][0-9]+\b' docs/adr/0004-ocena-czujnikow-i-zrodel-wejsc.md` też nie
-- [x] 1.2 Każdy wiersz tabeli „Dokumenty do poprawy” z `analysis.md` ma swoją zmianę w `git diff -- context/foundation docs/adr`
+- [x] 1.1 Nowe zdania nie odwołują się do plików spoza gita ani do numerów ze zmiany: `git diff -U0 -- context/foundation docs/adr | grep -nE '^\+.*(\.dev/|PM-[0-9]|pytania\.md)'` nie zwraca nic, a `grep -nE '\.dev/|PM-[0-9]|input-sources|\b[KPNM][0-9]+\b' docs/adr/0004-ocena-czujnikow-i-zrodel-wejsc.md` też nie — 47494e6
+- [x] 1.2 Każdy wiersz tabeli „Dokumenty do poprawy” z `analysis.md` ma swoją zmianę w `git diff -- context/foundation docs/adr` — 47494e6
 
 #### Manual
 
-- [x] 1.3 Właściciel czyta ADR 0004 i zmienione miejsca PRD, roadmapy, opisu stosu i ADR 0001–0003 i potwierdza zgodność ze swoimi decyzjami
+- [x] 1.3 Właściciel czyta ADR 0004 i zmienione miejsca PRD, roadmapy, opisu stosu i ADR 0001–0003 i potwierdza zgodność ze swoimi decyzjami — 47494e6
 
 ### Phase 2: Reguły oceny czujników i wyboru źródła
 
 #### Automated
 
-- [ ] 2.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [ ] 2.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_inputs.py tests/test_package.py`
-- [ ] 2.3 Reguły N2, N3, N4, N5, N6, N9, N13, N14, N15, N17 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 2.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
+- [x] 2.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_inputs.py tests/test_package.py`
+- [x] 2.3 Reguły N2, N3, N4, N5, N6, N9, N13, N14, N15, N17 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
 
 ### Phase 3: Listy źródeł w formularzach i czujnik nasłonecznienia
 

@@ -614,11 +614,12 @@ def _imported_modules(module: str) -> set[str]:
     return imported
 
 
-@pytest.mark.parametrize("module", ["parameters", "registry"])
+@pytest.mark.parametrize("module", ["parameters", "registry", "inputs"])
 def test_registry_rules_do_not_import_ha(module: str) -> None:
-    """The catalog and the rules run without hass, also through what they import.
+    """The catalog, the registry rules and the input rules run without hass.
 
-    Read from the sources: importing the package itself would import HA.
+    Also through what they import. Read from the sources: importing the package
+    itself would import HA.
     """
     seen: set[str] = set()
     pending = [module]
