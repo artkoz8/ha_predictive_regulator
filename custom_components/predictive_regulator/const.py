@@ -85,6 +85,16 @@ PARAMETER_ISSUES: Final = (
     ISSUE_REBUILT_REGISTRY,
 )
 
+# --- Repair issues of the sensors -------------------------------------------------
+
+# Their own prefix: an unload keeps these issues, so the choice to ignore one lasts.
+ISSUE_SENSOR_PREFIX: Final = "sensor_"
+# The translation keys. The id of such an issue is its key, the subentry_id of the
+# sensor and its entity_id, so another entity starts anew.
+ISSUE_SILENT_SENSOR: Final = f"{ISSUE_SENSOR_PREFIX}silent"
+ISSUE_LOW_BATTERY: Final = f"{ISSUE_SENSOR_PREFIX}low_battery"
+SENSOR_ISSUES: Final = (ISSUE_SILENT_SENSOR, ISSUE_LOW_BATTERY)
+
 # Version of the config entry. 2 moved the bounds of the offset from the options to
 # the parameter registry.
 ENTRY_MINOR_VERSION: Final = 2

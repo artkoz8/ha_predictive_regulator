@@ -807,6 +807,14 @@
     "rebuilt_registry": {
       "title": "The parameter file was damaged",
       "description": "The file of the parameters could not be used, so every parameter of the home and of the zones went back to its default value, also the safety limits. The damaged file is kept in the .storage folder of the configuration as `{file}`. Select Configure on the integration page, choose Parameters of the home, set the values you need and submit a group; this issue then disappears. Then set the own values of the zones again."
+    },
+    "sensor_silent": {
+      "title": "Sensor \"{name}\" gives no valid reading",
+      "description": "The sensor \"{name}\" has given no valid reading for longer than the silence limit of {limit}, or its entity is missing or disabled, so the regulator does not use it. Check its power, its connection and its entity. This issue disappears when the sensor gives a valid reading again. A sensor that reports less often than that needs a longer silence limit: select Configure on the integration page, choose Parameters of the home, then Input sources."
+    },
+    "sensor_low_battery": {
+      "title": "Sensor \"{name}\" has a low battery",
+      "description": "The battery of the sensor \"{name}\" fell below 5% or was reported as low. Replace or charge it. The regulator uses the sensor as long as it gives valid readings. This issue disappears when every battery entity of the sensor has a reading and the lowest level is 20% or more. For a sensor whose battery entities give no level, it disappears when every one of them says that the battery is not low. It also disappears when the sensor has no enabled battery entity any more."
     }
   }
 }

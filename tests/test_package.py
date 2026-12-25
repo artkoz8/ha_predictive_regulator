@@ -43,12 +43,15 @@ from custom_components.predictive_regulator.const import (
     ERROR_NAME_REQUIRED,
     ERROR_OPEN_STATE_REQUIRED,
     ERROR_SENSOR_ON_SOURCE_LIST,
+    ISSUE_LOW_BATTERY,
     ISSUE_REMOVED_SUFFIX,
     ISSUE_SEVERAL_DEVICES,
+    ISSUE_SILENT_SENSOR,
     ISSUE_UNSUPPORTED_HA_VERSION,
     MIN_HA_VERSION,
     OPTIONS_ERRORS,
     PARAMETER_ISSUES,
+    SENSOR_ISSUES,
     SERVICE_ERRORS,
     SERVICE_SET_SETPOINT,
     SETPOINT_LIMITS,
@@ -488,6 +491,22 @@ def test_issue_of_a_skipped_sensor_advises_a_step_that_helps(source_list: str) -
     assert sentence in str(issue["description"])
 
 
+@pytest.mark.parametrize(
+    ("key", "fields"),
+    [(ISSUE_SILENT_SENSOR, {"name", "limit"}), (ISSUE_LOW_BATTERY, {"name"})],
+)
+def test_issue_of_a_sensor_names_it_and_the_limit_but_no_battery_level(
+    key: str, fields: set[str]
+) -> None:
+    """After a restart there can be no level to show."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    issue = _table(_table(translations, "issues"), key)
+
+    text = f"{issue['title']} {issue['description']}"
+    used = cast("list[str]", re.findall(r"\{(\w+)\}", text))
+    assert set(used) == fields
+
+
 def test_refusal_of_a_listed_sensor_in_a_room_says_why() -> None:
     """A room with such a sensor cannot be saved, not even renamed."""
     translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
@@ -536,6 +555,7 @@ def _assert_item_issue_texts(translations: dict[str, object]) -> None:
     }
     expected |= {ISSUE_SEVERAL_DEVICES, ISSUE_UNSUPPORTED_HA_VERSION}
     expected |= set(PARAMETER_ISSUES)
+    expected |= set(SENSOR_ISSUES)
     assert set(issues) == expected
     for key in issues:
         _assert_texts(_table(issues, key), {"title", "description"})

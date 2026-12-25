@@ -901,6 +901,30 @@ async def test_unload_removes_the_issues_of_items_only(
     assert _all_issue_ids(hass) == FOREIGN_ISSUES
 
 
+async def test_unload_keeps_the_issues_of_sensors_and_no_other(
+    hass: HomeAssistant,
+    config_entry: PredictiveRegulatorConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Those of the items and of the parameters go; a sensor stays silent."""
+    await _setup(hass, config_entry, _installation(hass))
+    await _remove(hass, config_entry, "w1")
+    await _learn(hass, config_entry, "heating_time", 100, 100)
+    # The sensors of the installation have no state, so they pass the silence limit.
+    for after in (CYCLE, timedelta(hours=2, minutes=5)):
+        freezer.tick(after + timedelta(seconds=1))
+        async_fire_time_changed(hass, dt_util.utcnow())
+        await hass.async_block_till_done()
+    silent = ["sensor_silent_h1_sensor.damp", "sensor_silent_t1_sensor.air"]
+    others = ["item_r1", "item_r2", "parameter_reached_upper_heating_time_home"]
+    assert sorted(_issues(hass)) == [*others, *silent]
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert sorted(_issues(hass)) == silent
+
+
 async def test_removing_the_entry_removes_the_issues_of_items(
     hass: HomeAssistant, config_entry: PredictiveRegulatorConfigEntry
 ) -> None:

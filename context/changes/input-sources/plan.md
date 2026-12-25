@@ -709,28 +709,28 @@ Brak. Zmiana nie wymaga działań poza kodem, a integracja działa na razie tylk
 
 #### Automated
 
-- [x] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"`
-- [x] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_input_cycle.py tests/test_source_history.py tests/test_parameters.py tests/test_parameter_flow.py tests/test_package.py tests/test_init.py tests/test_subentry_flows.py tests/test_repairs.py tests/test_parameter_store.py`
-- [x] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 4.4 Reguły N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N16, N17, N21, N25, N26 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 4.1 Lint, format i typy przechodzą dla `custom_components` i `tests`: `docker compose -f docker-compose.yaml run --rm ha-test sh -c "ruff check custom_components tests && ruff format --check custom_components tests && mypy custom_components tests"` — 8d255b2
+- [x] 4.2 Testy obszaru przechodzą: `docker compose -f docker-compose.yaml run --rm ha-test pytest tests/test_input_cycle.py tests/test_source_history.py tests/test_parameters.py tests/test_parameter_flow.py tests/test_package.py tests/test_init.py tests/test_subentry_flows.py tests/test_repairs.py tests/test_parameter_store.py` — 8d255b2
+- [x] 4.3 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — 8d255b2
+- [x] 4.4 Reguły N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N16, N17, N21, N25, N26 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji) — 8d255b2
 
 #### Manual
 
-- [x] 4.5 K8 — „Konfiguruj” ma grupę źródeł wejść tylko dla domu; limit ciszy 30 minut i próg 0,5 zapisują się bez przeładowania i są widoczne po restarcie testowego HA, a limit 10 minut jest odrzucony
-- [x] 4.6 K5 — Gdy pierwszy czujnik z listy staje się niedostępny, plik historii testowego HA dostaje jedną zmianę na drugi czujnik, a po powrocie pierwszego jedną zmianę z powrotem
-- [x] 4.7 K9 — Po kilku cyklach lista stanów testowego HA nie ma żadnego stanu regulatora, a dziennik nie ma wyjątków `predictive_regulator`
+- [x] 4.5 K8 — „Konfiguruj” ma grupę źródeł wejść tylko dla domu; limit ciszy 30 minut i próg 0,5 zapisują się bez przeładowania i są widoczne po restarcie testowego HA, a limit 10 minut jest odrzucony — 8d255b2
+- [x] 4.6 K5 — Gdy pierwszy czujnik z listy staje się niedostępny, plik historii testowego HA dostaje jedną zmianę na drugi czujnik, a po powrocie pierwszego jedną zmianę z powrotem — 8d255b2
+- [x] 4.7 K9 — Po kilku cyklach lista stanów testowego HA nie ma żadnego stanu regulatora, a dziennik nie ma wyjątków `predictive_regulator` — 8d255b2
 
 ### Phase 5: Zgłoszenia o ciszy i baterii
 
 #### Automated
 
-- [ ] 5.1 Pełny przebieg lintu, typów i testów przechodzi, bo to ostatnia faza: `docker compose -f docker-compose.yaml run --rm ha-test`
-- [ ] 5.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [ ] 5.3 Reguły N10, N11, N13, N14, N15, N16, N17, N18, N24 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 5.1 Pełny przebieg lintu, typów i testów przechodzi, bo to ostatnia faza: `docker compose -f docker-compose.yaml run --rm ha-test`
+- [x] 5.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 5.3 Reguły N10, N11, N13, N14, N15, N16, N17, N18, N24 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
 
 #### Manual
 
-- [ ] 5.4 K22 — Przy limicie 15 minut i cyklu co minutę czujnik testowy bez odczytów daje po limicie zgłoszenie ze swoją nazwą, a po nowym odczycie zgłoszenie znika w następnym cyklu
-- [ ] 5.5 K15 — Bateria testowa 4% przypisana do urządzenia czujnika daje zgłoszenie, 5% bez wcześniejszego alarmu go nie daje, a 100% je usuwa
-- [ ] 5.6 K17 — Przy trwającym zgłoszeniu bateria 6% go nie usuwa, a zignorowane zgłoszenie zostaje ukryte po zmianie konfiguracji i po restarcie testowego HA
-- [ ] 5.7 K25 — Usunięcie czujnika z regulatora usuwa oba jego zgłoszenia
+- [x] 5.4 K22 — Przy limicie 15 minut i cyklu co minutę czujnik testowy bez odczytów daje po limicie zgłoszenie ze swoją nazwą, a po nowym odczycie zgłoszenie znika w następnym cyklu
+- [x] 5.5 K15 — Bateria testowa 4% przypisana do urządzenia czujnika daje zgłoszenie, 5% bez wcześniejszego alarmu go nie daje, a 100% je usuwa
+- [x] 5.6 K17 — Przy trwającym zgłoszeniu bateria 6% go nie usuwa, a zignorowane zgłoszenie zostaje ukryte po zmianie konfiguracji i po restarcie testowego HA
+- [x] 5.7 K25 — Usunięcie czujnika z regulatora usuwa oba jego zgłoszenia

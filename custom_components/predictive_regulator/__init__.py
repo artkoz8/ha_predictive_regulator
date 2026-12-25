@@ -50,8 +50,10 @@ from .installation import (
 from .issues import (
     FormNames,
     async_delete_issues,
+    async_drop_sensor_issues,
     async_report_exclusions,
     async_report_parameters,
+    async_report_sensors,
 )
 from .parameter_store import async_load_registry, setpoint_refusal
 from .parameters import CYCLE_INTERVAL, PARAMETERS, NumberFault, read_number
@@ -324,13 +326,15 @@ async def async_setup_entry(
     monitor = InputMonitor(hass, model, parameters)
     titles = {item.subentry_id: item.title for item in subentries}
     async_report_exclusions(hass, model.exclusions, titles)
+    async_drop_sensor_issues(hass, model.devices)
 
     def _async_clear_issues() -> None:
         async_delete_issues(hass, ISSUE_ITEM_PREFIX)
         async_delete_issues(hass, ISSUE_PARAMETER_PREFIX)
 
     # An unloaded entry has no model, so nothing is left to report; the next setup
-    # reports again what is still wrong.
+    # reports again what is still wrong. The issues of the sensors stay: they
+    # remember a silence or a low battery, and the choice to ignore them.
     entry.async_on_unload(_async_clear_issues)
     # Adding, changing or removing a subentry and storing the options all fire the
     # update listeners, so one listener reloads the entry after every change.
@@ -352,6 +356,7 @@ async def async_setup_entry(
             },
             time=now,
         )
+        async_report_sensors(hass, entry, runtime.evaluation)
 
     timer = _CycleTimer(hass, _async_run_cycle)
 

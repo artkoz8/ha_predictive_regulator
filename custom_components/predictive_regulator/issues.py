@@ -1,6 +1,8 @@
-"""The repair issues of the excluded items and of the parameters."""
+"""The repair issues of the excluded items, of the parameters and of the sensors."""
 
+import logging
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.helpers import issue_registry as ir
@@ -20,25 +22,34 @@ from .const import (
     ISSUE_REACHED_PREFIX,
     ISSUE_REBUILT_REGISTRY,
     ISSUE_REMOVED_SUFFIX,
+    ISSUE_SENSOR_PREFIX,
     ISSUE_SEVERAL_DEVICES,
+    ISSUE_SILENT_SENSOR,
     ISSUE_UNNAMED_ITEM,
     ISSUE_ZONE_SUFFIX,
+    SENSOR_ISSUES,
 )
+from .inputs import battery_issue, silence_issue
 from .installation import SOURCE_LIST_KEYS, effective_setpoint
 from .models import ExclusionReason, ItemKind
-from .parameters import PARAMETERS, ParameterUnit
+from .parameters import PARAMETERS, SILENCE_LIMIT, ParameterUnit
 from .registry import Part, RuleFault, paired_key, reached_limits, violations
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Iterator, Mapping
+    from datetime import datetime
 
     from homeassistant.core import HomeAssistant
 
     from . import PredictiveRegulatorConfigEntry
-    from .models import Exclusion
+    from .input_monitor import Evaluation, SensorState
+    from .inputs import SensorSnapshot
+    from .models import Device, Exclusion
     from .parameter_store import ParameterRegistry
     from .parameters import ParameterDefinition, ParameterGroup
     from .registry import ReachedLimit, RegistryState, SkippedPosition
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _issue_key(exclusion: Exclusion) -> str:
@@ -376,3 +387,101 @@ def async_report_parameters(
         )
     reported = {issue.issue_id for issue in issues}
     async_delete_issues(hass, ISSUE_PARAMETER_PREFIX, keep=reported)
+
+
+# --- Repair issues of the sensors ------------------------------------------------
+
+
+def _sensor_issue_id(key: str, device_id: str, entity_id: str) -> str:
+    """Return the id of an issue of a sensor; another entity has another issue."""
+    return f"{key}_{device_id}_{entity_id}"
+
+
+def async_drop_sensor_issues(hass: HomeAssistant, devices: Iterable[Device]) -> None:
+    """Delete the issues of the sensors the model does not have; the others stay.
+
+    Nothing evaluates a sensor left out of the model, or an entity a sensor had
+    before, so their issues would never go.
+    """
+    keep = {
+        _sensor_issue_id(key, device.subentry_id, device.entity_id)
+        for device in devices
+        for key in SENSOR_ISSUES
+    }
+    async_delete_issues(hass, ISSUE_SENSOR_PREFIX, keep=keep)
+
+
+def _async_follow_sensor_issue(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    sensor: SensorState,
+    snapshot: SensorSnapshot,
+    key: str,
+    now: datetime,
+) -> None:
+    """Show or drop one issue of one sensor, as its rule says now."""
+    issue_id = _sensor_issue_id(key, sensor.device_id, sensor.entity_id)
+    # The registry is the memory of the issue, also of one inactive after a restart.
+    active = ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+    limit = entry.runtime_data.parameters.state.value(SILENCE_LIMIT)
+    if key == ISSUE_SILENT_SENSOR:
+        wanted = silence_issue(
+            snapshot,
+            missing_since=sensor.missing_since,
+            active=active,
+            now=now,
+            silence_limit=timedelta(minutes=limit),
+        )
+    else:
+        wanted = battery_issue(snapshot.battery, active=active)
+    if not wanted:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    # A sensor removed while the entry still runs on its old model: Home Assistant
+    # refuses to link an issue to it.
+    subentry = entry.subentries.get(sensor.device_id)
+    if subentry is None:
+        return
+    placeholders = {"name": _shown_name(subentry.title)}
+    if key == ISSUE_SILENT_SENSOR:
+        placeholders["limit"] = _with_unit(limit, PARAMETERS[SILENCE_LIMIT].unit)
+    # Created again while it lasts, which keeps the choice to ignore it. The link
+    # makes Home Assistant delete it with the sensor and with the entry.
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        config_entry_id=entry.entry_id,
+        config_subentry_id=sensor.device_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=key,
+        translation_placeholders=placeholders,
+    )
+
+
+def async_report_sensors(
+    hass: HomeAssistant,
+    entry: PredictiveRegulatorConfigEntry,
+    evaluation: Evaluation,
+) -> None:
+    """Show and drop the issues about the silence and the battery of the sensors.
+
+    A sensor whose evaluation failed keeps its issues as they are. A failure of one
+    issue is logged and stops no other.
+    """
+    for sensor in evaluation.sensors.values():
+        if sensor.snapshot is None:
+            continue
+        for key in SENSOR_ISSUES:
+            try:
+                _async_follow_sensor_issue(
+                    hass, entry, sensor, sensor.snapshot, key, evaluation.time
+                )
+            except Exception:
+                _LOGGER.exception(
+                    "The issue %s of the sensor %s cannot be reported",
+                    key,
+                    sensor.entity_id,
+                )

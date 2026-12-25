@@ -365,11 +365,12 @@ class Home:
         kind: str = "temperature_sensor",
         device: str | None = None,
         deviceless: bool = False,
+        title: str | None = None,
     ) -> str:
         """Add a sensor of the regulator with its entity; return the entity_id.
 
         The entity gets a device of its own unless device is given or it is to
-        have none.
+        have none. The title of the sensor is its id unless given.
         """
         entity_id = f"sensor.{subentry_id}"
         if device is None and not deviceless:
@@ -379,6 +380,7 @@ class Home:
             subentry_id,
             SUBENTRY_DEVICE,
             {CONF_KIND: kind, CONF_ENTITY_ID: entity_id},
+            title=title,
         )
         return entity_id
 
