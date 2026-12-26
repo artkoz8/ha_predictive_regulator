@@ -565,3 +565,33 @@
 - **Odpowiedź**: A, commituj dokumenty
 - **Data**: 2026-12-26 zadano, 2026-12-26 odpowiedziano
 - **Zapisano w**: —
+
+### P38 — Gotowe do wystawienia: input-sources
+
+- **Status**: zamknięte
+- **Krok**: gotowe
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Werdykt push: TAK dla repo `/Users/artkoz8/Projects/HA/termostat`, gałąź `main`. Zmiana `input-sources` (podmienialne źródła wejść regulatora) jest zacommitowana w całości: siedem commitów od 47494e6 do 284ff76. Na `origin/main` nie ma commitów, których brakuje lokalnie, według zapisu w lokalnym repo (ostatni `git fetch` 2026-12-23 08:40). Bramki: pominięte (repo nie ma pliku pre-push). Samoprzegląd pominięty: praca wprost na gałęzi docelowej main. Komenda dla właściciela: `git push origin main:main`. Czy zmiana jest wypchnięta?
+- **Opcje**:
+  - A: Wypchnięte. Koniec pracy orkiestratora. Następny krok to archiwizacja: `/10x:11x-archive input-sources`.
+  - B: Zmiana w kodzie. Właściciel mówi, co poprawić, a orkiestrator wraca do kroków. Pliki zależą od poprawki.
+  - Rekomendacja: A. Wszystkie fazy są zrobione, przejrzane i sprawdzone w testowym HA. Po wypchnięciu historię zmienia się tylko nowym commitem. Przegrywa, gdy właściciel chce najpierw sam przeczytać kod albo poobserwować regulator dłużej w testowym HA.
+- **Odpowiedź**: A, wypchnięte: właściciel wykonał `git push origin main:main`, 5bf7d7c..284ff76
+- **Data**: 2026-12-26 zadano, 2026-12-26 odpowiedziano
+- **Zapisano w**: —
+
+### P39 — Commit raportu i archiwizacja zmiany
+
+- **Status**: zamknięte
+- **Krok**: commit
+- **Rodzaj**: decyzja
+- **Praca w toku**: nikt nie pracuje
+- **Pytanie**: Zmiana `input-sources` jest wypchnięta. Archiwizacja wymaga czystego folderu zmiany i raportu przeglądu dla commita z poprawkami f647714. Raport już jest, bez uwag (`reviews/impl-review-phase-6.md`). Czy zrobić dwa lokalne commity na `main`? Pierwszy: „docs(input-sources): Record the review of the fixes and the final state”, 4 pliki z `context/changes/input-sources/`: `orkiestrator.md`, `pytania.md`, `reviews/impl-review-phase-6.md`, `evidence/wyniki-weryfikacji.jsonl`. Drugi: „chore(archive): close input-sources”, czyli przeniesienie folderu do `context/archive/2026-12-24-input-sources/`, status `archived` i pozycja S-03 roadmapy oznaczona jako zrobiona.
+- **Opcje**:
+  - A: Zrobić oba commity, bez push. Potem właściciel dostaje komendę push.
+  - B: Nie archiwizować jeszcze. Folder zostaje w aktywnych zmianach, a pliki niezacommitowane.
+  - Rekomendacja: A. Kod jest wypchnięty i przejrzany, a oba commity nie dotykają kodu. Przegrywa, gdy właściciel chce jeszcze coś dołożyć do tej zmiany, bo zarchiwizowanego folderu już się nie edytuje.
+- **Odpowiedź**: A, commituj i archiwizuj
+- **Data**: 2026-12-26 zadano, 2026-12-26 odpowiedziano
+- **Zapisano w**: —

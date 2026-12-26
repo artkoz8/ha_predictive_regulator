@@ -1,15 +1,15 @@
 <!-- ORKIESTRATOR -->
 # Orkiestrator: input-sources
 
-- **Krok**: commit
+- **Krok**: gotowe
 - **Status**: ukończony
 - **Wejście**: opis
 - **Etap**: od-planu
-- **Postęp**: faza 6 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: gotowe · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
+- **Postęp**: faza 6 z 6 · poprawki: — · bramki: pominięte (repo nie ma pliku pre-push) · zostało: nic · pominięte: weryfikacja w przeglądarce (projekt nie ma pliku środowiska aplikacji)
 - **Repo**: /Users/artkoz8/Projects/HA/termostat
 - **Cel**: `origin/main` (5bf7d7c700466aae87717c4d171b493da0e5ef7f)
 - **Drzewo przy zapisie**: 344f14b0b77f40d671a2399bed3432010c219009
-- **HEAD przy zapisie**: f647714c635b4a7a2321e21cb20e976337c98bdc
+- **HEAD przy zapisie**: 284ff765dd81755b9b76b810341517d93a10bd34
 - **Drzewo przed fazą**: f6950d1d5ae9229ab83b085e135e51a128bb1104
 - **Opis MR zapisany**: —
 - **Repo zmiany**: —
@@ -17,7 +17,7 @@
 
 ## Notatki do wznowienia
 
-- **Gdzie stoi praca:** wszystkie fazy i poprawki są zacommitowane (`47494e6`, `99461c4`, `ff5885a`, `8d255b2`, `c00d83f`, `f647714`). Zostają samoprzegląd, końcowy commit dokumentów i komenda push dla właściciela.
+- **Gdzie stoi praca:** zmiana jest zakończona, wypchnięta do `284ff76` i archiwizowana. Osobno do poprawy zostaje nieprawdziwe zdanie o encji ukrytej w ADR 0002 (wiersz 67) i w roadmapie przy S-05 (wiersz 171).
 - **Kolejność każdej fazy z kodem:** implementacja, wyzwalacze, przegląd u świeżego recenzenta, test ręczny u osobnego testera (Claude w Chrome, `http://localhost:18123`, przedtem kopia `.dev/ha-dev/config` i restart `termostat-ha-dev`, potem przywrócenie), pytanie o commit.
 - **Mutacje kodu tylko na kopii z `mktemp -d`:** testowe HA montuje `custom_components` na żywo. Właściciel dał stałą zgodę na Dockera do testów (2026-12-26): polecenie zaczyna się od `docker compose -f <pełna ścieżka kopii>/docker-compose.yaml -p termostat-mut …`, bez `cd`, `&&` i zmiennych, bo inny kształt otwiera okienko zgody. Wpisywać do każdego zlecenia.
 - **Znane zachowanie po poprawce F1:** ponowne wybranie tej samej listy liczy się jak nietknięcie pola; gdy lista z drugiego okna zawiera usunięty czujnik, pierwszy zapis samej nazwy jest odrzucany z komunikatem, a drugi przechodzi.
@@ -140,3 +140,7 @@
 | 2026-12-26 22:25 | pre-mr | ukończony | 344f14b0 | f647714c | Sesja przerwana i wznowiona, agent samoprzeglądu nie oddał raportu, ale oba jego pliki są zapisane: `reviews/pre-mr.md` POMINIĘTY (praca wprost na gałęzi docelowej main), aktualny dla HEAD; w `reviews/impl-review.md` nie ma już wierszy bez dowodu |
 | 2026-12-26 22:25 | commit | czeka na właściciela: P37 | 344f14b0 | f647714c | Końcowe dokumenty zmiany, 6 plików |
 | 2026-12-26 22:43 | commit | ukończony | 344f14b0 | f647714c | Zgoda P37. Ten wpis wchodzi do końcowego commita dokumentów |
+| 2026-12-26 22:44 | gotowe | ukończony | 344f14b0 | 284ff765 | Werdykt push TAK (P38). Push wykonuje właściciel, potem archiwizacja |
+| 2026-12-26 22:47 | gotowe | ukończony | 344f14b0 | 284ff765 | P38: wypchnięte przez właściciela, 5bf7d7c..284ff76. Zostaje archiwizacja |
+| 2026-12-26 23:02 | phase-review p6 | ukończony | 344f14b0 | 284ff765 | `reviews/impl-review-phase-6.md`: APPROVED, bez uwag; wymagany do archiwizacji, bo przegląd całości kończył się na c00d83f |
+| 2026-12-26 23:02 | commit | ukończony | 344f14b0 | 284ff765 | Zgoda P39: raport i końcowe wpisy, potem archiwizacja |
