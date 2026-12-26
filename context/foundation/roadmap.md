@@ -3,7 +3,7 @@ project: "Predykcyjny Regulator Temperatury"
 version: 1
 status: draft
 created: 2026-11-29
-updated: 2026-12-25
+updated: 2026-12-26
 prd_version: 1
 main_goal: other  # kanban bez terminu: kolejność wyznaczają zależności i bezpieczeństwo zaworów
 top_blocker: decisions
@@ -39,7 +39,7 @@ Roadmapa jest prowadzona kanbanem, bez terminu. PRD w nagłówku wciąż ma term
 | F-01 | integration-skeleton | (foundation) integracja ładuje się w testowym HA, sprawdza wersję HA, ma własny cykl i testy w kontenerze | obraz testowy HA 2026.12.2, minimum integracji 2026.12.0 | NFR: instalacja przez HACS; NFR: nie pogarsza HA | done |
 | S-01 | installation-config | administrator opisuje instalację konfiguracją: obiegi, strefy, pomieszczenia, sprzężenie stref, przełączniki zaworów ze znaczeniem stanu, czujniki, nastawa i offset | F-01 | FR-001, FR-002, FR-003, FR-004 | done |
 | S-02 | parameter-registry | administrator ustawia parametry pracy globalnie i dla strefy, z rolą, zakresem, wersją i pochodzeniem, i dostaje zgłoszenie dojścia wartości uczonej do granicy | S-01 | FR-005, FR-028 | done |
-| S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło, zapisuje zmianę źródła i zgłasza w Naprawach milczący czujnik i słabą baterię | S-01 | FR-007, FR-008, FR-037, FR-038 | proposed |
+| S-03 | input-sources | administrator ustawia dla wejścia logicznego listę źródeł, a regulator bierze pierwsze świeże i dobre źródło, zapisuje zmianę źródła i zgłasza w Naprawach milczący czujnik i słabą baterię | S-01 | FR-007, FR-008, FR-037, FR-038 | done |
 | S-04 | base-and-lockout | podstawa otwiera zawór strefy, gdy robi się chłodno, a blokada zamyka go po przekroczeniu górnej granicy bezpieczeństwa | S-02, S-03 | US-01, US-02, FR-011, FR-012, FR-013 | proposed |
 | S-05 | restart-and-switch | administrator wyłącza i włącza regulator jedną akcją, a po restarcie HA regulator odczytuje stan zaworów przed pierwszą decyzją | S-04 | US-04, US-05, FR-014, FR-016 | proposed |
 | S-06 | stale-sensor-failsafe | strefa z nieświeżym czujnikiem przechodzi w zachowanie awaryjne | S-04 | US-03, FR-014 | blocked |
@@ -138,7 +138,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Rozstrzygnięte 2026-12-24 i 2026-12-25: limit ciszy (domyślnie 2 godziny) i próg jakości (domyślnie wyłączony) ustawia się dla domu, regulator wraca do lepszego źródła od razu, a zmierzona temperatura czynnika zasila blokadę. Reakcja modelu na zmianę źródła zostaje otwarta (pytanie otwarte nr 6). — Owner: właściciel. Block: no.
 - **Risk:** Podstawa czyta temperaturę przez kontrakt wejścia, a świeżość odczytu jest warunkiem zachowania awaryjnego, więc wejścia idą przed sterowaniem.
-- **Status:** proposed
+- **Status:** done
 
 ### S-04: Podstawa z blokadą steruje strefą
 
@@ -426,3 +426,4 @@ Z PRD, dopisane 2026-12-23:
 - **F-01: (foundation) integracja ładuje się w testowym HA z pustego wpisu konfiguracji, sama sprawdza wersję HA przy starcie, uruchamia własny cykl niezależny od encji, a testy przechodzą w kontenerze z obrazem HA.** — Archived 2026-12-15 → `context/archive/2026-12-14-integration-skeleton/`. Lesson: —.
 - **S-01: administrator opisuje instalację wyłącznie konfiguracją według modelu instalacji z PRD: obiegi grzewcze, strefy (wspólne kubatury) z pomieszczeniami, sprzężenie cieplne między strefami, urządzenia regulatora wskazujące encje HA (przełączniki zaworów ze znaczeniem stanu „otwarty”, czujniki temperatury i wilgotności), główną nastawę (cel zmieniany tylko przez administratora) i offset jako granicę korekty odczucia. Pozycja z martwym odwołaniem wypada z modelu i jest zgłaszana w Naprawach HA.** — Archived 2026-12-23 → `context/archive/2026-12-15-installation-config/`. Lesson: —.
 - **S-02: administrator ustawia każdy parametr pracy globalnie i dla strefy; parametr ma wartość domyślną, rolę (twarda granica, uczony, hybryda) i zakres, rejestr zapisuje wersję, pochodzenie i maksymalny krok zmiany, a dojście wartości uczonej do granicy zakresu jest zgłaszane administratorowi. Offset (granica korekty odczucia) dostaje wartość dla strefy, a offset wspólny przechodzi z ustawień regulatora (`S-01`) do rejestru.** — Archived 2026-12-24 → `context/archive/2026-12-23-parameter-registry/`. Lesson: —.
+- **S-03: administrator ustawia dla każdego wejścia logicznego uporządkowaną listę źródeł, a regulator podaje wejście z wartością, jakością, czasem odczytu i rodzajem źródła, bierze pierwsze źródło z aktualną wartością o wystarczającej jakości i zapisuje zmianę źródła jako zdarzenie. Administrator widzi w Naprawach czujnik, który milczy dłużej niż limit ciszy, i czujnik z baterią poniżej 5%.** — Archived 2026-12-26 → `context/archive/2026-12-24-input-sources/`. Lesson: —.
