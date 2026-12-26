@@ -353,6 +353,27 @@ def test_issue_appears_when_the_number_is_missing_over_the_limit(
     assert _issue(_sensor(None), missing_since=NOW - missing_for) is issue
 
 
+@pytest.mark.parametrize(
+    "value", [None, -127.0], ids=["no-number", "impossible-number"]
+)
+@pytest.mark.parametrize(
+    ("missing_for", "issue"),
+    [
+        (timedelta(minutes=1), False),
+        (LIMIT, False),
+        (LIMIT + SECOND, True),
+    ],
+    ids=["one-minute", "on-the-limit", "over-the-limit"],
+)
+def test_silence_of_the_device_does_not_count_without_a_number(
+    value: float | None, missing_for: timedelta, issue: bool
+) -> None:
+    """Only the time without a number counts, however old the last report is."""
+    sensor = _sensor(value, reported=NOW - timedelta(days=3))
+
+    assert _issue(sensor, missing_since=NOW - missing_for) is issue
+
+
 def test_sensor_without_any_report_gets_the_issue_after_the_limit() -> None:
     """With no state at all only the time without a number counts."""
     sensor = _sensor(None, reported=None)

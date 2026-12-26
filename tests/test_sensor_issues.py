@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CoreState
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -288,6 +289,32 @@ async def test_sensor_without_a_number_has_an_issue_though_its_device_reports(
     assert _shown(hass) == {_silent("x1")}
 
 
+@pytest.mark.parametrize("state", ["unavailable", "unknown"])
+async def test_long_silent_battery_does_not_hasten_the_issue_of_a_sensor_without_number(
+    hass: HomeAssistant, home: Home, state: str
+) -> None:
+    """A short break is no silence, however long ago the battery reported."""
+    device = _floor_probe(home)
+    _battery(home, device)
+    await home.setup()
+    home.report("sensor.battery", "90", "%")
+    # 150 minutes of temperature reports, the battery says nothing more.
+    for _ in range(30):
+        home.report("sensor.f1", "21", "°C")
+        await home.cycle()
+
+    home.report("sensor.f1", state)
+    await home.cycle()
+    assert _issues(hass) == {}
+
+    await home.cycle(LIMIT)
+    assert _issues(hass) == {}
+
+    await home.cycle()
+
+    assert _shown(hass) == {_silent("f1")}
+
+
 async def test_new_silence_limit_moves_the_issue_from_the_next_cycle(
     hass: HomeAssistant, home: Home, configure: Configure
 ) -> None:
@@ -392,6 +419,27 @@ async def test_every_sensor_of_the_regulator_is_watched_and_no_switch(
         for device_id in sensors
         for issue_id in (_silent(device_id), _low(device_id))
     }
+
+
+async def test_silent_reserve_has_an_issue_while_the_first_source_works(
+    hass: HomeAssistant, home: Home
+) -> None:
+    """The regulator does not use it now, but would need it when the first one fails."""
+    for device_id in ("f1", "f2"):
+        home.sensor(device_id)
+    home.circuit("c1")
+    home.zone("z1", "c1", "f1", "f2")
+    await home.setup()
+    home.report("sensor.f1", "21", "°C")
+    home.report("sensor.f2", "22", "°C")
+    await home.cycle(timedelta(minutes=90))
+    home.report("sensor.f1", "21", "°C")
+    assert _shown(hass) == set()
+
+    await home.cycle(timedelta(minutes=35))
+
+    assert _chosen_floor(home) == "f1"
+    assert _shown(hass) == {_silent("f2")}
 
 
 # --- When the battery issue appears ---------------------------------------------------
@@ -722,6 +770,36 @@ async def test_failed_evaluation_of_a_sensor_leaves_both_its_issues(
     assert _shown(hass) == set()
 
 
+async def test_failed_evaluation_of_a_sensor_stops_no_issue_of_another(
+    hass: HomeAssistant,
+    home: Home,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The first sensor of the model fails at every evaluation."""
+    for device_id in ("x1", "x2"):
+        device = home.device(device_id)
+        home.sensor(device_id, device=device)
+        _battery(home, device, f"sensor.battery_{device_id}")
+    await home.setup()
+    home.report("sensor.battery_x2", "1", "%")
+    snapshot = schema.sensor_snapshot
+
+    def _broken(
+        hass: HomeAssistant, entity_id: str, measure: inputs.Measure
+    ) -> inputs.SensorSnapshot:
+        if entity_id == "sensor.x1":
+            raise RuntimeError("broken sensor")
+        return snapshot(hass, entity_id, measure)
+
+    monkeypatch.setattr(schema, "sensor_snapshot", _broken)
+    await _go_silent(home)
+
+    assert _shown(hass) == {_silent("x2"), _low("x2")}
+    # No snapshot is no failure of an issue.
+    assert "cannot be reported" not in caplog.text
+
+
 @pytest.mark.parametrize("broken", ["silence_issue", "battery_issue"])
 async def test_failure_of_one_issue_stops_no_other(
     hass: HomeAssistant,
@@ -856,6 +934,47 @@ async def test_ignored_issues_stay_ignored_over_a_reload(
 
     assert _shown(hass) == both
     assert _ignored(hass) == both
+
+
+async def test_issues_stay_after_a_failed_start_until_the_first_cycle_of_the_next(
+    hass: HomeAssistant, home: Home, hass_storage: dict[str, object]
+) -> None:
+    """Removing them would lose "Ignore" and the memory of the battery alarm."""
+    device = _floor_probe(home)
+    _battery(home, device)
+    await home.setup()
+    home.report("sensor.f1", "unavailable")
+    home.report("sensor.battery", "4", "%")
+    await _go_silent(home)
+    both = {_silent("f1"), _low("f1")}
+    _ignore(hass, _low("f1"))
+    assert _shown(hass) == both
+
+    # A file of a newer version of the integration stops the start.
+    newer: dict[str, object] = {
+        "version": 99,
+        "minor_version": 1,
+        "key": "predictive_regulator.parameters",
+        "data": {},
+    }
+    hass_storage["predictive_regulator.parameters"] = newer
+    assert not await hass.config_entries.async_reload(home.entry.entry_id)
+    await hass.async_block_till_done()
+    assert home.entry.state is ConfigEntryState.SETUP_ERROR
+    home.report("sensor.f1", "21", "°C")
+    home.report("sensor.battery", "100", "%")
+    await home.cycle()
+    assert _shown(hass) == both
+    assert _ignored(hass) == {_low("f1")}
+
+    del hass_storage["predictive_regulator.parameters"]
+    await home.reload()
+    assert _shown(hass) == both
+    assert _ignored(hass) == {_low("f1")}
+
+    await home.cycle()
+
+    assert _shown(hass) == set()
 
 
 async def test_new_entity_of_a_sensor_starts_its_issues_anew(

@@ -53,11 +53,12 @@ Reguły oceny są czystym kodem bez Home Assistant. Osobna warstwa zamienia stan
 | 3. Listy w formularzach | Listy, czujnik nasłonecznienia, zgłoszenia o martwych pozycjach | Kształt zapisanych danych i utrata listy przy zapisie |
 | 4. Ocena w cyklu | Odczyt z Home Assistant, limit, progi, historia | Największa faza, z jej wyniku skorzysta sterowanie |
 | 5. Zgłoszenia | Cisza i bateria w Naprawach | Zgłoszenie, które nie znika albo miga |
+| 6. Poprawki przed MR (iteracja 1) | Zgłoszenie o ciszy bez fałszywego pośpiechu i z prawdziwym tekstem, stabilny test nastawy, uzupełnione ADR, PRD i roadmapa | Dokument, który mówi co innego niż kod |
 
 Osobny przegląd fazy plan zaleca po fazach 3 i 4.
 
 **Prerequisites:** zakończone S-01 i S-02, działający Docker z obrazem HA 2026.12.2.
-**Estimated effort:** 5 faz, każda kończy się testami i osobną zgodą na commit.
+**Estimated effort:** 6 faz, każda kończy się testami i osobną zgodą na commit.
 
 ## Open Risks & Assumptions
 

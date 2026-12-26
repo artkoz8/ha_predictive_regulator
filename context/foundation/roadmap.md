@@ -183,7 +183,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:**
   - Co strefa robi przy złym lub nieświeżym czujniku i jak uniknąć wspólnego punktu awarii podstawy i AI? — Owner: właściciel. Block: yes.
-  - Czujnik z encją przyjętą bez stanu (encja ukryta albo z integracji, która się nie załadowała): `S-01` przyjmuje taką encję, a brak jej stanu obsługuje ten kawałek. — Owner: plan. Block: no.
+  - Czujnik, którego encja nie ma stanu albo jest niedostępna, na przykład dlatego, że jej integracja się nie załadowała: regulator traktuje go już jak czujnik bez odczytu, a po limicie ciszy zgłasza go w Naprawach. Dla tego kawałka zostaje tylko zachowanie strefy z takim czujnikiem. — Owner: plan. Block: no.
 - **Risk:** Bez tej decyzji nie da się zaplanować zachowania awaryjnego, a bez niego nie wolno uruchomić regulatora u właściciela.
 - **Status:** blocked
 

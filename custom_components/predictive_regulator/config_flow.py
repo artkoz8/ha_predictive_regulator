@@ -385,10 +385,15 @@ def _source_error(
 
 @dataclass(frozen=True, slots=True)
 class _ShownList:
-    """What a list field held when its form was last shown, and the stored list."""
+    """The stored list as it was when its form was last shown.
 
+    Not always what the field held: after a refusal a changed field keeps the entered
+    sensors.
+    """
+
+    # Those of its sensors the field offers, in order.
     sensors: tuple[str, ...]
-    # As source_device_ids() returns it.
+    # The whole list, as source_device_ids() returns it.
     stored: tuple[str | None, ...] | None
 
 
@@ -418,13 +423,13 @@ def _read_list(
 ) -> _ListField:
     """Return a list field: what to save, what to show and its error.
 
-    stored is the data that holds the list now, None for a new item; shown is what
-    the field held when the form was last shown, None before it was. A field that
-    comes back as it was shown was not touched, so a list stored in the meantime,
-    for example in another window, stays. The list that is to be saved is the one
-    checked. A stored sensor that is gone or damaged is not offered, so saving would
-    drop it: the form says it when it opens. edited_id and options are those of
-    _source_error.
+    stored is the data that holds the list now, None for a new item; shown is the
+    stored list as it was when the form was last shown, None before it was. A field
+    that comes back with the offered sensors of that list, in the same order, asks
+    for no change, so a list stored in the meantime, for example in another window,
+    stays. The list that is to be saved is the one checked. A stored sensor that is
+    gone or damaged is not offered, so saving would drop it: the form says it when it
+    opens. edited_id and options are those of _source_error.
     """
     offered = _sensor_titles(entry, quantity)
     ids = () if stored is None else source_device_ids(stored, quantity)
@@ -469,7 +474,8 @@ class PredictiveRegulatorOptionsFlow(OptionsFlow):
     # What the open form of a group took from the registry when it was last shown, by
     # field. A field that comes back with another value was changed.
     _shown: dict[str, float]
-    # The same for the lists of the home, by quantity.
+    # The stored lists of the home as they were when the form was last shown, by
+    # quantity.
     _shown_lists: Mapping[Quantity, _ShownList] | None = None
     # The zone chosen at the step of the zones.
     _zone_id: str
@@ -801,7 +807,7 @@ class _ItemSubentryFlow(ConfigSubentryFlow):
     Storing fires the update listener of the entry, which reloads it.
     """
 
-    # What the source list of the form held when it was last shown.
+    # The stored source list as it was when the form was last shown.
     _shown_list: _ShownList | None = None
 
     def _current(self) -> ConfigSubentry | None:

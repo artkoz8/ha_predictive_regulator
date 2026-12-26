@@ -111,21 +111,25 @@ def _is_list(value: object) -> TypeIs[list[object]]:
     return isinstance(value, list)
 
 
+# The errors name the type and not the value, which may be the whole file; the log
+# would bury the name of the copy under it.
+
+
 def _mapping(raw: object) -> Mapping[object, object]:
     if not _is_mapping(raw):
-        raise ValueError(f"no object: {raw!r}")
+        raise ValueError(f"no object: {type(raw).__name__}")
     return raw
 
 
 def _items(raw: object) -> list[object]:
     if not _is_list(raw):
-        raise ValueError(f"no list: {raw!r}")
+        raise ValueError(f"no list: {type(raw).__name__}")
     return raw
 
 
 def _text(raw: object) -> str:
     if not isinstance(raw, str):
-        raise ValueError(f"no text: {raw!r}")
+        raise ValueError(f"no text: {type(raw).__name__}")
     return raw
 
 

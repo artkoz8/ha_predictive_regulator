@@ -3,7 +3,7 @@ change_id: input-sources
 title: Swappable input sources with fallback order and freshness (S-03)
 status: impl_reviewed
 created: 2026-12-24
-updated: 2026-12-25
+updated: 2026-12-26
 archived_at: null
 ---
 

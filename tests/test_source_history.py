@@ -585,6 +585,28 @@ async def test_damaged_file_is_set_aside_and_the_history_starts_empty(
     assert "history of the sources starts empty" in caplog.text
 
 
+@pytest.mark.parametrize("damaged", ["data", "changes", "time"])
+async def test_log_of_a_damaged_file_names_the_copy_without_whole_lists(
+    hass: HomeAssistant, home: Home, caplog: pytest.LogCaptureFixture, damaged: str
+) -> None:
+    """A thousand changes in the place of something else would bury the name."""
+    time = datetime(2026, 12, 24, 8, 0, tzinfo=UTC)
+    changes = {str(number): _change(time, None, "lost") for number in range(3)}
+    text = {
+        "data": _envelope(list(changes.values())),
+        "changes": _envelope({"last": [], "changes": changes}),
+        "time": _with_change(time=changes),
+    }[damaged]
+    _put_text(hass, text)
+
+    await _floor_of_two(home)
+
+    aside = _aside(hass)
+    assert list(aside.values()) == [text]
+    assert next(iter(aside)) in caplog.text
+    assert "sensor.lost" not in caplog.text
+
+
 async def test_damaged_file_is_set_aside_once_also_when_no_source_ever_changes(
     hass: HomeAssistant, home: Home
 ) -> None:

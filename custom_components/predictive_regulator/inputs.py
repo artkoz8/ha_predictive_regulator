@@ -216,18 +216,17 @@ def silence_issue(
     """Return whether the sensor is to have the issue about silence.
 
     missing_since is the result of number_missing_since(); active says that the
-    issue exists already. It appears when the device is silent, or the number is
-    missing, for longer than the limit, and at once for a gone or disabled entity.
-    It stays until the sensor has a valid reading.
+    issue exists already. With a correct number the issue appears when the device
+    is silent for longer than the limit. Without one only the time without a number
+    counts, however long ago the device reported. It appears at once for a gone or
+    disabled entity and stays until the sensor has a valid reading.
     """
     if _valid_value(sensor, now=now, silence_limit=silence_limit) is not None:
         return False
     if active or not sensor.entity_usable:
         return True
-    return any(
-        start is not None and now - start > silence_limit
-        for start in (sensor.last_report, missing_since)
-    )
+    start = missing_since if _correct_value(sensor) is None else sensor.last_report
+    return start is not None and now - start > silence_limit
 
 
 def battery_issue(battery: Battery, *, active: bool) -> bool:

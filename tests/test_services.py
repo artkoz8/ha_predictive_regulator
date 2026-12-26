@@ -1,5 +1,6 @@
 """The action that changes the setpoint, called through hass.services."""
 
+import asyncio
 from typing import TYPE_CHECKING, cast
 
 import probatio
@@ -14,6 +15,7 @@ from homeassistant.exceptions import (
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockUser
 
+from custom_components import predictive_regulator as integration
 from custom_components.predictive_regulator.const import (
     CONF_SETPOINT,
     DOMAIN,
@@ -24,7 +26,7 @@ from custom_components.predictive_regulator.models import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Awaitable, Callable, Mapping
 
     from homeassistant.core import HomeAssistant
 
@@ -386,20 +388,51 @@ async def test_setpoint_at_the_safety_limit_of_a_zone_is_refused_with_its_name(
     _assert_nothing_changed(config_entry_with_options)
 
 
-async def test_last_of_two_calls_in_a_row_wins(
+async def test_call_during_a_reload_is_refused_and_wins_when_repeated_after_it(
     hass: HomeAssistant,
     config_entry_with_options: PredictiveRegulatorConfigEntry,
     hass_admin_user: MockUser,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Of two calls in a row, the setpoint of the last one is in use."""
-    await _load(hass, config_entry_with_options)
+    """The reload after a change takes a moment in which there is no regulator."""
+    entry = config_entry_with_options
+    await _load(hass, entry)
     context = Context(user_id=hass_admin_user.id)
+    reached = asyncio.Event()
+    released = asyncio.Event()
+    setup_entry = cast(
+        "Callable[[HomeAssistant, PredictiveRegulatorConfigEntry], Awaitable[None]]",
+        integration.async_setup_entry,
+    )
 
-    await _set_setpoint(hass, 22.0, context)
+    async def _held(hass: HomeAssistant, entry: PredictiveRegulatorConfigEntry) -> None:
+        reached.set()
+        await released.wait()
+        await setup_entry(hass, entry)
+
+    monkeypatch.setattr(integration, "async_setup_entry", _held)
+    try:
+        # An action that waits for the reload instead of refusing fails, not hangs.
+        async with asyncio.timeout(10):
+            await _set_setpoint(hass, 22.0, context)
+            await reached.wait()
+
+            with pytest.raises(ServiceValidationError) as error:
+                await _set_setpoint(hass, 24.0, context)
+
+        assert error.value.translation_key == "entry_not_loaded"
+        assert _stored_options(entry) == _settings(22.0)
+    finally:
+        released.set()
+        # After a failure, a start that ends during the teardown leaves the cycle
+        # timer behind, a second and misleading error.
+        await hass.async_block_till_done()
+    assert entry.runtime_data.model.settings.setpoint == 22.0
+
     await _set_setpoint(hass, 24.0, context)
     await hass.async_block_till_done()
 
-    assert config_entry_with_options.runtime_data.model.settings.setpoint == 24.0
+    assert entry.runtime_data.model.settings.setpoint == 24.0
 
 
 async def _run_script_with_action(hass: HomeAssistant, user: MockUser) -> None:

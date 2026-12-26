@@ -810,7 +810,7 @@
     },
     "sensor_silent": {
       "title": "Sensor \"{name}\" gives no valid reading",
-      "description": "The sensor \"{name}\" has given no valid reading for longer than the silence limit of {limit}, or its entity is missing or disabled, so the regulator does not use it. Check its power, its connection and its entity. This issue disappears when the sensor gives a valid reading again. A sensor that reports less often than that needs a longer silence limit: select Configure on the integration page, choose Parameters of the home, then Input sources."
+      "description": "The sensor \"{name}\" gives no valid reading, or its entity is missing or disabled, so the regulator does not use it. Check its power, its connection and its entity. This issue disappears when the sensor gives a valid reading again. The silence limit is now {limit}. A sensor that reports less often than that needs a longer limit: select Configure on the integration page, choose Parameters of the home, then Input sources."
     },
     "sensor_low_battery": {
       "title": "Sensor \"{name}\" has a low battery",

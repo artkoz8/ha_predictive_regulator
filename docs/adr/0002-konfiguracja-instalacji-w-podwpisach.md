@@ -28,6 +28,7 @@ Integracja nie tworzy encji i nie wystawia wartości wewnętrznych do HA.
    - Brak wymaganej pozycji nadrzędnej (obiegu strefy, strefy pomieszczenia, strefy sprzężenia) wyklucza pozycję, kaskadowo w dół.
    - Urządzenie, którego encji nie ma w rejestrze, które wskazuje encję wyłączoną albo niezgodną z rodzajem, wypada z modelu.
    - Martwe odwołanie z listy urządzeń pomieszczenia usuwa tylko to odwołanie. Pomieszczenie zostaje ze zgłoszeniem.
+   - Martwe odwołanie z listy źródeł strefy, obiegu albo domu usuwa tylko to odwołanie. Strefa albo obieg zostaje w modelu, pozostałe źródła działają, a administrator dostaje zgłoszenie o tej liście.
    - Gdy strefa albo obieg, do którego odwołuje się pozycja, już nie istnieje, formularz zmiany wymaga wybrania nowego i żadnego nie podpowiada.
    - Formularze pokazują utracone urządzenie i uszkodzone ustawienie już przy otwarciu. Formularz pomieszczenia ma błąd przy liście urządzeń, gdy zapisane urządzenie zniknęło albo ma uszkodzony rodzaj, albo gdy listy nie da się odczytać. „Konfiguruj” podpowiada poprawne zapisane wartości, a za uszkodzoną wartość domyślną z błędem przy jej polu.
    - Te zgłoszenia są nietrwałe: odtwarzane przy każdym starcie wpisu i usuwane przy jego wyładowaniu. Inaczej działają zgłoszenia o ciszy i baterii czujnika, które przetrwają przeładowanie (ADR 0004).

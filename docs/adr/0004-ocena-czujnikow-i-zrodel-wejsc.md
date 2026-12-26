@@ -32,7 +32,7 @@ Dopisek „(decyzja właściciela)” oznacza zdanie, które rozstrzygnął wła
 
 8. **Listy stoją przy tym, czego dotyczą.** Lista podłogi jest w danych strefy, lista czynnika w danych obiegu, a listy temperatury zewnętrznej i nasłonecznienia w opcjach wpisu. Usunięcie strefy albo obiegu zabiera jego listę. Brak listy w zapisanych danych to pusta lista, więc wpis sprzed tej decyzji nie wymaga migracji.
 9. **Pozycja listy** to rodzaj źródła i identyfikator urządzenia regulatora, a nie encja. Rodzaj pozwala dodać serwis pogody, wartości wyliczone i krzywą bez przenoszenia danych. Kolejność listy to kolejność wybierania.
-10. **Jedna rola czujnika.** Czujnik należy do pomieszczenia albo stoi na listach jednej wielkości. Nasłonecznienie ma osobny rodzaj czujnika, w W/m². Czujnik światła w luksach jest na razie odrzucany, bo HA nie przelicza luksów na W/m², a przelicznik zależy od rodzaju światła.
+10. **Jedna rola czujnika.** Czujnik należy do pomieszczenia albo stoi na listach jednej wielkości. Gdy w zapisanych danych czujnik temperatury ma dwie role, pomieszczenie wygrywa z listami. Między listami wygrywa temperatura podłogi, potem temperatura czynnika, a na końcu temperatura zewnętrzna. Przegrana lista pomija ten czujnik, a administrator dostaje zgłoszenie. Nasłonecznienie ma osobny rodzaj czujnika, w W/m². Czujnik światła w luksach jest na razie odrzucany, bo HA nie przelicza luksów na W/m², a przelicznik zależy od rodzaju światła.
 11. **Znak życia** pochodzi z encji `sensor` i `binary_sensor` urządzenia czujnika, z tego samego wpisu integracji co czujnik, włączonych i z normalnym stanem. Pomocnik przypięty ręcznie do urządzenia nie udaje więc znaku życia. Encja bez urządzenia liczy tylko siebie.
 12. **Poprawna liczba** jest skończona, w znanej jednostce i w granicach fizycznych: temperatura od −60 do 120 °C, wilgotność od 0 do 100%, nasłonecznienie od 0 do 2000 W/m². Temperaturę w °F i K regulator przelicza.
 13. **Skala jakości** to liczba od 0 do 1. Czujnik ma jakość 1, a próg 0 niczego nie odrzuca. Progi ustawia się tylko dla domu, po jednym na wielkość.
@@ -83,12 +83,14 @@ flowchart LR
 - Jeden rzadko odzywający się czujnik wymusza dłuższy limit dla wszystkich, także dla czujników chroniących strefę.
 - Do powstania wartości wyliczonych próg jakości niczego nie odrzuca.
 - Odczyt baterii, który nigdy nie wróci, trzyma alarm, dopóki administrator nie wyłączy tej encji.
+- Czujnik, który milczał krócej niż limit i dopiero wtedy stał się niedostępny, dostaje zgłoszenie do jednego limitu później. Bez poprawnej liczby liczy się tylko czas jej braku, a nie wcześniejsza cisza.
 - Przeładowanie wpisu zaczyna od nowa odliczanie dla czujnika bez poprawnej liczby, który nie ma jeszcze zgłoszenia.
+- Gdy regulator po przeładowaniu nie wystartuje, zgłoszenia o ciszy i baterii zostają w Naprawach w stanie sprzed błędu, także gdy czujnik już działa. Regulator ocenia je ponownie w pierwszym cyklu po udanym starcie. Usunięcie ich przy błędzie skasowałoby wybór „Ignoruj” i pamięć trwającego alarmu baterii.
 - Usunięcie, wyłączenie albo zmiana identyfikatora encji działa na wybór źródła od najbliższego cyklu, a na model instalacji dopiero po przeładowaniu wpisu (ADR 0002).
 - Gdy po restarcie integracja czujnika wstaje wolniej niż pierwszy cykl, historia dostaje dwie zmiany: na „brak wartości” i z powrotem.
 - Historii zmian źródła nie widać na razie w panelu.
 - Po odłożeniu uszkodzonego pliku historii pierwszy wpis każdego wejścia opisuje przejście z „brak wartości”, także gdy regulator brał wcześniej ten sam czujnik.
-- Po powrocie do starszej wersji integracji czujnik nasłonecznienia wypada jako błędne dane, a zapis strefy, obiegu albo nastawy usuwa listy zapisane w tym samym miejscu.
+- Po powrocie do starszej wersji integracji czujnik nasłonecznienia wypada jako błędne dane, a zapis strefy, obiegu albo nastawy usuwa listy zapisane w tym samym miejscu. Starsza wersja nie zna też limitu ciszy ani progów jakości, więc jej pierwszy zapis dowolnego parametru usuwa je z pliku. Po powrocie do nowszej wersji limit wynosi wtedy znowu 2 godziny, a progi są wyłączone. Wpis usunięty w starszej wersji zostawia plik historii zmian źródła.
 
 ## Kiedy wrócić do decyzji
 

@@ -507,6 +507,17 @@ def test_issue_of_a_sensor_names_it_and_the_limit_but_no_battery_level(
     assert set(used) == fields
 
 
+def test_issue_of_a_silent_sensor_claims_no_time_of_the_silence() -> None:
+    """A longer limit would make a claimed time untrue while the issue goes on."""
+    translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")
+    issue = _table(_table(translations, "issues"), ISSUE_SILENT_SENSOR)
+    description = str(issue["description"])
+
+    assert "gives no valid reading" in description
+    assert "The silence limit is now {limit}." in description
+    assert "for longer than" not in description
+
+
 def test_refusal_of_a_listed_sensor_in_a_room_says_why() -> None:
     """A room with such a sensor cannot be saved, not even renamed."""
     translations = _load_json(INTEGRATION_DIR / "translations" / "en.json")

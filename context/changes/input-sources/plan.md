@@ -192,6 +192,8 @@ Rozstrzygnięcia techniczne planu, do przyjęcia razem z założeniami (2026-12-
 - Natychmiastowa reakcja na usunięcie, wyłączenie albo zmianę identyfikatora encji · powód: regulator czyta rejestr przy starcie (`R/__init__.py:295-299`), a od fazy 4 także w cyklu · zamyka: źródło odpada w najbliższym cyklu, do 15 minut · nie obejmuje: przełączników zaworów · trasa: S-05
 - Podgląd wejść i historii zmian źródła · powód: panelu jeszcze nie ma, a wartości wewnętrzne nie trafiają do stanów Home Assistant [`context/foundation/prd.md`, „Panel regulatora”] · zamyka: historię widać tylko w pliku · nie obejmuje: zgłoszeń w Naprawach · trasa: S-16
 - Reakcja modelu na zmianę źródła · powód: pierwsza wersja nie ma modelu [`context/foundation/prd.md`, „Non-Goals”] · zamyka: zapis zmiany nie zmienia niczego w sterowaniu · nie obejmuje: — · trasa: osobne zadanie do założenia razem z modelem
+- Cofnięcie zegara systemu przy odliczaniu ciszy · powód: przypadek jest bardzo rzadki i nie dotyka sterowania [operator 2026-12-26, `pytania.md` P29 i P33]; warunek ważności: czasy są w UTC, więc zmiana czasu letniego niczego nie przesuwa (`R/schema.py:476`, `ha:core.py:2542` i `:2550`, `ha:helpers/event.py:1508`) · zamyka: po cofnięciu zegara o kilka godzin zgłoszenie o ciszy przychodzi o tyle samo później, a trwające zgłoszenie może zniknąć razem z „Ignoruj” i wrócić jako nowe · nie obejmuje: wyboru źródła, w którym odczyt z czasem późniejszym niż zegar liczy się jako świeży (N4) · trasa: osobne zadanie do założenia, gdy zegar serwera okaże się cofany o godziny
+- Czekanie na trwający zapis historii, gdy administrator usuwa wpis po nieudanym starcie · powód: potrzebne są naraz zapis rozpoczęty przy starcie, wyjątek w dalszej części startu i dysk wolniejszy niż 10 s, a przegląd wywołał to tylko sztucznym błędem [operator 2026-12-26, `pytania.md` P29 i P33]; warunek ważności: między startem zapisu a końcem startu wyjątek daje tylko przerwany start albo błąd dysku, i to przy uszkodzonym pliku historii oraz strefie usuwanej z pliku parametrów (`R/parameter_store.py:216-221`) · zamyka: po usunięciu wpisu może zostać plik z pustą historią · nie obejmuje: usunięcia działającego wpisu, które czeka na zapisy · trasa: bez trasy: przyjęte ryzyko
 
 ## Implementation Approach
 
@@ -587,6 +589,169 @@ Przegląd fazy: po całości
 - K25 — Usunięcie czujnika z regulatora usuwa oba jego zgłoszenia
 
 ---
+
+## Phase 6: Poprawki przed MR (iteracja 1)
+
+### Overview
+
+Faza realizuje osiem uwag z przeglądu całości, które właściciel przeznaczył do poprawy (`petla-poprawek.md`, „Decyzje właściciela”; `pytania.md` P26–P33; opis uwag: `reviews/impl-review.md`). Działanie regulatora zmieniają tylko dwie z nich: reguła zgłoszenia o ciszy i jego tekst. Reszta to testy i dokumenty.
+
+Zasady fazy: brak
+Przegląd fazy: po całości
+
+| Uwaga | Miejsce | Najmniejsza poprawka | Rozmiar: kod / testy |
+|---|---|---|---|
+| F1 — zgłoszenie o ciszy przychodzi od razu, gdy temperatura jest niedostępna, a inna encja urządzenia dawno milczy | `R/inputs.py:227-230`; ADR 0004, „Konsekwencje” | Bez liczby liczy się tylko czas bez liczby, a cisza urządzenia tylko wtedy, gdy liczba jest. Punkt w ADR o późniejszym zgłoszeniu | ≤50 w 1 pliku / ≤50 w 2 plikach |
+| F4 — test dwóch zmian nastawy pada pod obciążeniem | `tests/test_services.py:389` | Test zatrzymuje przeładowanie i sprawdza odmowę, a po przeładowaniu ostatnią nastawę | 0 / ≤50 w 1 pliku |
+| F7 — nieudany start zostawia zgłoszenia czujników | ADR 0004, „Konsekwencje”; `R/__init__.py:329, 335-338` | Punkt w ADR i jeden test | 0 / ≤50 w 1 pliku |
+| F8 — skutki powrotu do starszej wersji | ADR 0004, ostatni punkt „Konsekwencji” | Trzy zdania | 0 / 0 |
+| F9 — martwa pozycja listy i pierwszeństwo ról | ADR 0002 pkt 6, ADR 0004 pkt 10 | Jeden podpunkt i trzy zdania | 0 / 0 |
+| F10 — warunki zniknięcia alarmu baterii | PRD FR-038 | Trzy zdania zamiast jednego | 0 / 0 |
+| F11 — czujnik bez stanu w roadmapie | `context/foundation/roadmap.md`, S-06 | Zawężenie do zachowania strefy | 0 / 0 |
+| F12 — nieprawdziwy czas w tekście zgłoszenia | `R/translations/en.json:813` | Tekst bez czasu trwania, limit w osobnym zdaniu | ≤50 w 1 pliku / ≤50 w 1 pliku |
+
+F13 i F14 to przyjęte ryzyko, zapisane w „What We're NOT Doing”. Uwagi F2, F3, F5 i F6 są już w drzewie roboczym i ta faza ich nie rusza. Z „Pozostałych drobnych” raportu nic nie wchodzi.
+
+Próba na kopii całej fazy bez dokumentów (2026-12-26): lint, typy i 1517 testów zielone. Dotychczasowy test nastawy pada w poleceniu z kryterium 6.3 w 50 przebiegach na 100, a nowy przeszedł 200 na 200. Zdania o powrocie do starszej wersji sprawdzono uruchomieniem kodu sprzed zmiany (5bf7d7c).
+
+**Co z wcześniejszej części planu czyta się razem z F1.** Tamte miejsca zostają bez zmian, a przy rozjeździe obowiązuje kontrakt punktu 1 tej fazy.
+
+- Reguła N17 w mapie: słowo „milczy” dotyczy czujnika, który ma poprawną liczbę. Dochodzi klasa danych: „niedostępny” albo „nieznany” od jednej oceny przy innej encji urządzenia, która milczy ponad limit (bez zgłoszenia do upływu limitu).
+- Faza 2, punkt 1, zdanie „zgłoszenie o ciszy: powstaje, gdy cisza albo brak liczby trwa dłużej niż limit”: każdy z tych czasów liczy się w swoim przypadku, nigdy oba naraz.
+- Tabela „Kryteria i testy”, wiersz K22: „klasy danych N17” obejmują też klasę z pierwszego punktu, a testy z punktu 2 tej fazy należą do tego wiersza.
+- Bez zmian zostają: założenie o czujniku bez liczby (już dziś mówi o czasie od pierwszej oceny), K14, K26, N2, N4 i M12, bo ważność odczytu i wybór źródła się nie zmieniają. Bez zmian zostają też FR-037 oraz ADR 0004 pkt 7 i 17. Są ogólniejsze niż poprawiona reguła i nie nazywają skutku z następnego akapitu, więc opisuje go nowy punkt „Konsekwencji” ADR 0004 (punkt 6 tej fazy).
+
+Skutek przyjęty przez właściciela (P26, zapis w ADR 0004: P31): czujnik, który milczał prawie cały limit i dopiero wtedy stał się niedostępny, dostaje zgłoszenie do jednego limitu później niż dotąd.
+
+### Changes Required:
+
+#### 1. Reguła zgłoszenia o ciszy (F1)
+
+**File**: `custom_components/predictive_regulator/inputs.py`
+
+**Intent**: krótka przerwa w łączności nie daje zgłoszenia tylko dlatego, że bateria tego samego urządzenia dawno się nie odzywała.
+
+**Contract**: `silence_issue` zachowuje parametry i wynik. Gdy czujnik ma poprawną liczbę (`_correct_value`), z limitem porównywany jest `last_report`. Gdy jej nie ma, porównywany jest tylko `missing_since`. Brak porównywanej chwili nie daje zgłoszenia. Bez zmian zostają: ważny odczyt (brak zgłoszenia), trwające zgłoszenie i encja spoza rejestru albo wyłączona (zgłoszenie od razu) oraz granica „równo limit to jeszcze nie”. Opis funkcji mówi o obu przypadkach. `R/schema.py` i wybór źródła się nie zmieniają.
+
+#### 2. Testy reguły i zgłoszenia (F1)
+
+**File**: `tests/test_inputs.py`, `tests/test_sensor_issues.py`
+
+**Intent**: przypiąć poprawkę na poziomie reguły i na poziomie zgłoszenia.
+
+**Contract**:
+- `tests/test_inputs.py`, `test_silence_of_the_device_does_not_count_without_a_number`: ostatni odczyt urządzenia sprzed kilku dni, czujnik bez liczby i z liczbą niemożliwą; brak liczby od minuty i równo limit nie daje zgłoszenia, limit i sekunda daje;
+- `tests/test_sensor_issues.py`, `test_long_silent_battery_does_not_hasten_the_issue_of_a_sensor_without_number`, dla „unavailable” i „unknown”: bateria odzywa się raz, temperatura co cykl przez 150 minut, potem traci liczbę. Zgłoszenia nie ma w najbliższym cyklu ani równo po limicie od tej oceny, a jest w następnym cyklu.
+
+#### 3. Test dwóch zmian nastawy (F4)
+
+**File**: `tests/test_services.py`
+
+**Intent**: test mówi prawdę o działaniu akcji i nie zależy od szybkości komputera. Akcja zostaje bez zmian.
+
+**Contract**: `test_last_of_two_calls_in_a_row_wins` ustępuje miejsca `test_call_during_a_reload_is_refused_and_wins_when_repeated_after_it`. Test podmienia `async_setup_entry` integracji funkcją, która czeka na `asyncio.Event`, a potem woła oryginał (wzorzec podmiany: `tests/conftest.py:84`, fikstura `setups`). Przebieg:
+1. Pierwsza zmiana, 22,0. Test czeka na zdarzenie „przeładowanie doszło do startu”, z limitem czasu.
+2. Druga zmiana, 24,0, w trakcie przeładowania: `ServiceValidationError` z kluczem `entry_not_loaded`, a w opcjach nadal stoi 22,0.
+3. Zwolnienie startu. Po przeładowaniu model ma nastawę 22,0.
+4. Powtórzona zmiana na 24,0 przechodzi i po przeładowaniu model ma 24,0.
+
+#### 4. Test zgłoszeń po nieudanym starcie (F7)
+
+**File**: `tests/test_sensor_issues.py`
+
+**Intent**: przypiąć zachowanie, które opisuje nowy punkt ADR 0004. Kod się nie zmienia.
+
+**Contract**: `test_issues_stay_after_a_failed_start_until_the_first_cycle_of_the_next`: czujnik ma oba zgłoszenia, a zgłoszenie o baterii jest zignorowane. Przeładowanie kończy się stanem `SETUP_ERROR`, bo plik parametrów pochodzi z nowszej wersji (wzorzec: `tests/test_options_flow.py:357`). Czujnik podaje potem 21 °C, a bateria 100%. Mimo upływu cyklu oba zgłoszenia i „Ignoruj” zostają. Po przywróceniu pliku i udanym starcie zgłoszenia nadal są, a znikają po pierwszym cyklu.
+
+#### 5. Tekst zgłoszenia o ciszy (F12)
+
+**File**: `custom_components/predictive_regulator/translations/en.json`, `tests/test_package.py`
+
+**Intent**: tekst nie podaje, jak długo czujnik milczy, więc zmiana limitu nie czyni go nieprawdziwym.
+
+**Contract**: `issues.sensor_silent.description` ma dosłownie brzmienie:
+
+> The sensor "{name}" gives no valid reading, or its entity is missing or disabled, so the regulator does not use it. Check its power, its connection and its entity. This issue disappears when the sensor gives a valid reading again. The silence limit is now {limit}. A sensor that reports less often than that needs a longer limit: select Configure on the integration page, choose Parameters of the home, then Input sources.
+
+W pliku JSON cudzysłowy przy `{name}` są poprzedzone ukośnikiem, jak dotąd. Tytuł, klucz i zbiór pól (`name`, `limit`) zostają. Test w `tests/test_package.py`, `test_issue_of_a_silent_sensor_claims_no_time_of_the_silence`: opis zawiera „gives no valid reading” i całe zdanie „The silence limit is now {limit}.”, a nie zawiera „for longer than”.
+
+#### 6. ADR 0004 (F1, F7, F8, F9)
+
+**File**: `docs/adr/0004-ocena-czujnikow-i-zrodel-wejsc.md`
+
+**Intent**: opisać cztery zachowania, które dziś stoją tylko w kodzie albo w planie.
+
+**Contract**: brzmienia dosłowne.
+
+Punkt 10, zaraz po zdaniu „Czujnik należy do pomieszczenia albo stoi na listach jednej wielkości.”:
+
+> Gdy w zapisanych danych czujnik temperatury ma dwie role, pomieszczenie wygrywa z listami. Między listami wygrywa temperatura podłogi, potem temperatura czynnika, a na końcu temperatura zewnętrzna. Przegrana lista pomija ten czujnik, a administrator dostaje zgłoszenie.
+
+Nasłonecznienia w tej kolejności nie ma, bo jego lista przyjmuje tylko osobny rodzaj czujnika, więc o czujnik temperatury nie konkuruje (`R/installation.py`, `source_device_reason`).
+
+„Konsekwencje”, nowy punkt zaraz przed punktem „Przeładowanie wpisu zaczyna od nowa odliczanie…”:
+
+> - Czujnik, który milczał krócej niż limit i dopiero wtedy stał się niedostępny, dostaje zgłoszenie do jednego limitu później. Bez poprawnej liczby liczy się tylko czas jej braku, a nie wcześniejsza cisza.
+
+„Konsekwencje”, nowy punkt zaraz po punkcie „Przeładowanie wpisu zaczyna od nowa odliczanie…”:
+
+> - Gdy regulator po przeładowaniu nie wystartuje, zgłoszenia o ciszy i baterii zostają w Naprawach w stanie sprzed błędu, także gdy czujnik już działa. Regulator ocenia je ponownie w pierwszym cyklu po udanym starcie. Usunięcie ich przy błędzie skasowałoby wybór „Ignoruj” i pamięć trwającego alarmu baterii.
+
+„Konsekwencje”, ostatni punkt: obecne zdanie zostaje, a po nim dochodzą:
+
+> Starsza wersja nie zna też limitu ciszy ani progów jakości, więc jej pierwszy zapis dowolnego parametru usuwa je z pliku. Po powrocie do nowszej wersji limit wynosi wtedy znowu 2 godziny, a progi są wyłączone. Wpis usunięty w starszej wersji zostawia plik historii zmian źródła.
+
+#### 7. ADR 0002 (F9)
+
+**File**: `docs/adr/0002-konfiguracja-instalacji-w-podwpisach.md`
+
+**Intent**: punkt 6 mówi dziś, że martwe odwołanie wyklucza pozycję, i nie wymienia list źródeł.
+
+**Contract**: w punkcie 6 nowy podpunkt zaraz po podpunkcie o liście urządzeń pomieszczenia, dosłownie:
+
+> - Martwe odwołanie z listy źródeł strefy, obiegu albo domu usuwa tylko to odwołanie. Strefa albo obieg zostaje w modelu, pozostałe źródła działają, a administrator dostaje zgłoszenie o tej liście.
+
+#### 8. PRD (F10)
+
+**File**: `context/foundation/prd.md`
+
+**Intent**: FR-038 podaje jeden z trzech warunków zniknięcia alarmu.
+
+**Contract**: w FR-038 zdanie „Zgłoszenie znika, gdy poziom wróci do co najmniej 20%.” zastępują dosłownie:
+
+> Zgłoszenie znika, gdy wszystkie włączone encje baterii czujnika mają odczyt, a najniższy poziom wynosi co najmniej 20%. Gdy czujnik nie ma encji z procentami, zgłoszenie znika, gdy każda encja baterii podaje stan „w porządku”. Zgłoszenie znika też, gdy czujnik nie ma już włączonej encji baterii.
+
+Pozostałe zdania FR-038 zostają.
+
+#### 9. Roadmapa (F11)
+
+**File**: `context/foundation/roadmap.md`
+
+**Intent**: wykrycie i zgłoszenie czujnika bez stanu już działa, więc dla S-06 zostaje strefa.
+
+**Contract**: w S-06, „Unknowns”, drugi punkt ma dosłownie brzmienie (końcówka „Owner” i „Block” w formacie całej roadmapy):
+
+> - Czujnik, którego encja nie ma stanu albo jest niedostępna, na przykład dlatego, że jej integracja się nie załadowała: regulator traktuje go już jak czujnik bez odczytu, a po limicie ciszy zgłasza go w Naprawach. Dla tego kawałka zostaje tylko zachowanie strefy z takim czujnikiem. — Owner: plan. Block: no.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Pełny przebieg lintu, typów i testów przechodzi: `docker compose -f docker-compose.yaml run --rm ha-test`
+- Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- Test nastawy przechodzi 100 razy na 100 przy ośmiu przebiegach naraz na czterech rdzeniach: `docker compose -f docker-compose.yaml run --rm ha-test sh -c 'seq 100 | xargs -P 8 -I{} pytest -q tests/test_services.py -k during_a_reload'` kończy się kodem 0 i 100 razy wypisuje „1 passed”
+- Reguła N17 przypięta testami z kolumny „Testy miejsc” mapy, także dla milczącej innej encji urządzenia: nowe testy z punktu 2 padają na regule sprzed poprawki, a test tekstu z punktu 5 na tekście sprzed poprawki
+- Test z punktu 4 pada, gdy wyładowanie wpisu usuwa zgłoszenia czujników (celowy błąd na kopii)
+- Brzmienia z punktów 5–9 stoją w plikach dosłownie, a `git diff -U0 -- context/foundation docs/adr | grep -nE '^\+.*(\.dev/|PM-[0-9]|pytania\.md|input-sources|\b[KNMPF][0-9]+\b)'` nie zwraca nic
+
+#### Manual Verification:
+
+- K22 — W testowym HA (`localhost:18123`), po restarcie `ha-dev`, przy limicie 15 minut i cyklu co minutę: czujnik testowy przełączony na „niedostępny” nie ma zgłoszenia przez pierwsze 10 minut, a po limicie ma je z nowym tekstem i zdaniem „The silence limit is now 15 min.”. Po zmianie limitu na 30 minut zgłoszenie zostaje i w następnym cyklu podaje 30 min. Po powrocie liczby znika w następnym cyklu
+
+Krok ręczny wykonuje osobny tester. Nie odtwarza on samej przyczyny F1: pomocnik szablonu jest osobnym wpisem integracji, więc inne encje jego urządzenia nie liczą się jako znak życia („Manual Testing Steps”, punkt 3). Ten przypadek sprawdzają testy z punktu 2.
+
+---
+
 ## Testing Strategy
 
 ### Poziomy testów
@@ -724,13 +889,28 @@ Brak. Zmiana nie wymaga działań poza kodem, a integracja działa na razie tylk
 
 #### Automated
 
-- [x] 5.1 Pełny przebieg lintu, typów i testów przechodzi, bo to ostatnia faza: `docker compose -f docker-compose.yaml run --rm ha-test`
-- [x] 5.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 5.3 Reguły N10, N11, N13, N14, N15, N16, N17, N18, N24 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji)
+- [x] 5.1 Pełny przebieg lintu, typów i testów przechodzi, bo to ostatnia faza: `docker compose -f docker-compose.yaml run --rm ha-test` — c00d83f
+- [x] 5.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — c00d83f
+- [x] 5.3 Reguły N10, N11, N13, N14, N15, N16, N17, N18, N24 przypięte testami z kolumny „Testy miejsc” mapy (każde miejsce swoim testem na podanym poziomie, z klasami danych z mapy; test pada na najprostszej błędnej implementacji) — c00d83f
 
 #### Manual
 
-- [x] 5.4 K22 — Przy limicie 15 minut i cyklu co minutę czujnik testowy bez odczytów daje po limicie zgłoszenie ze swoją nazwą, a po nowym odczycie zgłoszenie znika w następnym cyklu
-- [x] 5.5 K15 — Bateria testowa 4% przypisana do urządzenia czujnika daje zgłoszenie, 5% bez wcześniejszego alarmu go nie daje, a 100% je usuwa
-- [x] 5.6 K17 — Przy trwającym zgłoszeniu bateria 6% go nie usuwa, a zignorowane zgłoszenie zostaje ukryte po zmianie konfiguracji i po restarcie testowego HA
-- [x] 5.7 K25 — Usunięcie czujnika z regulatora usuwa oba jego zgłoszenia
+- [x] 5.4 K22 — Przy limicie 15 minut i cyklu co minutę czujnik testowy bez odczytów daje po limicie zgłoszenie ze swoją nazwą, a po nowym odczycie zgłoszenie znika w następnym cyklu — c00d83f
+- [x] 5.5 K15 — Bateria testowa 4% przypisana do urządzenia czujnika daje zgłoszenie, 5% bez wcześniejszego alarmu go nie daje, a 100% je usuwa — c00d83f
+- [x] 5.6 K17 — Przy trwającym zgłoszeniu bateria 6% go nie usuwa, a zignorowane zgłoszenie zostaje ukryte po zmianie konfiguracji i po restarcie testowego HA — c00d83f
+- [x] 5.7 K25 — Usunięcie czujnika z regulatora usuwa oba jego zgłoszenia — c00d83f
+
+### Phase 6: Poprawki przed MR (iteracja 1)
+
+#### Automated
+
+- [x] 6.1 Pełny przebieg lintu, typów i testów przechodzi: `docker compose -f docker-compose.yaml run --rm ha-test`
+- [x] 6.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
+- [x] 6.3 Test nastawy przechodzi 100 razy na 100 przy ośmiu przebiegach naraz na czterech rdzeniach: `docker compose -f docker-compose.yaml run --rm ha-test sh -c 'seq 100 | xargs -P 8 -I{} pytest -q tests/test_services.py -k during_a_reload'` kończy się kodem 0 i 100 razy wypisuje „1 passed”
+- [x] 6.4 Reguła N17 przypięta testami z kolumny „Testy miejsc” mapy, także dla milczącej innej encji urządzenia: nowe testy z punktu 2 padają na regule sprzed poprawki, a test tekstu z punktu 5 na tekście sprzed poprawki
+- [x] 6.5 Test z punktu 4 pada, gdy wyładowanie wpisu usuwa zgłoszenia czujników (celowy błąd na kopii)
+- [x] 6.6 Brzmienia z punktów 5–9 stoją w plikach dosłownie, a `git diff -U0 -- context/foundation docs/adr | grep -nE '^\+.*(\.dev/|PM-[0-9]|pytania\.md|input-sources|\b[KNMPF][0-9]+\b)'` nie zwraca nic
+
+#### Manual
+
+- [x] 6.7 K22 — W testowym HA (`localhost:18123`), po restarcie `ha-dev`, przy limicie 15 minut i cyklu co minutę: czujnik testowy przełączony na „niedostępny” nie ma zgłoszenia przez pierwsze 10 minut, a po limicie ma je z nowym tekstem i zdaniem „The silence limit is now 15 min.”. Po zmianie limitu na 30 minut zgłoszenie zostaje i w następnym cyklu podaje 30 min. Po powrocie liczby znika w następnym cyklu
