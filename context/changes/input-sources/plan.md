@@ -904,13 +904,13 @@ Brak. Zmiana nie wymaga działań poza kodem, a integracja działa na razie tylk
 
 #### Automated
 
-- [x] 6.1 Pełny przebieg lintu, typów i testów przechodzi: `docker compose -f docker-compose.yaml run --rm ha-test`
-- [x] 6.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest`
-- [x] 6.3 Test nastawy przechodzi 100 razy na 100 przy ośmiu przebiegach naraz na czterech rdzeniach: `docker compose -f docker-compose.yaml run --rm ha-test sh -c 'seq 100 | xargs -P 8 -I{} pytest -q tests/test_services.py -k during_a_reload'` kończy się kodem 0 i 100 razy wypisuje „1 passed”
-- [x] 6.4 Reguła N17 przypięta testami z kolumny „Testy miejsc” mapy, także dla milczącej innej encji urządzenia: nowe testy z punktu 2 padają na regule sprzed poprawki, a test tekstu z punktu 5 na tekście sprzed poprawki
-- [x] 6.5 Test z punktu 4 pada, gdy wyładowanie wpisu usuwa zgłoszenia czujników (celowy błąd na kopii)
-- [x] 6.6 Brzmienia z punktów 5–9 stoją w plikach dosłownie, a `git diff -U0 -- context/foundation docs/adr | grep -nE '^\+.*(\.dev/|PM-[0-9]|pytania\.md|input-sources|\b[KNMPF][0-9]+\b)'` nie zwraca nic
+- [x] 6.1 Pełny przebieg lintu, typów i testów przechodzi: `docker compose -f docker-compose.yaml run --rm ha-test` — f647714
+- [x] 6.2 Hassfest zgłasza 0 błędnych integracji: `docker compose -f docker-compose.yaml run --rm hassfest` — f647714
+- [x] 6.3 Test nastawy przechodzi 100 razy na 100 przy ośmiu przebiegach naraz na czterech rdzeniach: `docker compose -f docker-compose.yaml run --rm ha-test sh -c 'seq 100 | xargs -P 8 -I{} pytest -q tests/test_services.py -k during_a_reload'` kończy się kodem 0 i 100 razy wypisuje „1 passed” — f647714
+- [x] 6.4 Reguła N17 przypięta testami z kolumny „Testy miejsc” mapy, także dla milczącej innej encji urządzenia: nowe testy z punktu 2 padają na regule sprzed poprawki, a test tekstu z punktu 5 na tekście sprzed poprawki — f647714
+- [x] 6.5 Test z punktu 4 pada, gdy wyładowanie wpisu usuwa zgłoszenia czujników (celowy błąd na kopii) — f647714
+- [x] 6.6 Brzmienia z punktów 5–9 stoją w plikach dosłownie, a `git diff -U0 -- context/foundation docs/adr | grep -nE '^\+.*(\.dev/|PM-[0-9]|pytania\.md|input-sources|\b[KNMPF][0-9]+\b)'` nie zwraca nic — f647714
 
 #### Manual
 
-- [x] 6.7 K22 — W testowym HA (`localhost:18123`), po restarcie `ha-dev`, przy limicie 15 minut i cyklu co minutę: czujnik testowy przełączony na „niedostępny” nie ma zgłoszenia przez pierwsze 10 minut, a po limicie ma je z nowym tekstem i zdaniem „The silence limit is now 15 min.”. Po zmianie limitu na 30 minut zgłoszenie zostaje i w następnym cyklu podaje 30 min. Po powrocie liczby znika w następnym cyklu
+- [x] 6.7 K22 — W testowym HA (`localhost:18123`), po restarcie `ha-dev`, przy limicie 15 minut i cyklu co minutę: czujnik testowy przełączony na „niedostępny” nie ma zgłoszenia przez pierwsze 10 minut, a po limicie ma je z nowym tekstem i zdaniem „The silence limit is now 15 min.”. Po zmianie limitu na 30 minut zgłoszenie zostaje i w następnym cyklu podaje 30 min. Po powrocie liczby znika w następnym cyklu — f647714
