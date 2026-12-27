@@ -65,7 +65,8 @@ erDiagram
 - Zignorowanie zgłoszenia o martwym odwołaniu trwa do następnego przeładowania wpisu, więc kończy je też każda zmiana konfiguracji. Zgłoszenia o ciszy i baterii czujnika przetrwają przeładowanie razem z wyborem „Ignoruj” (ADR 0004).
 - Usunięcie encji w HA, zmiana jej `entity_id` albo jej wyłączenie lub włączenie w rejestrze dociera do modelu dopiero przy następnym przeładowaniu wpisu.
 - Encja, która przejmie dawny `entity_id` innej i pasuje do rodzaju urządzenia, jest dla modelu tą samą encją, bez zgłoszenia.
-- Encję ukrytą albo z integracji, która się nie załadowała, formularz przyjmuje. Brak jej stanu obsługuje warstwa, która czyta stany.
+- Formularz przyjmuje encję, która nie ma stanu albo jest niedostępna, na przykład dlatego, że jej integracja się nie załadowała. Taki brak obsługuje warstwa, która czyta stany.
+- Formularz przyjmuje też encję ukrytą. Ukrycie dotyczy tylko widoku w HA, więc encja działa i ma zwykły stan.
 - Duplikat nazwy zapisany z pominięciem formularza nie psuje modelu. Formularz żąda unikalnej nazwy przy następnej edycji tej pozycji.
 - Podwpisy nie mają własnej wersji. Zmiana kształtu ich danych wymaga migracji przez `async_update_subentry` w `async_migrate_entry`.
 - Mapa „urządzenie regulatora → encja HA” jest zgodna z podmienialnymi źródłami wejść (ADR 0001): lista źródeł może wskazywać urządzenia regulatora.

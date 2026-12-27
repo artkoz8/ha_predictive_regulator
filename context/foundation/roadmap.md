@@ -3,7 +3,7 @@ project: "Predykcyjny Regulator Temperatury"
 version: 1
 status: draft
 created: 2026-11-29
-updated: 2026-12-26
+updated: 2026-12-27
 prd_version: 1
 main_goal: other  # kanban bez terminu: kolejność wyznaczają zależności i bezpieczeństwo zaworów
 top_blocker: decisions
@@ -168,7 +168,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Co robi zawór strefy, której przełączniki wypadły z modelu, bo wskazywały usunięte urządzenie albo encję. Lista wykluczonych urządzeń w modelu z `S-01` mówi, że strefa coś straciła, ale nie, czy zawór, czy czujnik; rozróżnienie ustala ten kawałek. — Owner: plan. Block: no.
   - Natychmiastowa reakcja na usunięcie encji, zmianę jej `entity_id` albo jej wyłączenie lub włączenie w rejestrze HA. Model z `S-01` widzi to dopiero przy następnym przeładowaniu wpisu. — Owner: plan. Block: no.
-  - Przełącznik zaworu z encją przyjętą bez stanu (encja ukryta albo z integracji, która się nie załadowała): `S-01` przyjmuje taką encję, a stan zaworu przed decyzją czyta ten kawałek. — Owner: plan. Block: no.
+  - Przełącznik zaworu, którego encja nie ma stanu albo jest niedostępna, na przykład dlatego, że jej integracja się nie załadowała: `S-01` przyjmuje taką encję, a stan zaworu przed decyzją czyta ten kawałek. — Owner: plan. Block: no.
   - Przeładowanie wpisu po każdej zmianie konfiguracji i nastawy zeruje stan w pamięci i przesuwa następny przebieg cyklu o pełny odstęp (jak w `S-04`). — Owner: plan. Block: no.
 - **Risk:** Wyłącznik i bezpieczny restart to warunek wycofania się przy uruchomieniu u właściciela. Ryzyko: zawór w nieznanym stanie po restarcie.
 - **Status:** proposed
